@@ -8,4 +8,9 @@ export const variables = defineEnvVars({
     description: "Turso database token. Not needed for local `file:` databases.",
     schema: (value) => value,
   },
+  TMDB_API_TOKEN: {
+    description:
+      "TMDB 'API Read Access Token' (themoviedb.org → Settings → API). Show lookup is off without it.",
+    schema: (value) => value || undefined,
+  },
 });

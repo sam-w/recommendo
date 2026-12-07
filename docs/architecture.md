@@ -45,21 +45,23 @@ Pages are deliberately unstyled: data is shown in the most basic, unformatted wa
 
 Every load or action that reads private data or writes checks the session itself; layouts are not an auth boundary.
 
-| Route          | Purpose                                                                              |
-| -------------- | ------------------------------------------------------------------------------------ |
-| `/`            | Landing + "Sign in with Google"                                                      |
-| `/api/auth/*`  | Better Auth, via the server hook                                                     |
-| `/welcome`     | Claim a handle on first sign-in (pre-filled from email)                              |
-| `/me`          | Own list: create, edit, delete actions scoped to the session user; `?/unfurl` action |
-| `/me/settings` | Change handle                                                                        |
-| `/sign-out`    | POST action                                                                          |
-| `/@[handle]`   | Public read-only list, 404 if unknown, `noindex`                                     |
+Until sign-in exists, `/me` edits a hard-coded `@test` user (`src/lib/server/test-user.ts`) and only exists under `vite dev`.
+
+| Route          | Purpose                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `/`            | Landing + "Sign in with Google"                                                                    |
+| `/api/auth/*`  | Better Auth, via the server hook                                                                   |
+| `/welcome`     | Claim a handle on first sign-in (pre-filled from email)                                            |
+| `/me`          | Own list: `?/find` (link or title → TMDB choices), `?/add`, `?/delete`, scoped to the session user |
+| `/me/settings` | Change handle                                                                                      |
+| `/sign-out`    | POST action                                                                                        |
+| `/@[handle]`   | Public read-only list, 404 if unknown, `noindex`                                                   |
 
 ## Link metadata (unfurl)
 
 Code: `src/lib/server/unfurl/`. Try it on real pages with `pnpm --filter web unfurl [url...]`.
 
-1. The user pastes a URL on `/me` and presses "Fetch details" (`?/unfurl`).
+1. The user pastes a URL on `/me` and presses "Find" (`?/find`).
 2. The server fetches it with guards:
    - http/https on the default port, no credentials in the URL;
    - the host must resolve only to public addresses (`addresses.ts`), checked before each request and again when the socket connects (undici `Agent` with a guarded DNS lookup), so DNS rebinding cannot reach a private address;

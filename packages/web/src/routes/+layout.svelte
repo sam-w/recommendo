@@ -10,3 +10,10 @@
 </svelte:head>
 
 {@render children()}
+
+<hr />
+<footer>
+  <a href="/">recommendo</a>. Show details from
+  <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed
+  or certified by TMDB.
+</footer>
