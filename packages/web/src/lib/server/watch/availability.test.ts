@@ -111,15 +111,45 @@ describe("getAvailability", () => {
       [CHERNOBYL]: {
         free: [
           // Also on Prime Video by subscription; free wins.
-          { serviceId: "prime-video", name: "Prime Video", link: null },
-          { serviceId: "tmdb-2285", name: "JustWatch TV Free", link: null },
-          { serviceId: "abc-iview", name: "ABC iview", link: null },
-          { serviceId: "sbs-on-demand", name: "SBS On Demand", link: "https://sbs.example/c" },
+          {
+            serviceId: "prime-video",
+            name: "Prime Video",
+            link: null,
+            logoUrl: "https://image.tmdb.org/t/p/w92/gMZdpavHmxFNnLpMHwVxfqeux2g.png",
+          },
+          { serviceId: "tmdb-2285", name: "JustWatch TV Free", link: null, logoUrl: null },
+          {
+            serviceId: "abc-iview",
+            name: "ABC iview",
+            link: null,
+            logoUrl: "https://image.tmdb.org/t/p/w92/wy6HfNZHCKX2q9gTGk0Rgutd0VA.png",
+          },
+          {
+            serviceId: "sbs-on-demand",
+            name: "SBS On Demand",
+            link: "https://sbs.example/c",
+            logoUrl: "https://image.tmdb.org/t/p/w92/o337eBcyEUYm1kcFkgkaOLLjnEz.png",
+          },
         ],
         subscription: [
-          { serviceId: "netflix", name: "Netflix", link: "https://netflix.example/c" },
-          { serviceId: "binge", name: "Binge", link: "https://prime.example/binge/c" },
-          { serviceId: "hbo-max", name: "HBO Max", link: "https://hbo.example/c" },
+          {
+            serviceId: "netflix",
+            name: "Netflix",
+            link: "https://netflix.example/c",
+            logoUrl: "https://image.tmdb.org/t/p/w92/rK1KljqmbvO9HQa1PBFLILWah72.png",
+          },
+          {
+            serviceId: "binge",
+            name: "Binge",
+            link: "https://prime.example/binge/c",
+            logoUrl: "https://image.tmdb.org/t/p/w92/1Hzele1xJnA7xfQyWKNQnTnWAio.png",
+          },
+          {
+            serviceId: "hbo-max",
+            name: "HBO Max",
+            link: "https://hbo.example/c",
+            logoUrl: "https://image.tmdb.org/t/p/w92/skypuy7SXuugIQeYg0IglmzoKaS.png",
+          },
         ],
         tmdbLink: chernobylLink,
       },
@@ -135,7 +165,12 @@ describe("getAvailability", () => {
     ]);
 
     expect((await getAvailability(deps, [CHERNOBYL]))[CHERNOBYL]?.subscription).toEqual([
-      { serviceId: "binge", name: "Binge", link: "https://binge.example/c" },
+      {
+        serviceId: "binge",
+        name: "Binge",
+        link: "https://binge.example/c",
+        logoUrl: "https://image.tmdb.org/t/p/w92/1Hzele1xJnA7xfQyWKNQnTnWAio.png",
+      },
     ]);
   });
 
@@ -164,7 +199,14 @@ describe("getAvailability", () => {
     expect(await getAvailability(deps, [SILO])).toEqual({
       [SILO]: {
         free: [],
-        subscription: [{ serviceId: "apple-tv", name: "Apple TV", link: null }],
+        subscription: [
+          {
+            serviceId: "apple-tv",
+            name: "Apple TV",
+            link: null,
+            logoUrl: "https://image.tmdb.org/t/p/w92/v9SnyvYt0U3KGgBH3Sbh3z4yODe.png",
+          },
+        ],
         tmdbLink: null,
       },
     });
@@ -202,7 +244,12 @@ describe("getAvailability", () => {
 
       expect(calls).toEqual([`tmdb ${CHERNOBYL} AU`, `motn ${CHERNOBYL} au`]);
       expect(result[CHERNOBYL]?.free).toEqual([
-        { serviceId: "abc-iview", name: "ABC iview", link: null },
+        {
+          serviceId: "abc-iview",
+          name: "ABC iview",
+          link: null,
+          logoUrl: "https://image.tmdb.org/t/p/w92/wy6HfNZHCKX2q9gTGk0Rgutd0VA.png",
+        },
       ]);
     });
 
@@ -233,7 +280,14 @@ describe("getAvailability", () => {
       expect(await getAvailability(deps, [CHERNOBYL])).toEqual({
         [CHERNOBYL]: {
           free: [],
-          subscription: [{ serviceId: "hbo-max", name: "HBO Max", link: "https://hbo.example/c" }],
+          subscription: [
+            {
+              serviceId: "hbo-max",
+              name: "HBO Max",
+              link: "https://hbo.example/c",
+              logoUrl: "https://image.tmdb.org/t/p/w92/skypuy7SXuugIQeYg0IglmzoKaS.png",
+            },
+          ],
           tmdbLink: chernobylLink,
         },
       });

@@ -121,7 +121,7 @@ Data fetched from other services lives in its own libSQL database (`CACHE_DATABA
 
 ## Sorting and grouping
 
-Both list pages read the view from the URL: `?sort=released` (newest first air date first; the default is most recently added) and `?group=service|genre|status` (the default is ungrouped). `RecommendationList.svelte` applies it in the browser with `src/lib/list-view.ts`, so changing the view doesn't rerun the page load.
+Both list pages read the view from the URL: `?sort=released` (newest first air date first; the default is most recently added) and `?group=none|genre|status` (the default is grouped by service). `RecommendationList.svelte` applies it in the browser with `src/lib/list-view.ts`, so changing the view doesn't rerun the page load.
 
 - A show on several services, or in several genres, appears in each group. Service groups include free services.
 - Status groups: Ongoing (TMDB's Returning Series, In Production, Planned, Pilot), Ended, Cancelled.

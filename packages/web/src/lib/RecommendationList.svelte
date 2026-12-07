@@ -14,7 +14,16 @@
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ShowDetails } from "#lib/server/shows/details.ts";
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
-  import { Badge, Billboard, Card, Loading, Marquee, Poster, Segmented } from "#lib/ui/index.ts";
+  import {
+    Badge,
+    Billboard,
+    Card,
+    GroupIcon,
+    Loading,
+    Marquee,
+    Poster,
+    Segmented,
+  } from "#lib/ui/index.ts";
 
   let {
     items,
@@ -171,7 +180,12 @@
           {#each groups as group (group.key)}
             <section>
               <div class="mb-4">
-                <Marquee level={3} size="sm">{group.label} ({group.items.length})</Marquee>
+                <Marquee level={3} size="sm">
+                  <span class="inline-flex items-center gap-2.5 align-top">
+                    {#if group.icon}<GroupIcon src={group.icon} class="-ml-3" />{/if}
+                    {group.label} ({group.items.length})
+                  </span>
+                </Marquee>
               </div>
               {@render cards(group.items, (item) => first.get(item.id) === group.key)}
             </section>

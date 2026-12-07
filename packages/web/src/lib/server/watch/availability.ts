@@ -1,7 +1,7 @@
 import { and, eq, inArray, lt } from "drizzle-orm";
 import type { CacheDb } from "../cache/client";
 import { motnLinks, tmdbWatchProviders } from "../cache/schema";
-import type { TmdbClient, WatchProviders } from "../tmdb/client";
+import { logoUrl, type TmdbClient, type WatchProviders } from "../tmdb/client";
 import { mapWithLimit } from "../map-with-limit";
 import type { MotnClient, MotnOption } from "./motn";
 import { serviceForTmdbProvider, type Service } from "./services";
@@ -11,6 +11,8 @@ export type WatchOption = {
   name: string;
   /** Straight to the show on the service, when Movie of the Night has one. */
   link: string | null;
+  /** The service's logo; null for providers not in services.ts. */
+  logoUrl: string | null;
 };
 
 export type Availability = {
@@ -159,6 +161,7 @@ function merge(providers: WatchProviders, links: MotnOption[]): Availability {
       serviceId,
       name: service?.name ?? offer.name,
       link: service ? linkFor(service, links) : null,
+      logoUrl: service ? logoUrl(service.logoPath) : null,
     };
     byService.set(serviceId, { option, free, priority: offer.priority });
   }

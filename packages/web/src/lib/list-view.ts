@@ -1,3 +1,4 @@
+import sadClown from "#lib/assets/sad-clown.svg";
 import type { Recommendation } from "#lib/server/recommendations.ts";
 import type { ShowDetails } from "#lib/server/shows/details.ts";
 import type { Availability } from "#lib/server/watch/availability.ts";
@@ -18,11 +19,12 @@ export const GROUPINGS: { value: Grouping; label: string }[] = [
   { value: "status", label: "Status" },
 ];
 
-const DEFAULT_VIEW: View = { sort: "added", group: "none" };
+const DEFAULT_VIEW: View = { sort: "added", group: "service" };
 
 type Item = Pick<Recommendation, "tmdbId" | "firstAirDate">;
 
-export type ItemGroup<T> = { key: string; label: string; items: T[] };
+/** `icon` is a logo for the group, e.g. its service's. */
+export type ItemGroup<T> = { key: string; label: string; icon: string | null; items: T[] };
 
 export type ShowData = {
   availability: Record<number, Availability | null>;
@@ -70,8 +72,8 @@ export function groupItems<T extends Item>(
   const groups = new Map<string, ItemGroup<T>>();
   for (const item of items) {
     const keys = new Map(groupsFor(item, grouping, data).map((group) => [group.key, group]));
-    for (const { key, label } of keys.values()) {
-      const group = groups.get(key) ?? { key, label, items: [] };
+    for (const { key, label, icon } of keys.values()) {
+      const group = groups.get(key) ?? { key, label, icon: icon ?? null, items: [] };
       group.items.push(item);
       groups.set(key, group);
     }
@@ -81,12 +83,16 @@ export function groupItems<T extends Item>(
   );
 }
 
-type GroupKey = { key: string; label: string };
+type GroupKey = { key: string; label: string; icon?: string | null };
 
-const NOT_STREAMING: GroupKey = { key: "not-streaming", label: "Not streaming in Australia" };
+const NOT_STREAMING: GroupKey = {
+  key: "not-streaming",
+  label: "Not streaming in Australia",
+  icon: sadClown,
+};
 const ONGOING: GroupKey = { key: "status:ongoing", label: "Ongoing" };
 const ENDED: GroupKey = { key: "status:ended", label: "Ended" };
-const CANCELLED: GroupKey = { key: "status:cancelled", label: "Cancelled" };
+const CANCELLED: GroupKey = { key: "status:cancelled", label: "Cancelled", icon: sadClown };
 
 const UNKNOWN: Record<Exclude<Grouping, "none">, GroupKey> = {
   service: { key: "unknown", label: "Where to watch unknown" },
@@ -116,7 +122,11 @@ function groupsFor(item: Item, grouping: Exclude<Grouping, "none">, data: ShowDa
     if (!where) return unknown;
     const options = [...where.free, ...where.subscription];
     if (options.length === 0) return [NOT_STREAMING];
-    return options.map((option) => ({ key: `service:${option.serviceId}`, label: option.name }));
+    return options.map((option) => ({
+      key: `service:${option.serviceId}`,
+      label: option.name,
+      icon: option.logoUrl,
+    }));
   }
 
   const details = data.details[item.tmdbId];

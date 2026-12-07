@@ -5,6 +5,7 @@
     Button,
     Card,
     Field,
+    GroupIcon,
     Input,
     Loading,
     Marquee,
@@ -15,6 +16,8 @@
     Segmented,
     Textarea,
   } from "#lib/ui/index.ts";
+
+  import sadClown from "#lib/assets/sad-clown.svg";
 
   let picked = $state("one");
 </script>
@@ -76,6 +79,26 @@
       { label: "Status", href: "#status", current: false },
     ]}
   />
+</div>
+
+{@render section("Group headings with GroupIcon")}
+<div class="flex flex-wrap items-center gap-4">
+  {#each [["Netflix", "/rK1KljqmbvO9HQa1PBFLILWah72.png"], ["ABC iview", "/wy6HfNZHCKX2q9gTGk0Rgutd0VA.png"], ["Stan", "/6dOWQKIRIxDmX5FD4g5dPsHxFn3.png"], ["SBS On Demand", "/o337eBcyEUYm1kcFkgkaOLLjnEz.png"], ["Disney+", "/5eZ872CghnHFLB1j8grszbrx0dx.png"]] as [name, path] (name)}
+    <Marquee level={3} size="sm">
+      <span class="inline-flex items-center gap-2.5 align-top">
+        <GroupIcon src="https://image.tmdb.org/t/p/w92{path}" class="-ml-3" />
+        {name} (3)
+      </span>
+    </Marquee>
+  {/each}
+  {#each ["Not streaming in Australia", "Cancelled"] as name (name)}
+    <Marquee level={3} size="sm">
+      <span class="inline-flex items-center gap-2.5 align-top">
+        <GroupIcon src={sadClown} class="-ml-3" />
+        {name} (2)
+      </span>
+    </Marquee>
+  {/each}
 </div>
 
 {@render section("Notice and Loading")}

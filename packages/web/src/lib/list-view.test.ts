@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import sadClown from "#lib/assets/sad-clown.svg";
 import { groupItems, parseView, sortItems, viewHref, type ShowData } from "./list-view";
 
 type TestItem = { id: string; tmdbId: number | null; firstAirDate: string | null };
@@ -18,7 +19,12 @@ const status = (value: string) => ({ genres: [], status: value });
 
 const noData: ShowData = { availability: {}, details: {} };
 
-const option = (serviceId: string, name: string) => ({ serviceId, name, link: null });
+const option = (serviceId: string, name: string, logoUrl: string | null = null) => ({
+  serviceId,
+  name,
+  link: null,
+  logoUrl,
+});
 
 describe("parseView", () => {
   it("reads sort and group", () => {
@@ -28,12 +34,12 @@ describe("parseView", () => {
     });
   });
 
-  it("falls back to recently added, ungrouped, for missing or unknown values", () => {
+  it("falls back to recently added, grouped by service, for missing or unknown values", () => {
     expect(parseView(new URLSearchParams("sort=rating&group=decade"))).toEqual({
       sort: "added",
-      group: "none",
+      group: "service",
     });
-    expect(parseView(new URLSearchParams())).toEqual({ sort: "added", group: "none" });
+    expect(parseView(new URLSearchParams())).toEqual({ sort: "added", group: "service" });
   });
 });
 
@@ -42,7 +48,8 @@ describe("viewHref", () => {
     const url = new URL("http://localhost/me?edit=abc&group=genre");
 
     expect(viewHref(url, { sort: "released" })).toBe("?edit=abc&group=genre&sort=released");
-    expect(viewHref(url, { group: "none" })).toBe("?edit=abc");
+    expect(viewHref(url, { group: "service" })).toBe("?edit=abc");
+    expect(viewHref(url, { group: "none" })).toBe("?edit=abc&group=none");
   });
 
   it("links to the bare path when every choice is the default", () => {
@@ -106,6 +113,39 @@ describe("groupItems", () => {
       "Netflix: chernobyl",
       "Not streaming in Australia: final-space",
       "Where to watch unknown: x",
+    ]);
+  });
+
+  it("gives service groups the service's logo, and not streaming the sad clown", () => {
+    const items = [item("chernobyl", 1), item("final-space", 2)];
+    const data: ShowData = {
+      availability: {
+        1: {
+          free: [],
+          subscription: [option("netflix", "Netflix", "https://logos.example/netflix.png")],
+          tmdbLink: null,
+        },
+        2: { free: [], subscription: [], tmdbLink: null },
+      },
+      details: {},
+    };
+
+    expect(groupItems(items, "service", data).map((group) => group.icon)).toEqual([
+      "https://logos.example/netflix.png",
+      sadClown,
+    ]);
+  });
+
+  it("gives the cancelled group the sad clown, and other status groups none", () => {
+    const items = [item("firefly", 1), item("silo", 2)];
+    const data: ShowData = {
+      availability: {},
+      details: { 1: status("Canceled"), 2: status("Returning Series") },
+    };
+
+    expect(groupItems(items, "status", data).map((group) => [group.label, group.icon])).toEqual([
+      ["Ongoing", null],
+      ["Cancelled", sadClown],
     ]);
   });
 

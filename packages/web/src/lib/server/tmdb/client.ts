@@ -62,6 +62,12 @@ type Fetch = (
 
 const API = "https://api.themoviedb.org/3";
 const POSTER_BASE = "https://image.tmdb.org/t/p/w342";
+const LOGO_BASE = "https://image.tmdb.org/t/p/w92";
+
+/** A watch provider's logo, from the `logo_path` TMDB gives for it. */
+export function logoUrl(logoPath: string): string {
+  return `${LOGO_BASE}${logoPath}`;
+}
 const MAX_RESULTS = 5;
 
 /** `token` is the TMDB "API Read Access Token" (v4 bearer token). */

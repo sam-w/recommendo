@@ -22,7 +22,7 @@
   } = $props();
 
   const sizes = {
-    sm: "px-4 py-1.5 text-base",
+    sm: "px-5 py-2 text-lg sm:text-xl",
     md: "px-6 py-2.5 text-xl sm:text-2xl",
     lg: "px-8 py-4 text-2xl sm:text-4xl",
   };

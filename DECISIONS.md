@@ -32,3 +32,5 @@
 - 2026-12-07: List cards have a dark mode that follows the device's light/dark setting by default; a toggle on the list overrides it and is remembered. (superseded 2026-12-07)
 - 2026-12-07: List cards have a dark mode that follows the device's light/dark setting by default; a subtle icon-only toggle in the footer overrides it and is remembered.
 - 2026-12-07: Fonts: playbill-style Rye for titles (a size larger on list cards); Fraunces serif for body text, chosen over a set of sans-serif and serif options.
+- 2026-12-07: Lists are grouped by service by default.
+- 2026-12-07: Service group headers show each service's official logo (from TMDB), tinted to the theme.
