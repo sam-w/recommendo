@@ -20,7 +20,7 @@
     {@render children()}
   </label>
   {#if error}
-    <p class="text-sm font-medium text-red-400 in-[.parchment]:text-red-800">{error}</p>
+    <p class="text-sm font-medium text-red-400 in-[.card]:text-(--card-error)">{error}</p>
   {:else if hint}
     <p class="text-sm opacity-75">{hint}</p>
   {/if}

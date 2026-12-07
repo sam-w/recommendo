@@ -79,7 +79,44 @@
   }
 }
 
+/* Dark cards: picked with the toggle, or following the device when the toggle is on Auto. */
+@custom-variant card-dark {
+  [data-card-theme="dark"] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-card-theme="system"] & {
+      @slot;
+    }
+  }
+}
+
 @layer base {
+  /* Card colours. Elements inside a card use these, so they follow its theme. */
+  .card {
+    --card-bg: var(--color-parchment-100);
+    --card-sheen: rgb(255 255 255 / 0.55);
+    --card-stain: rgb(160 110 50 / 0.22);
+    --card-edge: rgb(90 60 30 / 0.35);
+    --card-ink: var(--color-ink);
+    --card-accent: var(--color-burgundy-700);
+    --card-error: #991b1b;
+    --link-color: var(--color-burgundy-700);
+    --link-hover-color: var(--color-burgundy-500);
+
+    @variant card-dark {
+      --card-bg: #1d1513;
+      --card-sheen: rgb(255 220 160 / 0.08);
+      --card-stain: rgb(0 0 0 / 0.35);
+      --card-edge: rgb(236 190 85 / 0.3);
+      --card-ink: var(--color-parchment-100);
+      --card-accent: var(--color-brass-300);
+      --card-error: #fca5a5;
+      --link-color: var(--color-brass-300);
+      --link-hover-color: var(--color-brass-200);
+    }
+  }
+
   html {
     color-scheme: dark;
     background: var(--color-night-950);
@@ -94,7 +131,7 @@
       var(--color-night-950);
   }
 
-  /* Cards set --link-color so links stay readable on parchment. */
+  /* Cards set --link-color so links stay readable on them. */
   a {
     color: var(--link-color, var(--color-brass-300));
     text-decoration: underline;

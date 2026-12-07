@@ -26,7 +26,7 @@
     secondary:
       "border-brass-600 bg-linear-to-b from-burgundy-600 to-burgundy-800 text-brass-200 shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_3px_0_var(--color-burgundy-950),0_6px_14px_rgb(0_0_0/0.45)] hover:from-burgundy-500 hover:to-burgundy-700 active:translate-y-0.5",
     ghost:
-      "border-transparent bg-transparent text-brass-300 hover:bg-brass-300/10 hover:text-brass-200 in-[.parchment]:text-burgundy-700 in-[.parchment]:hover:bg-burgundy-700/10 in-[.parchment]:hover:text-burgundy-800",
+      "border-transparent bg-transparent text-brass-300 hover:bg-brass-300/10 hover:text-brass-200 in-[.card]:text-(--card-accent) in-[.card]:hover:bg-(--card-accent)/10 in-[.card]:hover:text-(--card-accent)",
     danger:
       "border-red-900/80 bg-linear-to-b from-red-950 to-[#1a0303] text-red-200 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_3px_0_#0d0101,0_6px_14px_rgb(0_0_0/0.45)] hover:from-[#5c0d0d] hover:to-red-950 hover:text-red-100 active:translate-y-0.5",
   };

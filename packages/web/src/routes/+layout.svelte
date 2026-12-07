@@ -3,11 +3,25 @@
   import "@fontsource-variable/inter/index.css";
   import "../app.css";
   import { page } from "$app/state";
+  import CardThemeToggle from "#lib/CardThemeToggle.svelte";
   import favicon from "#lib/assets/favicon.svg";
+  import { cardThemeCookie, setCardTheme, type CardTheme } from "#lib/card-theme.ts";
   import { Recommendo, Stage } from "#lib/ui/index.ts";
   import type { LayoutProps } from "./$types";
 
-  let { children }: LayoutProps = $props();
+  let { data, children }: LayoutProps = $props();
+
+  // Changed by the toggle straight away; the cookie keeps it for later visits.
+  let cardTheme = $derived(data.cardTheme);
+  setCardTheme({
+    get current() {
+      return cardTheme;
+    },
+    set current(theme: CardTheme) {
+      cardTheme = theme;
+      document.cookie = cardThemeCookie(theme);
+    },
+  });
 
   // The home page is a bare stage with Recommend-o at full size.
   const home = $derived(page.route.id === "/");
@@ -17,26 +31,29 @@
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-<Stage curtains={!home}>
-  <header class="flex justify-center pt-2 pb-6">
-    <a href="/" class="recede block no-underline" aria-label="recommendo home">
-      <Recommendo class={home ? "w-64 sm:w-96" : "w-44 sm:w-60"} />
-    </a>
-  </header>
+<div data-card-theme={cardTheme}>
+  <Stage curtains={!home}>
+    <header class="flex justify-center pt-2 pb-6">
+      <a href="/" class="recede block no-underline" aria-label="recommendo home">
+        <Recommendo class={home ? "w-64 sm:w-96" : "w-44 sm:w-60"} />
+      </a>
+    </header>
 
-  <!-- Above the header, so the page slides over Recommend-o as he recedes. -->
-  <main class="relative z-10 mx-auto max-w-4xl pb-16">
-    {@render children()}
-  </main>
+    <!-- Above the header, so the page slides over Recommend-o as he recedes. -->
+    <main class="relative z-10 mx-auto max-w-4xl pb-16">
+      {@render children()}
+    </main>
 
-  <footer
-    class="mx-auto max-w-4xl border-t border-brass-700/40 py-6 text-center text-xs text-parchment-200/70"
-  >
-    <a href="/">recommendo</a>. Show details from
-    <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not
-    endorsed or certified by TMDB.
-  </footer>
-</Stage>
+    <footer
+      class="mx-auto max-w-4xl border-t border-brass-700/40 py-6 text-center text-xs text-parchment-200/70"
+    >
+      <a href="/">recommendo</a>. Show details from
+      <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not
+      endorsed or certified by TMDB.
+      <div class="mt-3"><CardThemeToggle /></div>
+    </footer>
+  </Stage>
+</div>
 
 <style>
   /* Parallax: Recommend-o drifts down at half the scroll speed, then fades once he's mostly covered. */

@@ -1,7 +1,7 @@
 <!--
   @component
   A row of linked options with one current, e.g. sort or grouping. Each option is a plain link, so
-  it works without JavaScript.
+  it works without JavaScript, and picking one keeps the scroll position.
 -->
 <script lang="ts">
   let {

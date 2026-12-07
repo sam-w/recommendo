@@ -1,6 +1,7 @@
 <!--
   @component
-  A parchment card pinned to the billboard. Links inside switch to dark ink so they stay readable.
+  A card pinned to the billboard: parchment, or charred dark paper in dark mode. Its colours are
+  the `--card-*` variables in app.css, which elements inside it use too.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -13,23 +14,21 @@
   }: HTMLAttributes<HTMLElement> & { children: Snippet } = $props();
 </script>
 
-<article {...rest} class={["parchment relative rounded-sm p-4 text-ink sm:p-5", className]}>
+<article {...rest} class={["card relative rounded-sm p-4 sm:p-5", className]}>
   <span class="pin left-3" aria-hidden="true"></span>
   <span class="pin right-3" aria-hidden="true"></span>
   {@render children()}
 </article>
 
 <style>
-  .parchment {
-    --link-color: var(--color-burgundy-700);
-    --link-hover-color: var(--color-burgundy-500);
+  .card {
+    color: var(--card-ink);
     background:
-      radial-gradient(ellipse at 20% 0%, rgb(255 255 255 / 0.55), transparent 55%),
-      radial-gradient(ellipse at 100% 100%, rgb(160 110 50 / 0.22), transparent 60%),
-      var(--color-parchment-100);
+      radial-gradient(ellipse at 20% 0%, var(--card-sheen), transparent 55%),
+      radial-gradient(ellipse at 100% 100%, var(--card-stain), transparent 60%), var(--card-bg);
     box-shadow:
-      0 1px 0 rgb(255 255 255 / 0.5) inset,
-      0 0 0 1px rgb(90 60 30 / 0.35),
+      0 1px 0 var(--card-sheen) inset,
+      0 0 0 1px var(--card-edge),
       0 10px 22px -6px rgb(0 0 0 / 0.75),
       0 2px 4px rgb(0 0 0 / 0.4);
   }

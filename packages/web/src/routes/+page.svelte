@@ -25,11 +25,13 @@
     <Card
       class="text-center transition duration-200 group-hover:-translate-y-1 group-hover:rotate-[-0.5deg]"
     >
-      <p class="font-display text-3xl leading-snug text-burgundy-800 sm:text-4xl">Step right up!</p>
+      <p class="font-display text-3xl leading-snug text-(--card-accent) sm:text-4xl">
+        Step right up!
+      </p>
       <p class="mt-3">
         Keep a list of the TV shows you recommend, and share it with anyone at your own page.
       </p>
-      <p class="mt-5 text-sm font-semibold tracking-widest text-burgundy-700 uppercase">
+      <p class="mt-5 text-sm font-semibold tracking-widest text-(--card-accent) uppercase">
         {data.signedIn ? "Your list awaits" : "Sign in with Google"} →
       </p>
     </Card>

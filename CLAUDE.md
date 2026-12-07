@@ -58,12 +58,6 @@ Do not skip straight to fixing — the failing test is the proof that you unders
 
 ## Testing
 
-### Integration tests
-
-TODO
-
-### Unit tests
-
 Unit tests cover the correctness of individual parts.
 
 Never write an expected value as an inline calculation expression (e.g. `100 * 10`). Precompute the literal and put the calculation in a comment.

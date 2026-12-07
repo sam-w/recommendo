@@ -92,7 +92,7 @@
             {/if}
           </h3>
           {#if item.note}
-            <blockquote class="border-l-2 border-burgundy-600 pl-3 text-sm italic">
+            <blockquote class="border-l-2 border-(--card-accent) pl-3 text-sm italic">
               “{item.note}”
             </blockquote>
           {/if}
