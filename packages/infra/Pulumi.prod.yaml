@@ -1,0 +1,13 @@
+config:
+  turso:organization: swarnerama
+  turso:apiToken:
+    secure: AAABAHQt8vzHaaAfsrwsF+8/2/1vtr8jakxEg1GtaoEKpdvM782YPiIv05qYQxFl7jFzy44Ab3PAam7N5TuY2WOHZM8zj+chzLvlU5u0UGphqaAwoM1Nso5sy+j8t9zTeh1rWehAnYe/34rIlGcgN9fm8raAlGDvD1chWM93sO2I+TzzrFKDh1yWF4yD/yDMBVS2neeO6kD+6V+HulbKO8ZwehIMLCL9TVPl2Ri2XPkwgRJJrx3xaqhNaEWTHepFMXr+1qOydKXVzLW2jTFDQ75Eah5UVo+szsRQw/Yss2RqIA==
+  vercel:apiToken:
+    secure: AAABACNOuu1moosVW/BjeMM4eW1xR2WHmtCZ35BnAC77XvVTJxXzxV7Zi5Asha4Ndyv1pJckKU1L3TGjtXI0eH0jk2nvYd2YeGIajUQ/d6fB1Z/rb11yMDNt6b0=
+  recommendo:googleClientId: 153208857302-0ctvcljjp0vrd8pbh3t0g8sk00fcedmr.apps.googleusercontent.com
+  recommendo:googleClientSecret:
+    secure: AAABADELyjwav9Zxs6xHG2ScFJBA2B64NpS4mWUE9JYXERKOkJGYzQJ5NHplI1udIFdGQg/xl4JSk9PIizsV6f63OA==
+  recommendo:tmdbApiToken:
+    secure: AAABAB79Tb8Fw7cnLZ1frO00WWSuOTeej/yKgG7+Sm1JXTEC29glzy6Esfh7rTLDi4nO2TBSz1RVgy2Y7kKAqR4TU27+ZhOvZCIeIdI9A/0WWZYe83LTQiuUNDF4qTDFUkULT6ItXKqdq+hAX20AnRBoUa0fj9u2eu938gJ1bg+OIK8aC19lbOApQx5opqKKe/l0vIGzfjXhfyBlUWZI6bEA4XYbZxDJPSrmSAioxA9QNlsL3ybR0NH0EuM4k5M3vybiX33M9rfQdOtZ1uo2s+foTgOmAEBM1v0MXpeZAJTIQT+SYZ3jqzAsOsP5BTXJOz2coObJkO++WTaprQYaML2kKXY1vtXH3Dpt/k+TIA==
+  recommendo:motnApiKey:
+    secure: AAABAHpcXPgP01NsZLOiqGGIWUPm/O6/68xopW2SpwW68/D+8KcKCeOn7Stz4NsxTHlP/bQW71gp9zQxt1YwGd4uQhKoXxpdoUWC+g==

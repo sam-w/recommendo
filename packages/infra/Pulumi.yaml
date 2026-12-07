@@ -1,0 +1,6 @@
+name: recommendo
+description: Vercel project and Turso databases for recommendo
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm

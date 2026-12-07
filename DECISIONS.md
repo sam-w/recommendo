@@ -27,3 +27,5 @@
 - 2026-12-07: Status groups are Ongoing, Ended and Cancelled, with Ended and Cancelled kept apart.
 - 2026-12-07: Start on UI design: a shared component library in `src/lib/ui` with a dev-only `/dev/ui` preview page, styled with Tailwind CSS.
 - 2026-12-07: Dark carnival theme: near-black background, flowing burgundy curtains framing the page, Recommend-o (a carnival fortune-telling machine) pictured at the top, and the list shown as a wooden billboard ringed with lightbulbs, each show a card on it.
+- 2026-12-07: Run in Sydney: Turso group in `aws-ap-southeast-2`, Vercel functions in `syd1`, close to Australian users.
+- 2026-12-07: The Vercel project is `recommend-o` (so `recommend-o.vercel.app`) on a personal Hobby account, deploying from `sam-w/recommendo`.

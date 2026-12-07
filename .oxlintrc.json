@@ -5,7 +5,9 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "rules": {},
+  "rules": {
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }]
+  },
   "env": {
     "builtin": true
   },
@@ -15,6 +17,13 @@
       "files": ["**/*.d.ts"],
       "rules": {
         "unicorn/require-module-specifiers": "off"
+      }
+    },
+    {
+      // Pulumi registers a resource when it is constructed.
+      "files": ["packages/infra/**"],
+      "rules": {
+        "no-new": "off"
       }
     }
   ]

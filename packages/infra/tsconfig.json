@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // CommonJS (no "type": "module" in package.json): the form Pulumi's TypeScript runner supports best.
+    "verbatimModuleSyntax": false,
+    "rewriteRelativeImportExtensions": false,
+    "declaration": false,
+    "noEmit": true
+  },
+  "include": ["index.ts"]
+}

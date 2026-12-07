@@ -6,11 +6,11 @@ The user decisions behind this design are in [DECISIONS.md](../DECISIONS.md). Mi
 
 | Layer      | Choice                                                                                                                                                                                    |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App        | SvelteKit 3 + Svelte 5, `@sveltejs/adapter-vercel` (Node 24 runtime, region next to the Turso group)                                                                                      |
+| App        | SvelteKit 3 + Svelte 5, `@sveltejs/adapter-vercel` (Node 24 runtime, region `syd1`, next to the Turso group in Sydney)                                                                    |
 | Data layer | Load functions + form actions. Remote functions are still experimental                                                                                                                    |
 | DB driver  | `@libsql/client` + `drizzle-orm/libsql`, `drizzle-kit` with `dialect: 'turso'`. The same driver opens `file:` and `:memory:` databases for local dev and tests                            |
 | Auth       | Better Auth + `@better-auth/drizzle-adapter` (`provider: 'sqlite'`), Google provider, `sveltekitCookies` plugin, `oAuthProxy` plugin for preview deploys                                  |
-| IaC        | Pulumi TS: `@pulumiverse/vercel`, Turso via `pulumi package add terraform-provider jpedroh/turso` (community, pinned), `@pulumi/random`. State in Pulumi Cloud                            |
+| IaC        | Pulumi TS: `@pulumiverse/vercel`, `@celest-dev/pulumi-turso` (native community provider), `@pulumi/random`. State in Pulumi Cloud                                                         |
 | Tooling    | TypeScript 6 inside `packages/web` and `packages/infra` (svelte-check and Pulumi need the classic TS API; the root stays on TS 7). oxfmt formats `.svelte`; svelte-check covers templates |
 
 ## Layout
@@ -134,31 +134,63 @@ Both list pages read the view from the URL: `?sort=released` (newest first air d
 | Preview    | Turso `recommendo-dev`                  | Turso `recommendo-cache-dev`   | Via `oAuthProxy` through production |
 | Production | Turso `recommendo-prod`                 | Turso `recommendo-cache-prod`  | Prod OAuth client                   |
 
-One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `CACHE_DATABASE_URL`, `CACHE_DATABASE_AUTH_TOKEN`, `TMDB_API_TOKEN`, `MOTN_API_KEY`, `BETTER_AUTH_URL` (the target's origin), `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_PROXY_SECRET`.
+One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `CACHE_DATABASE_URL`, `CACHE_DATABASE_AUTH_TOKEN`, `TMDB_API_TOKEN`, `MOTN_API_KEY`, `BETTER_AUTH_URL` (the production origin for both, until milestone 6), `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Milestone 6 adds `OAUTH_PROXY_SECRET`.
 
 ## Migrations
 
 1. `drizzle-kit generate`; commit the SQL.
 2. Tests apply them with `migrate()` from `drizzle-orm/libsql/migrator`.
-3. A human runs `pnpm --filter web db:migrate` against dev, then prod, before merging. Credentials come from `pulumi stack output --show-secrets`.
+3. A human runs `pnpm --filter web db:migrate` against dev, then prod, before merging. From `packages/infra`, for prod (use `devDatabaseUrl` and `devDatabaseAuthToken` for dev):
+
+   ```sh
+   DATABASE_URL=$(pulumi stack output prodDatabaseUrl) \
+   DATABASE_AUTH_TOKEN=$(pulumi stack output --show-secrets prodDatabaseAuthToken) \
+   pnpm --filter web db:migrate
+   ```
+
 4. Migrations are expand/contract so the deployed code keeps working while they run. They are not run in the Vercel build, where preview builds would race on the shared dev database.
 
 ## Infrastructure (`packages/infra`)
 
-- `turso.Database` ×4 and `turso.DatabaseToken` ×4 (data and cache; dev and prod)
-- `random.RandomPassword` ×3 (two auth secrets, one proxy secret)
-- `vercel.Project`: `rootDirectory: packages/web`, GitHub repo, `productionBranch: main`, Node 24, SvelteKit framework
-- `vercel.ProjectEnvironmentVariable` for each variable and target
+`index.ts` is the whole program, run as one stack, `prod`.
 
-Google OAuth clients cannot be created by IaC; their credentials go into Pulumi config secrets.
+- **Databases:** `turso.Database` ×4 and `turso.DatabaseToken` ×4.
+  - Production uses `recommendo-prod` and `recommendo-cache-prod`; previews use `recommendo-dev` and `recommendo-cache-dev`.
+  - All four are in one existing group (config `tursoGroup`, default `default`). The group sets the region, and the free plan allows only one group.
+  - The two user-data databases are `protect`ed.
+- **Secrets:** `random.RandomPassword` ×2, one `BETTER_AUTH_SECRET` per target.
+- **Vercel project:** `vercel.Project` `recommend-o`, on a personal Hobby account. Production is `https://recommend-o.vercel.app`.
+  - Deploys from GitHub `sam-w/recommendo`, with `productionBranch: main`.
+  - `rootDirectory: packages/web`, Node 24, framework `sveltekit-1`.
+- **Env vars:** one `vercel.ProjectEnvironmentVariable` per variable and target, all `sensitive`. There's also `ENABLE_EXPERIMENTAL_COREPACK=1`, so Vercel uses pnpm 12 from the root `packageManager`.
+- **Previews can't sign in yet.** Until milestone 6 adds `oAuthProxy`, they get the production origin as `BETTER_AUTH_URL` and the production Google client, so they render but sign-in fails.
 
-### One-time manual setup (human, about 45 minutes)
+Google OAuth clients can't be created by IaC; their credentials go into Pulumi config secrets.
 
-1. Create a Pulumi Cloud account; `pulumi login`.
-2. Turso: `turso auth api-tokens mint`; make sure the group exists in the chosen region.
-3. Vercel: create a team API token; install the Vercel GitHub app on the repo.
-4. Google Auth Platform: External consent screen (published); a prod web client with redirect `https://<project>.vercel.app/api/auth/callback/google`; a dev web client with redirect `http://localhost:5173/api/auth/callback/google`.
-5. `pulumi config set --secret` for the API tokens and Google credentials; `pulumi up`.
+### One-time setup (human, about 45 minutes)
+
+1. **Pulumi:** run `pulumi login`, then `pulumi stack init prod` in `packages/infra`.
+2. **Turso group:** a new account has none, so create one in Sydney: `turso group create default --location aws-ap-southeast-2`. Check that `turso db locations` lists that location first. If the account already has a group somewhere else and it's empty, destroy it first with `turso group destroy <name>`, since the free plan allows only one group.
+3. **Turso token:** `turso auth api-tokens mint pulumi --org <org>`. The scopes it needs are read, db:create, db:delete and db:mint-token.
+4. **Vercel:** create a token (Account Settings → Tokens), then install the Vercel GitHub app with access to `sam-w/recommendo`.
+5. **Google Auth Platform:** create a prod web client.
+   - JavaScript origin: `https://recommend-o.vercel.app`.
+   - Redirect: `https://recommend-o.vercel.app/api/auth/callback/google`.
+   - The dev client (redirect `http://localhost:5173/api/auth/callback/google`) stays in `.env`.
+6. **Config:** run these in `packages/infra`. `--secret` with no value prompts for it, which keeps secrets out of shell history.
+
+   ```sh
+   pulumi config set turso:organization <org>
+   pulumi config set --secret turso:apiToken
+   pulumi config set --secret vercel:apiToken
+   pulumi config set googleClientId <prod client id>
+   pulumi config set --secret googleClientSecret
+   pulumi config set --secret tmdbApiToken
+   pulumi config set --secret motnApiKey
+   ```
+
+7. **Create everything:** run `pulumi up`, then run the migrations against dev and prod (see Migrations).
+8. **Deploy:** push `main`, and Vercel builds and deploys it. If `recommend-o.vercel.app` was taken, Vercel assigns another domain; change `PRODUCTION_ORIGIN` in `index.ts` and the Google client to match.
 
 ## Testing
 
@@ -168,7 +200,7 @@ Google OAuth clients cannot be created by IaC; their credentials go into Pulumi 
 
 ## Risks
 
-- The Turso Pulumi provider is a bridged community Terraform provider. Fallback: create databases with `turso db create` and put credentials in Pulumi config secrets.
+- The Turso Pulumi provider (`@celest-dev/pulumi-turso`) is a small project with one maintainer, and the bridged Terraform providers are deprecated. Fallback: create databases with `turso db create` and put the credentials in Pulumi config secrets.
 - Supabase is acquiring Turso (announced 2026-10-02). Keeping the data layer plain SQLite via Drizzle keeps a move cheap.
 - `packages/web` and `packages/infra` pin TypeScript 6 until svelte-check and Pulumi support TS 7.
-- pnpm 12 on Vercel may need `ENABLE_EXPERIMENTAL_COREPACK=1`.
+- pnpm 12 on Vercel is untested. It goes through Corepack, which Vercel still marks experimental (`ENABLE_EXPERIMENTAL_COREPACK=1`). Fallback: set the project's `installCommand` to run pnpm 12 through `npx`.
