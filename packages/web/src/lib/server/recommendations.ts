@@ -77,11 +77,8 @@ export function validateRecommendation(
   if (!title) errors.title = "required";
   else if (title.length > MAX_LENGTH.title) errors.title = "too_long";
 
-  const note = text("note");
-  if (note && note.length > MAX_LENGTH.note) errors.note = "too_long";
-
-  const description = text("description");
-  if (description && description.length > MAX_LENGTH.description) errors.description = "too_long";
+  const note = optionalText(input, "note", errors);
+  const description = optionalText(input, "description", errors);
 
   const tmdbId = positiveInteger(input.tmdbId);
   if (tmdbId === INVALID) errors.tmdbId = "invalid";
@@ -176,6 +173,29 @@ export async function updateRecommendation(
   }
 }
 
+/**
+ * Changes only the recommender's note and the chosen description; empty clears them. Only the
+ * owner can update; anyone else gets `not_found`.
+ */
+export async function updateNoteAndDescription(
+  ctx: DataContext,
+  userId: string,
+  id: string,
+  input: Pick<RecommendationInput, "note" | "description">,
+): Promise<SaveResult> {
+  const errors: FieldErrors = {};
+  const note = optionalText(input, "note", errors);
+  const description = optionalText(input, "description", errors);
+  if (Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
+
+  const [saved] = await ctx.db
+    .update(recommendation)
+    .set({ note, description, updatedAt: ctx.now() })
+    .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
+    .returning(columns);
+  return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
+}
+
 /** Returns false if the item doesn't exist or belongs to someone else. */
 export async function deleteRecommendation(
   ctx: DataContext,
@@ -242,6 +262,17 @@ function isSameShowViolation(error: unknown): boolean {
     }
   }
   return false;
+}
+
+/** Trimmed text, null when empty; records `too_long` in `errors`. */
+function optionalText(
+  input: Pick<RecommendationInput, "note" | "description">,
+  field: "note" | "description",
+  errors: FieldErrors,
+): string | null {
+  const value = input[field]?.trim() || null;
+  if (value && value.length > MAX_LENGTH[field]) errors[field] = "too_long";
+  return value;
 }
 
 const INVALID = Symbol("invalid");

@@ -2,6 +2,7 @@
   import { enhance } from "$app/forms";
   import type { SaveResult } from "#lib/server/recommendations.ts";
   import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
+  import DescriptionInput, { sourceChoice } from "./DescriptionInput.svelte";
 
   let { lookup }: { lookup: Extract<ShowLookup, { ok: true }> } = $props();
 
@@ -50,25 +51,10 @@
         TMDB:
         {#if show.tmdbUrl}<a href={show.tmdbUrl}>{show.tmdbId}</a>{:else}no match{/if}
 
-        <fieldset>
-          <legend>Description</legend>
-          {#each show.overviewChoices as { from, text }, index (index)}
-            <label>
-              <input type="radio" name="description" value={text} checked={index === 0} />
-              From {from === "page" ? "the linked page" : "TMDB"}: {text}
-            </label>
-            <br />
-          {/each}
-          <label>
-            <input
-              type="radio"
-              name="description"
-              value=""
-              checked={show.overviewChoices.length === 0}
-            />
-            None
-          </label>
-        </fieldset>
+        <DescriptionInput
+          value={show.overviewChoices[0]?.text ?? ""}
+          choices={show.overviewChoices.map(sourceChoice)}
+        />
 
         <label>Note <textarea name="note" rows="3" cols="60"></textarea></label><br />
 

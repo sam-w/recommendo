@@ -1,14 +1,15 @@
 import { dev } from "$app/env";
-import { error, fail } from "@sveltejs/kit";
+import { error, fail, redirect } from "@sveltejs/kit";
 import { data } from "#lib/server/db/index.ts";
 import {
   createRecommendation,
   deleteRecommendation,
   listRecommendations,
+  updateNoteAndDescription,
 } from "#lib/server/recommendations.ts";
 import { showLookupDeps } from "#lib/server/show-lookup.ts";
 import { testUser } from "#lib/server/test-user.ts";
-import { lookUpShow } from "#lib/server/tmdb/lookup.ts";
+import { lookUpDescriptions, lookUpShow } from "#lib/server/tmdb/lookup.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 // TODO: use the session user once sign-in exists. Until then anyone can edit @test's list, so the
@@ -18,9 +19,21 @@ async function currentUser() {
   return testUser(data);
 }
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ url }) => {
   const user = await currentUser();
-  return { handle: user.handle, items: await listRecommendations(data, user.id) };
+  const items = await listRecommendations(data, user.id);
+  const editing = items.find((item) => item.id === url.searchParams.get("edit"));
+  return {
+    handle: user.handle,
+    items,
+    editingId: editing?.id ?? null,
+    // Not awaited, so the page renders while the descriptions are fetched.
+    descriptions: editing
+      ? showLookupDeps
+        ? lookUpDescriptions(editing, showLookupDeps)
+        : Promise.resolve({ ok: false, error: "tmdb_not_configured" } as const)
+      : null,
+  };
 };
 
 export const actions = {
@@ -47,6 +60,19 @@ export const actions = {
     });
     if (result.ok) return { added: result.recommendation.title };
     return fail(result.reason === "duplicate" ? 409 : 400, { addFailed: result });
+  },
+
+  update: async ({ request }) => {
+    const user = await currentUser();
+    const form = await request.formData();
+    const id = text(form, "id") ?? "";
+    const result = await updateNoteAndDescription(data, user.id, id, {
+      note: text(form, "note"),
+      description: text(form, "description"),
+    });
+    if (result.ok) redirect(303, `/me#${id}`);
+    if (result.reason === "not_found") error(404);
+    return fail(400, { updateFailed: result });
   },
 
   delete: async ({ request }) => {

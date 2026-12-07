@@ -47,15 +47,15 @@ Every load or action that reads private data or writes checks the session itself
 
 Until sign-in exists, `/me` edits a hard-coded `@test` user (`src/lib/server/test-user.ts`) and only exists under `vite dev`.
 
-| Route          | Purpose                                                                                            |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| `/`            | Landing + "Sign in with Google"                                                                    |
-| `/api/auth/*`  | Better Auth, via the server hook                                                                   |
-| `/welcome`     | Claim a handle on first sign-in (pre-filled from email)                                            |
-| `/me`          | Own list: `?/find` (link or title → TMDB choices), `?/add`, `?/delete`, scoped to the session user |
-| `/me/settings` | Change handle                                                                                      |
-| `/sign-out`    | POST action                                                                                        |
-| `/@[handle]`   | Public read-only list, 404 if unknown, `noindex`                                                   |
+| Route          | Purpose                                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`            | Landing + "Sign in with Google"                                                                                                                                                                                                            |
+| `/api/auth/*`  | Better Auth, via the server hook                                                                                                                                                                                                           |
+| `/welcome`     | Claim a handle on first sign-in (pre-filled from email)                                                                                                                                                                                    |
+| `/me`          | Own list: `?/find` (link or title → TMDB choices), `?/add`, `?/delete`, scoped to the session user. `?edit=<id>` opens an item's note and description for editing (`?/update`), streaming fresh description choices from its link and TMDB |
+| `/me/settings` | Change handle                                                                                                                                                                                                                              |
+| `/sign-out`    | POST action                                                                                                                                                                                                                                |
+| `/@[handle]`   | Public read-only list, 404 if unknown, `noindex`                                                                                                                                                                                           |
 
 ## Link metadata (unfurl)
 
@@ -87,7 +87,7 @@ Code: `src/lib/server/tmdb/`. Try it with `pnpm --filter web tmdb [link-or-title
    - Links on a **primary source** (`sources.ts`: Netflix, Apple TV, Prime Video, Stan, ABC iview, HBO Max) are trusted: their title, overview and image win over TMDB's, and TMDB fills whatever the page lacks.
    - For any other link TMDB wins and the page fills gaps.
    - First air date and TMDB id always come from TMDB.
-   - `overviewChoices` lists every distinct description found, the default first. Primary-source descriptions are often promotional ("Streaming on Apple TV"), so the user picks one.
+   - `overviewChoices` lists every distinct description found, the default first. Primary-source descriptions are often promotional ("Streaming on Apple TV"), so the user picks one or writes their own. A saved show's choices can be fetched again (`lookUpDescriptions`) to edit its description.
    - The user reviews and approves all collected details before anything is saved.
 3. `primary-sources.test.ts` has an end-to-end test per primary source, built from real page metadata.
 

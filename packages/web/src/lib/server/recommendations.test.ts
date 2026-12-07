@@ -8,6 +8,7 @@ import {
   deleteRecommendation,
   getPublicList,
   listRecommendations,
+  updateNoteAndDescription,
   updateRecommendation,
 } from "./recommendations";
 import { createTestContext, insertUser } from "./testing";
@@ -277,6 +278,75 @@ describe("updateRecommendation", () => {
       reason: "invalid",
       errors: { title: "required" },
     });
+  });
+});
+
+describe("updateNoteAndDescription", () => {
+  it("changes the note and description and leaves the other fields alone", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(
+      await updateNoteAndDescription(ctx, "user-a", "id-1", {
+        note: " Season 2 is even better. ",
+        description: "My own summary.",
+      }),
+    ).toEqual({
+      ok: true,
+      recommendation: {
+        id: "id-1",
+        title: "Severance",
+        url: "https://www.imdb.com/title/tt11280740/",
+        note: "Season 2 is even better.",
+        imageUrl: "https://images.example.com/severance.jpg",
+        service: null,
+        description: "My own summary.",
+        tmdbId: 95396,
+        firstAirDate: "2022-02-17",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:01.000Z"),
+      },
+    });
+  });
+
+  it("clears empty fields", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    const result = await updateNoteAndDescription(ctx, "user-a", "id-1", {
+      note: " ",
+      description: "",
+    });
+
+    expect(result.ok && [result.recommendation.note, result.recommendation.description]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it("rejects text that is too long and saves nothing", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(
+      await updateNoteAndDescription(ctx, "user-a", "id-1", {
+        note: "x".repeat(2001),
+        description: "x".repeat(4001),
+      }),
+    ).toEqual({
+      ok: false,
+      reason: "invalid",
+      errors: { note: "too_long", description: "too_long" },
+    });
+    const [saved] = await listRecommendations(ctx, "user-a");
+    expect(saved?.note).toBe("Go in knowing nothing.");
+  });
+
+  it("does not let another user update the item", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(
+      await updateNoteAndDescription(ctx, "user-b", "id-1", { note: "Mine now", description: "" }),
+    ).toEqual({ ok: false, reason: "not_found" });
+    const [saved] = await listRecommendations(ctx, "user-a");
+    expect(saved?.note).toBe("Go in knowing nothing.");
   });
 });
 

@@ -2,6 +2,7 @@
   import { enhance } from "$app/forms";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import AddShow from "./AddShow.svelte";
+  import EditRecommendation from "./EditRecommendation.svelte";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
@@ -36,6 +37,11 @@
 <h2>List</h2>
 <RecommendationList items={data.items}>
   {#snippet actions(item)}
+    {#if item.id === data.editingId && data.descriptions}
+      <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
+    {:else}
+      <a href="?edit={item.id}#{item.id}">Edit</a>
+    {/if}
     <form method="POST" action="?/delete" use:enhance>
       <input type="hidden" name="id" value={item.id} />
       <button>Delete</button>
