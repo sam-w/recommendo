@@ -2,7 +2,13 @@
 
 ## Project
 
-TODO
+recommendo is a small web app where each signed-in user keeps a list of TV show recommendations and shares it publicly at `/@handle`. SvelteKit on Vercel, Turso (libSQL) via Drizzle, Better Auth with Google, Pulumi for infrastructure.
+
+- `packages/web`: the SvelteKit app (UI and server code).
+- `packages/infra`: Pulumi program (Vercel project, Turso databases, env vars).
+- [docs/architecture.md](docs/architecture.md): data model, routes, environments, migrations and infra design. Read it before changing any of those.
+
+Use Node 24 (`.nvmrc`). Infrastructure commands (`pulumi`, `turso`, `vercel`) and migrations against Turso are run by humans.
 
 ## STATUS.md and DECISIONS.md
 
