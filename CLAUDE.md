@@ -6,6 +6,7 @@ recommendo is a small web app where each signed-in user keeps a list of TV show 
 
 - `packages/web`: the SvelteKit app (UI and server code).
 - `packages/infra`: Pulumi program (Vercel project, Turso databases, env vars).
+- `packages/dev-tools`: repo scripts such as `pnpm worktree:new` and `pnpm worktree:delete`.
 - [docs/architecture.md](docs/architecture.md): data model, routes, environments, migrations and infra design. Read it before changing any of those.
 
 Use Node 24 (`.nvmrc`). Infrastructure commands (`pulumi`, `turso`, `vercel`) and migrations against Turso are run by humans.

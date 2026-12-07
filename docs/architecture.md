@@ -26,7 +26,10 @@ packages/
     src/lib/server/tmdb/     TMDB client, link/title → show resolver, page + TMDB merge, primary sources
     drizzle/                 committed SQL migrations
   infra/                     Pulumi program: index.ts, Pulumi.prod.yaml (encrypted secrets)
+  dev-tools/                 repo scripts run with Node's type stripping: `pnpm worktree:new [branch]`, `pnpm worktree:delete`
 ```
+
+Worktrees go in `../recommendo-worktrees/<branch>`. `worktree:new` copies the gitignored files listed in `COPIED_FILES` (`packages/web/.env`) from the current checkout into the new worktree.
 
 ## Data model
 

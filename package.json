@@ -10,7 +10,9 @@
     "format:check": "oxfmt --check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm test",
+    "worktree:new": "node packages/dev-tools/src/worktree-new.ts",
+    "worktree:delete": "node packages/dev-tools/src/worktree-delete.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

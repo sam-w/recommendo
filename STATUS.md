@@ -22,6 +22,7 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- `pnpm worktree:new` / `pnpm worktree:delete` (`packages/dev-tools`) — 2026-12-07
 - Recommendation schema settled (TMDB id, service, chosen description); data functions + tests updated, one per show per user — 2026-12-07
 - TMDB show lookup: link/title resolver, primary-source merge with description choices, per-source integration tests; verified on real links — 2026-12-07
 - Link metadata unfurl (SSRF-guarded fetch, Open Graph parsing, `pnpm --filter web unfurl` script) — 2026-12-07
