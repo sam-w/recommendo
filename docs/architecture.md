@@ -25,6 +25,8 @@ packages/
     src/lib/server/unfurl/   link metadata fetch + parse
     src/lib/server/tmdb/     TMDB client, link/title → show resolver, page + TMDB merge, primary sources
     src/lib/server/watch/    where to watch: AU service map, Movie of the Night client, cached availability
+    src/lib/server/shows/    cached genres and status per show (TMDB)
+    src/lib/list-view.ts     list sorting and grouping (client-safe)
     src/lib/server/cache/    the cache database (separate from user data; tables created on open)
     drizzle/                 committed SQL migrations
   infra/                     Pulumi program: index.ts, Pulumi.prod.yaml (encrypted secrets)
@@ -110,7 +112,16 @@ Data fetched from other services lives in its own libSQL database (`CACHE_DATABA
 
 - Tables are created on open (`CREATE TABLE IF NOT EXISTS`), not migrated. Their names carry a version; to change a table's shape, bump the version and drop the old table in `cache/client.ts`.
 - `tmdb_watch_providers_v1` and `motn_links_v1` are separate so each can be cleared alone. Clearing TMDB data costs nothing; clearing MotN data spends quota.
+- `tmdb_show_details_v1` holds each show's genres and status (`getShowDetails`, refreshed after 7 days, same failure and deletion rules as availability).
 - Clear it with `DELETE FROM <table>`, by deleting `cache.db` locally, or by recreating the Turso database.
+
+## Sorting and grouping
+
+Both list pages read the view from the URL: `?sort=released` (newest first air date first; the default is most recently added) and `?group=service|genre|status` (the default is ungrouped). `RecommendationList.svelte` applies it in the browser with `src/lib/list-view.ts`, so changing the view doesn't rerun the page load.
+
+- A show on several services, or in several genres, appears in each group. Service groups include free services.
+- Status groups: Ongoing (TMDB's Returning Series, In Production, Planned, Pilot), Ended, Cancelled.
+- Grouping needs the streamed availability and show details, so the server renders the list ungrouped and it groups once they arrive.
 
 ## Environments
 

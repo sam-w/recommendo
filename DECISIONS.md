@@ -22,3 +22,6 @@
 - 2026-12-07: Where-to-watch services come from TMDB (JustWatch data), with per-service deep links from Movie of the Night's Streaming Availability API.
 - 2026-12-07: Ad tiers and add-on channels (e.g. Netflix with Ads, Binge via Prime Video) are shown as their base service.
 - 2026-12-07: Data fetched from other services is cached in Turso, in a database separate from user data so it can be cleared safely; Vercel's caches lose entries, which would spend Movie of the Night quota.
+- 2026-12-07: Lists sort by most recently added (default) or by release date, newest first, using the show's first air date.
+- 2026-12-07: Lists can be grouped by service (free services included), genre or status; a show on several services or in several genres appears in each group.
+- 2026-12-07: Status groups are Ongoing, Ended and Cancelled, with Ended and Cancelled kept apart.

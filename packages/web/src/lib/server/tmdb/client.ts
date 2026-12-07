@@ -16,6 +16,15 @@ export type TmdbClient = {
   findByImdbId(imdbId: string): Promise<TmdbShow | undefined>;
   /** Where the show streams in `region` (e.g. "AU"); undefined if TMDB doesn't know the show. */
   getWatchProviders(tmdbId: number, region: string): Promise<WatchProviders | undefined>;
+  /** Genres and production status; undefined if TMDB doesn't know the show. */
+  getTvDetails(tmdbId: number): Promise<TmdbShowDetails | undefined>;
+};
+
+export type TmdbShowDetails = {
+  /** TMDB's genre names, e.g. "Sci-Fi & Fantasy". */
+  genres: string[];
+  /** TMDB's status, e.g. "Returning Series", "Ended" or "Canceled". */
+  status: string | null;
 };
 
 /** The ways TMDB (from JustWatch) says a show can be watched without buying or renting it. */
@@ -95,6 +104,14 @@ export function createTmdbClient(options: {
       return toWatchProviders(
         isRecord(body) && isRecord(body.results) ? body.results[region] : undefined,
       );
+    },
+    async getTvDetails(tmdbId) {
+      const body = await get(`/tv/${tmdbId}`);
+      if (!isRecord(body)) return undefined;
+      const genres = Array.isArray(body.genres)
+        ? body.genres.flatMap((genre) => (isRecord(genre) ? (text(genre.name) ?? []) : []))
+        : [];
+      return { genres, status: text(body.status) };
     },
   };
 }

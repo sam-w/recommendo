@@ -195,3 +195,38 @@ describe("getWatchProviders", () => {
     expect(await client.getWatchProviders(1, "AU")).toBeUndefined();
   });
 });
+
+describe("getTvDetails", () => {
+  it("reads genre names and status", async () => {
+    const { client, requests } = fakeClient(200, {
+      ...severanceJson,
+      status: "Returning Series",
+      genres: [
+        { id: 18, name: "Drama" },
+        { id: 9648, name: "Mystery" },
+        { id: 10765, name: "Sci-Fi & Fantasy" },
+        { id: 1 },
+      ],
+    });
+
+    expect(await client.getTvDetails(95396)).toEqual({
+      genres: ["Drama", "Mystery", "Sci-Fi & Fantasy"],
+      status: "Returning Series",
+    });
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://api.themoviedb.org/3/tv/95396?language=en-US",
+    ]);
+  });
+
+  it("returns no genres and a null status when TMDB has none", async () => {
+    const { client } = fakeClient(200, { id: 1, name: "Bare" });
+
+    expect(await client.getTvDetails(1)).toEqual({ genres: [], status: null });
+  });
+
+  it("returns undefined for an unknown show", async () => {
+    const { client } = fakeClient(404, { status_code: 34 });
+
+    expect(await client.getTvDetails(999_999_999)).toBeUndefined();
+  });
+});

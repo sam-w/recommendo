@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
+  import { page } from "$app/state";
   import type { Recommendation, SaveResult } from "#lib/server/recommendations.ts";
   import type { DescriptionLookup } from "#lib/server/tmdb/lookup.ts";
   import DescriptionInput, { sourceChoice, type Choice } from "./DescriptionInput.svelte";
@@ -18,12 +19,18 @@
   // The starting text. Held here rather than in DescriptionInput so typing while the choices load
   // survives the swap below.
   let description = $state(untrack(() => item.description ?? ""));
+  // The page's query is passed on so saving and cancelling keep the list's sort and grouping.
+  const otherParams = $derived.by(() => {
+    const params = new URLSearchParams(page.url.search);
+    params.delete("edit");
+    return params;
+  });
   const saved: Choice[] = $derived(
     item.description ? [{ label: "Saved", text: item.description }] : [],
   );
 </script>
 
-<form method="POST" action="?/update" use:enhance>
+<form method="POST" action="?/update{otherParams.size > 0 ? `&${otherParams}` : ''}" use:enhance>
   <input type="hidden" name="id" value={item.id} />
   {#await descriptions}
     <DescriptionInput bind:value={description} choices={saved}>
@@ -47,5 +54,5 @@
     <p>Not saved: {failed.reason}</p>
   {/if}
   <button>Save</button>
-  <a href="/me#{item.id}">Cancel</a>
+  <a href="/me{otherParams.size > 0 ? `?${otherParams}` : ''}#{item.id}">Cancel</a>
 </form>

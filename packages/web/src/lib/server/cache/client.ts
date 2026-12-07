@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS motn_links_v1 (
   fetched_at integer NOT NULL,
   PRIMARY KEY (tmdb_id, region)
 );
+CREATE TABLE IF NOT EXISTS tmdb_show_details_v1 (
+  tmdb_id integer PRIMARY KEY NOT NULL,
+  genres text NOT NULL,
+  status text,
+  fetched_at integer NOT NULL
+);
 `;
 
 export async function openCacheDb(url: string, authToken?: string): Promise<CacheDb> {

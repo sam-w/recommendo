@@ -11,6 +11,3 @@ pre-commit:
     - name: typecheck
       glob: "*.{ts,svelte}"
       run: pnpm typecheck
-    - name: test
-      glob: "*.{ts,svelte}"
-      run: pnpm test

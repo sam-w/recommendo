@@ -21,8 +21,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- List sort (recently added, release date) and grouping (service, genre, status) via `?sort=` / `?group=`; genres and status cached from TMDB — 2026-12-07
 - Better Auth + Google sign-in working locally: session in `locals`, `/welcome` handle claim, `/me` uses the signed-in user (no more `@test`), `/sign-out` — 2026-12-07
 - `pnpm worktree:new` / `pnpm worktree:delete` (`packages/dev-tools`) — 2026-12-07
 - Where to watch (AU): free/subscription services from TMDB, deep links from Movie of the Night, separate cache DB; `pnpm --filter web where` — 2026-12-07
 - `/me`: edit a saved item's note and description (re-fetched choices or free text); free-text description when adding — 2026-12-07
-- Local UI, unstyled: `/me` (find, approve, add, delete as hard-coded `@test`, dev only), `/@handle` public list — 2026-12-07

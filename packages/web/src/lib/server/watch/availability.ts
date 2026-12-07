@@ -2,6 +2,7 @@ import { and, eq, inArray, lt } from "drizzle-orm";
 import type { CacheDb } from "../cache/client";
 import { motnLinks, tmdbWatchProviders } from "../cache/schema";
 import type { TmdbClient, WatchProviders } from "../tmdb/client";
+import { mapWithLimit } from "../map-with-limit";
 import type { MotnClient, MotnOption } from "./motn";
 import { serviceForTmdbProvider, type Service } from "./services";
 
@@ -183,21 +184,4 @@ async function deleteOldRows(cache: CacheDb, now: Date): Promise<void> {
   const cutoff = new Date(now.getTime() - DELETE_AFTER_MS);
   await cache.delete(tmdbWatchProviders).where(lt(tmdbWatchProviders.fetchedAt, cutoff));
   await cache.delete(motnLinks).where(lt(motnLinks.fetchedAt, cutoff));
-}
-
-async function mapWithLimit<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await fn(items[index]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
 }

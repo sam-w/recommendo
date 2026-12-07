@@ -1,5 +1,5 @@
 import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { WatchOffer } from "../tmdb/client";
+import type { TmdbShowDetails, WatchOffer } from "../tmdb/client";
 import type { MotnOption } from "../watch/motn";
 
 // Everything here can be fetched again. Table names carry a version: to change a table's shape,
@@ -30,3 +30,10 @@ export const motnLinks = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.tmdbId, table.region] })],
 );
+
+export const tmdbShowDetails = sqliteTable("tmdb_show_details_v1", {
+  tmdbId: integer("tmdb_id").primaryKey(),
+  genres: text("genres", { mode: "json" }).$type<TmdbShowDetails["genres"]>().notNull(),
+  status: text("status"),
+  fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
+});
