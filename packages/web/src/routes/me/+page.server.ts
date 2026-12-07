@@ -10,6 +10,7 @@ import {
 import { showLookupDeps } from "#lib/server/show-lookup.ts";
 import { testUser } from "#lib/server/test-user.ts";
 import { lookUpDescriptions, lookUpShow } from "#lib/server/tmdb/lookup.ts";
+import { whereToWatch } from "#lib/server/watch/index.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 // TODO: use the session user once sign-in exists. Until then anyone can edit @test's list, so the
@@ -27,7 +28,8 @@ export const load: PageServerLoad = async ({ url }) => {
     handle: user.handle,
     items,
     editingId: editing?.id ?? null,
-    // Not awaited, so the page renders while the descriptions are fetched.
+    // Not awaited, so the page renders while availability and descriptions are fetched.
+    availability: whereToWatch(items.map((item) => item.tmdbId)),
     descriptions: editing
       ? showLookupDeps
         ? lookUpDescriptions(editing, showLookupDeps)

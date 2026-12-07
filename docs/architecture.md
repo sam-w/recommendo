@@ -24,6 +24,8 @@ packages/
     src/lib/server/          recommendations.ts, profiles.ts: plain functions that take a `DataContext` (db, clock, id generator)
     src/lib/server/unfurl/   link metadata fetch + parse
     src/lib/server/tmdb/     TMDB client, link/title → show resolver, page + TMDB merge, primary sources
+    src/lib/server/watch/    where to watch: AU service map, Movie of the Night client, cached availability
+    src/lib/server/cache/    the cache database (separate from user data; tables created on open)
     drizzle/                 committed SQL migrations
   infra/                     Pulumi program: index.ts, Pulumi.prod.yaml (encrypted secrets)
   dev-tools/                 repo scripts run with Node's type stripping: `pnpm worktree:new [branch]`, `pnpm worktree:delete`
@@ -91,18 +93,37 @@ Code: `src/lib/server/tmdb/`. Try it with `pnpm --filter web tmdb [link-or-title
    - The user reviews and approves all collected details before anything is saved.
 3. `primary-sources.test.ts` has an end-to-end test per primary source, built from real page metadata.
 
-TMDB's terms require attribution in the app (its logo and "This product uses the TMDB API but is not endorsed or certified by TMDB").
+TMDB's terms require attribution in the app (its logo and "This product uses the TMDB API but is not endorsed or certified by TMDB"). Its licence is non-commercial only.
+
+## Where to watch (Australia)
+
+Code: `src/lib/server/watch/`. Try it with `pnpm --filter web where [title|tmdbId...]`; `where --services` lists live Australian providers that `services.ts` doesn't map, and mapped ids that no longer exist.
+
+- TMDB's watch providers (JustWatch data, `getWatchProviders`) decide which services are listed. `free` and `ads` offers count as free, `flatrate` as subscription; rent and buy are left out.
+- Movie of the Night's Streaming Availability API (`MOTN_API_KEY`) only supplies a deep link per service. Without the key, services are listed without links.
+- `services.ts` maps both sources' ids to one service each, so ad tiers and Amazon/Apple TV channels show as the base service. A service that is both free and subscription shows as free. Providers not in the map are shown under TMDB's name.
+- `getAvailability` refreshes TMDB data after 24 hours and MotN links after 30 days, or sooner when TMDB's list of linkable services changes. The MotN free plan allows 1,000 requests a month, so roughly a few hundred distinct shows. A failed refresh keeps the older data. Rows not refreshed for 90 days are deleted (TMDB allows 6 months).
+- Pages don't wait for it: the load returns the promise and SvelteKit streams it in.
+- Both sources require attribution next to the data: JustWatch (TMDB's terms) and "Streaming Availability API by Movie of the Night" linking to https://www.movieofthenight.com/about/api.
+
+### Cache database
+
+Data fetched from other services lives in its own libSQL database (`CACHE_DATABASE_URL`), so it can be cleared or deleted without touching user data. Vercel's caches were ruled out: they can all lose entries early or on deploy, and every lost MotN entry spends quota.
+
+- Tables are created on open (`CREATE TABLE IF NOT EXISTS`), not migrated. Their names carry a version; to change a table's shape, bump the version and drop the old table in `cache/client.ts`.
+- `tmdb_watch_providers_v1` and `motn_links_v1` are separate so each can be cleared alone. Clearing TMDB data costs nothing; clearing MotN data spends quota.
+- Clear it with `DELETE FROM <table>`, by deleting `cache.db` locally, or by recreating the Turso database.
 
 ## Environments
 
-| Env        | Database                                | Google sign-in                      |
-| ---------- | --------------------------------------- | ----------------------------------- |
-| Local      | `file:./local.db` (gitignored)          | Dev OAuth client, `.env`            |
-| Tests      | `:memory:` with real migrations applied | None (Better Auth `testUtils`)      |
-| Preview    | Turso `recommendo-dev`                  | Via `oAuthProxy` through production |
-| Production | Turso `recommendo-prod`                 | Prod OAuth client                   |
+| Env        | Database                                | Cache database                 | Google sign-in                      |
+| ---------- | --------------------------------------- | ------------------------------ | ----------------------------------- |
+| Local      | `file:./local.db` (gitignored)          | `file:./cache.db` (gitignored) | Dev OAuth client, `.env`            |
+| Tests      | `:memory:` with real migrations applied | `:memory:`                     | None (Better Auth `testUtils`)      |
+| Preview    | Turso `recommendo-dev`                  | Turso `recommendo-cache-dev`   | Via `oAuthProxy` through production |
+| Production | Turso `recommendo-prod`                 | Turso `recommendo-cache-prod`  | Prod OAuth client                   |
 
-One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_PROXY_SECRET`.
+One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `CACHE_DATABASE_URL`, `CACHE_DATABASE_AUTH_TOKEN`, `TMDB_API_TOKEN`, `MOTN_API_KEY`, `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_PROXY_SECRET`.
 
 ## Migrations
 
@@ -113,7 +134,7 @@ One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per t
 
 ## Infrastructure (`packages/infra`)
 
-- `turso.Database` ×2 and `turso.DatabaseToken` ×2 (dev, prod)
+- `turso.Database` ×4 and `turso.DatabaseToken` ×4 (data and cache; dev and prod)
 - `random.RandomPassword` ×3 (two auth secrets, one proxy secret)
 - `vercel.Project`: `rootDirectory: packages/web`, GitHub repo, `productionBranch: main`, Node 24, SvelteKit framework
 - `vercel.ProjectEnvironmentVariable` for each variable and target

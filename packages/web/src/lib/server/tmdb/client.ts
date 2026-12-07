@@ -14,6 +14,25 @@ export type TmdbClient = {
   searchTv(query: string): Promise<TmdbShow[]>;
   getTv(tmdbId: number): Promise<TmdbShow | undefined>;
   findByImdbId(imdbId: string): Promise<TmdbShow | undefined>;
+  /** Where the show streams in `region` (e.g. "AU"); undefined if TMDB doesn't know the show. */
+  getWatchProviders(tmdbId: number, region: string): Promise<WatchProviders | undefined>;
+};
+
+/** The ways TMDB (from JustWatch) says a show can be watched without buying or renting it. */
+export type WatchOfferType = "flatrate" | "free" | "ads";
+
+export type WatchOffer = {
+  providerId: number;
+  name: string;
+  type: WatchOfferType;
+  /** TMDB's display order for the region: lower comes first. */
+  priority: number;
+};
+
+export type WatchProviders = {
+  /** TMDB's "where to watch" page for the show and region, or null if it isn't offered there. */
+  link: string | null;
+  offers: WatchOffer[];
 };
 
 export class TmdbError extends Error {
@@ -70,7 +89,38 @@ export function createTmdbClient(options: {
       const body = await get(`/find/${encodeURIComponent(imdbId)}`, { external_source: "imdb_id" });
       return resultsOf(body, "tv_results")[0];
     },
+    async getWatchProviders(tmdbId, region) {
+      const body = await get(`/tv/${tmdbId}/watch/providers`);
+      if (body === undefined) return undefined;
+      return toWatchProviders(
+        isRecord(body) && isRecord(body.results) ? body.results[region] : undefined,
+      );
+    },
   };
+}
+
+const OFFER_TYPES: WatchOfferType[] = ["flatrate", "free", "ads"];
+
+// Rent and buy offers are left out.
+function toWatchProviders(raw: unknown): WatchProviders {
+  if (!isRecord(raw)) return { link: null, offers: [] };
+  const offers = OFFER_TYPES.flatMap((type) => {
+    const list = raw[type];
+    return Array.isArray(list) ? list.flatMap((entry) => toOffer(entry, type)) : [];
+  });
+  return { link: text(raw.link), offers };
+}
+
+function toOffer(raw: unknown, type: WatchOfferType): WatchOffer[] {
+  if (
+    !isRecord(raw) ||
+    typeof raw.provider_id !== "number" ||
+    typeof raw.provider_name !== "string"
+  ) {
+    return [];
+  }
+  const priority = typeof raw.display_priority === "number" ? raw.display_priority : 9999;
+  return [{ providerId: raw.provider_id, name: raw.provider_name, type, priority }];
 }
 
 function resultsOf(body: unknown, key: string): TmdbShow[] {

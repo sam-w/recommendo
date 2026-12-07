@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UnfurlResult } from "../unfurl/unfurl";
-import type { TmdbClient, TmdbShow } from "./client";
-import { resolveShow, titleFromPage, titleFromSlug } from "./resolve";
+import type { TmdbShow } from "./client";
+import { resolveShow, titleFromPage, titleFromSlug, type TmdbShowLookup } from "./resolve";
 
 const show = (tmdbId: number, name: string): TmdbShow => ({
   tmdbId,
@@ -14,9 +14,12 @@ const show = (tmdbId: number, name: string): TmdbShow => ({
 });
 
 /** A TMDB client that records calls; search returns one show named after the query. */
-function fakeDeps(pages: Record<string, UnfurlResult> = {}, overrides: Partial<TmdbClient> = {}) {
+function fakeDeps(
+  pages: Record<string, UnfurlResult> = {},
+  overrides: Partial<TmdbShowLookup> = {},
+) {
   const calls: string[] = [];
-  const tmdb: TmdbClient = {
+  const tmdb: TmdbShowLookup = {
     searchTv: async (query) => {
       calls.push(`searchTv ${query}`);
       return [show(1, query)];

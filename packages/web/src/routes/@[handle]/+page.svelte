@@ -12,4 +12,4 @@
 
 <h1>@{data.list.handle}'s recommendations</h1>
 
-<RecommendationList items={data.list.items} />
+<RecommendationList items={data.list.items} availability={data.availability} />

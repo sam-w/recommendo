@@ -35,7 +35,7 @@
 {/if}
 
 <h2>List</h2>
-<RecommendationList items={data.items}>
+<RecommendationList items={data.items} availability={data.availability}>
   {#snippet actions(item)}
     {#if item.id === data.editingId && data.descriptions}
       <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />

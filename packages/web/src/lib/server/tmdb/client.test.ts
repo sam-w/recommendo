@@ -128,3 +128,70 @@ describe("findByImdbId", () => {
     expect(await client.findByImdbId("tt0111161")).toBeUndefined();
   });
 });
+
+/** A provider as TMDB's watch/providers endpoint returns it. */
+const provider = (id: number, name: string, priority: number) => ({
+  logo_path: `/${id}.jpg`,
+  provider_id: id,
+  provider_name: name,
+  display_priority: priority,
+});
+
+describe("getWatchProviders", () => {
+  it("returns the region's subscription, free and ad-supported offers, without rent or buy", async () => {
+    const { client, requests } = fakeClient(200, {
+      id: 87108,
+      results: {
+        AU: {
+          link: "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=AU",
+          flatrate: [provider(1899, "HBO Max", 92), provider(385, "BINGE", 7)],
+          ads: [provider(132, "SBS On Demand", 24)],
+          free: [provider(135, "ABC iview", 23)],
+          rent: [provider(2, "Apple TV Store", 17)],
+          buy: [provider(2, "Apple TV Store", 17)],
+        },
+        US: { link: "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=US" },
+      },
+    });
+
+    expect(await client.getWatchProviders(87108, "AU")).toEqual({
+      link: "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=AU",
+      offers: [
+        { providerId: 1899, name: "HBO Max", type: "flatrate", priority: 92 },
+        { providerId: 385, name: "BINGE", type: "flatrate", priority: 7 },
+        { providerId: 135, name: "ABC iview", type: "free", priority: 23 },
+        { providerId: 132, name: "SBS On Demand", type: "ads", priority: 24 },
+      ],
+    });
+    expect(requests[0]?.url).toBe(
+      "https://api.themoviedb.org/3/tv/87108/watch/providers?language=en-US",
+    );
+  });
+
+  it("returns no offers when the show isn't available in the region", async () => {
+    const { client } = fakeClient(200, {
+      id: 87108,
+      results: { US: { link: "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=US" } },
+    });
+
+    expect(await client.getWatchProviders(87108, "AU")).toEqual({ link: null, offers: [] });
+  });
+
+  it("skips malformed providers", async () => {
+    const { client } = fakeClient(200, {
+      id: 87108,
+      results: { AU: { flatrate: [{ provider_id: "8" }, provider(8, "Netflix", 1)] } },
+    });
+
+    expect(await client.getWatchProviders(87108, "AU")).toEqual({
+      link: null,
+      offers: [{ providerId: 8, name: "Netflix", type: "flatrate", priority: 1 }],
+    });
+  });
+
+  it("returns undefined for an unknown show", async () => {
+    const { client } = fakeClient(404, { success: false });
+
+    expect(await client.getWatchProviders(1, "AU")).toBeUndefined();
+  });
+});

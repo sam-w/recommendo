@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UnfurlResult } from "../unfurl/unfurl";
-import type { TmdbClient, TmdbShow } from "./client";
+import type { TmdbShow } from "./client";
+import type { TmdbShowLookup } from "./resolve";
 import { lookUpDescriptions, lookUpShow } from "./lookup";
 
 const silo: TmdbShow = {
@@ -37,7 +38,7 @@ const appleTvPage: UnfurlResult = {
 };
 
 function deps(candidates: TmdbShow[], page: UnfurlResult = { ok: false, error: "fetch_failed" }) {
-  const tmdb: TmdbClient = {
+  const tmdb: TmdbShowLookup = {
     searchTv: async () => candidates,
     getTv: async () => undefined,
     findByImdbId: async () => undefined,
@@ -145,7 +146,7 @@ describe("lookUpShow", () => {
 /** Knows only Silo on TMDB; records the links it unfurls. */
 function descriptionDeps(page: UnfurlResult = { ok: false, error: "fetch_failed" }) {
   const requested: string[] = [];
-  const tmdb: TmdbClient = {
+  const tmdb: TmdbShowLookup = {
     searchTv: async () => [],
     getTv: async (id) => (id === silo.tmdbId ? silo : undefined),
     findByImdbId: async () => undefined,

@@ -3,9 +3,9 @@
 // that deliberately disagree with the page so the tests show which side wins.
 import { describe, expect, it } from "vitest";
 import type { UnfurlMetadata } from "../unfurl/unfurl";
-import type { TmdbClient, TmdbShow } from "./client";
+import type { TmdbShow } from "./client";
 import { mergeShow } from "./merge";
-import { resolveShow } from "./resolve";
+import { resolveShow, type TmdbShowLookup } from "./resolve";
 
 const tmdbShow = (tmdbId: number, name: string, firstAirDate: string): TmdbShow => ({
   tmdbId,
@@ -101,7 +101,7 @@ const PAGES: Record<string, UnfurlMetadata> = {
   }),
 };
 
-const tmdb: TmdbClient = {
+const tmdb: TmdbShowLookup = {
   searchTv: async (query) => TMDB_SEARCH[query] ?? [],
   getTv: async () => undefined,
   findByImdbId: async () => undefined,

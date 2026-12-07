@@ -1,5 +1,8 @@
 import type { UnfurlMetadata, UnfurlResult } from "../unfurl/unfurl";
 import type { TmdbClient, TmdbShow } from "./client";
+
+/** The TMDB calls show lookup makes. */
+export type TmdbShowLookup = Pick<TmdbClient, "searchTv" | "getTv" | "findByImdbId">;
 import { primarySourceFor, type PrimarySource } from "./sources";
 
 /** How the TMDB lookup was made. */
@@ -24,7 +27,7 @@ export type ResolveResult =
   | { ok: false; error: "empty" | "unreadable_link" | "tmdb_unavailable" };
 
 export type ResolveDeps = {
-  tmdb: TmdbClient;
+  tmdb: TmdbShowLookup;
   unfurl: (url: string) => Promise<UnfurlResult>;
 };
 

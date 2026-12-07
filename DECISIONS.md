@@ -19,3 +19,7 @@
 - 2026-12-07: A user can recommend each show (by TMDB id) only once.
 - 2026-12-07: Get the app working locally before sign-in: `/me` edits a hard-coded `@test` user's list until Better Auth is added.
 - 2026-12-07: Users can edit a saved recommendation's note and description. The description can be re-picked from freshly fetched sources or written as free text, and free text is also an option when adding.
+- 2026-12-07: Each recommendation shows where to watch it in Australia (Australian services to start): free (including ad-supported) and subscription services only, no rent or buy.
+- 2026-12-07: Where-to-watch services come from TMDB (JustWatch data), with per-service deep links from Movie of the Night's Streaming Availability API.
+- 2026-12-07: Ad tiers and add-on channels (e.g. Netflix with Ads, Binge via Prime Video) are shown as their base service.
+- 2026-12-07: Data fetched from other services is cached in Turso, in a database separate from user data so it can be cleared safely; Vercel's caches lose entries, which would spend Movie of the Night quota.
