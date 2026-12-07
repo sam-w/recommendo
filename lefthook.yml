@@ -1,0 +1,16 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{ts,js,json,yaml,yml,md}"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: "*.{ts,js}"
+      run: pnpm exec oxlint --type-aware {staged_files}
+    - name: typecheck
+      glob: "*.ts"
+      run: pnpm typecheck
+    - name: test
+      glob: "*.ts"
+      run: pnpm test
