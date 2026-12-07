@@ -1,0 +1,429 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { DataContext } from "./context";
+import { profile, recommendation, user } from "./db/schema";
+import { setHandle } from "./profiles";
+import {
+  createRecommendation,
+  deleteRecommendation,
+  getPublicList,
+  listRecommendations,
+  updateRecommendation,
+} from "./recommendations";
+import { createTestContext, insertUser } from "./testing";
+
+let ctx: DataContext;
+
+const severance = {
+  title: "Severance",
+  url: "https://www.imdb.com/title/tt11280740/",
+  note: "Go in knowing nothing.",
+  imageUrl: "https://images.example.com/severance.jpg",
+  description: "Mark leads a team of office workers whose memories have been surgically divided.",
+  tmdbId: 95396,
+  firstAirDate: "2022-02-17",
+};
+
+beforeEach(async () => {
+  ctx = await createTestContext();
+  await insertUser(ctx, { id: "user-a", name: "Ada", email: "ada@example.com" });
+  await insertUser(ctx, { id: "user-b", name: "Bo", email: "bo@example.com" });
+});
+
+describe("createRecommendation", () => {
+  it("saves every field", async () => {
+    expect(await createRecommendation(ctx, "user-a", severance)).toEqual({
+      ok: true,
+      recommendation: {
+        id: "id-1",
+        title: "Severance",
+        url: "https://www.imdb.com/title/tt11280740/",
+        note: "Go in knowing nothing.",
+        imageUrl: "https://images.example.com/severance.jpg",
+        service: null,
+        description:
+          "Mark leads a team of office workers whose memories have been surgically divided.",
+        tmdbId: 95396,
+        firstAirDate: "2022-02-17",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    });
+  });
+
+  it("trims text, stores empty optional fields as null and normalises URLs", async () => {
+    expect(
+      await createRecommendation(ctx, "user-a", {
+        title: "  Slow Horses ",
+        url: " HTTPS://TV.Apple.com/show/slow-horses ",
+        note: "   ",
+        imageUrl: "",
+        description: "  ",
+        tmdbId: "",
+        firstAirDate: "",
+      }),
+    ).toEqual({
+      ok: true,
+      recommendation: {
+        id: "id-1",
+        title: "Slow Horses",
+        url: "https://tv.apple.com/show/slow-horses",
+        note: null,
+        imageUrl: null,
+        service: "apple-tv",
+        description: null,
+        tmdbId: null,
+        firstAirDate: null,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    });
+  });
+
+  it("reports every invalid field and saves nothing", async () => {
+    expect(
+      await createRecommendation(ctx, "user-a", {
+        title: "x".repeat(201),
+        url: "javascript:alert(1)",
+        note: "x".repeat(2001),
+        imageUrl: "not a url",
+        description: "x".repeat(4001),
+        tmdbId: "12abc",
+        firstAirDate: "2022-02-30",
+      }),
+    ).toEqual({
+      ok: false,
+      reason: "invalid",
+      errors: {
+        title: "too_long",
+        url: "invalid",
+        note: "too_long",
+        imageUrl: "invalid",
+        description: "too_long",
+        tmdbId: "invalid",
+        firstAirDate: "invalid",
+      },
+    });
+    expect(await listRecommendations(ctx, "user-a")).toEqual([]);
+  });
+
+  it("requires a title", async () => {
+    expect(await createRecommendation(ctx, "user-a", { title: " " })).toEqual({
+      ok: false,
+      reason: "invalid",
+      errors: { title: "required" },
+    });
+  });
+
+  it.each(["ftp://example.com/file", "data:text/html,hi", "mailto:a@example.com"])(
+    "rejects non-http(s) URL %j",
+    async (url) => {
+      expect(await createRecommendation(ctx, "user-a", { ...severance, url })).toEqual({
+        ok: false,
+        reason: "invalid",
+        errors: { url: "invalid" },
+      });
+    },
+  );
+});
+
+describe("database constraints", () => {
+  it("rejects a non-http(s) URL written without validation", async () => {
+    await expect(
+      ctx.db.insert(recommendation).values({
+        id: "raw",
+        userId: "user-a",
+        title: "Bad",
+        url: "javascript:alert(1)",
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        message: "SQLITE_CONSTRAINT: CHECK constraint failed: recommendation_url_scheme_check",
+      },
+    });
+  });
+
+  it("rejects a second row for the same user and TMDB show written without the app", async () => {
+    const row = {
+      userId: "user-a",
+      title: "Severance",
+      tmdbId: 95396,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+    };
+    await ctx.db.insert(recommendation).values({ ...row, id: "raw-1" });
+
+    await expect(
+      ctx.db.insert(recommendation).values({ ...row, id: "raw-2" }),
+    ).rejects.toMatchObject({
+      cause: {
+        message:
+          "SQLITE_CONSTRAINT: UNIQUE constraint failed: recommendation.user_id, recommendation.tmdb_id",
+      },
+    });
+  });
+
+  it("deletes a user's profile and recommendations with the user", async () => {
+    await setHandle(ctx, "user-a", "ada");
+    await createRecommendation(ctx, "user-a", severance);
+
+    await ctx.db.delete(user).where(eq(user.id, "user-a"));
+
+    expect(await ctx.db.select().from(recommendation)).toEqual([]);
+    expect(await ctx.db.select().from(profile)).toEqual([]);
+  });
+});
+
+describe("listRecommendations", () => {
+  it("returns only the user's items, newest first", async () => {
+    await createRecommendation(ctx, "user-a", { title: "The Bear" });
+    await createRecommendation(ctx, "user-b", { title: "Andor" });
+    await createRecommendation(ctx, "user-a", { title: "Shōgun" });
+
+    expect(await listRecommendations(ctx, "user-a")).toEqual([
+      {
+        id: "id-3",
+        title: "Shōgun",
+        url: null,
+        note: null,
+        imageUrl: null,
+        service: null,
+        description: null,
+        tmdbId: null,
+        firstAirDate: null,
+        createdAt: new Date("2026-01-01T00:00:02.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:02.000Z"),
+      },
+      {
+        id: "id-1",
+        title: "The Bear",
+        url: null,
+        note: null,
+        imageUrl: null,
+        service: null,
+        description: null,
+        tmdbId: null,
+        firstAirDate: null,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    ]);
+  });
+});
+
+describe("updateRecommendation", () => {
+  it("replaces the fields and keeps the creation time", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(
+      await updateRecommendation(ctx, "user-a", "id-1", { title: "Severance (season 2)" }),
+    ).toEqual({
+      ok: true,
+      recommendation: {
+        id: "id-1",
+        title: "Severance (season 2)",
+        url: null,
+        note: null,
+        imageUrl: null,
+        service: null,
+        description: null,
+        tmdbId: null,
+        firstAirDate: null,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:01.000Z"),
+      },
+    });
+  });
+
+  it("does not let another user update the item", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(await updateRecommendation(ctx, "user-b", "id-1", { title: "Mine now" })).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    expect(await listRecommendations(ctx, "user-a")).toEqual([
+      {
+        id: "id-1",
+        title: "Severance",
+        url: "https://www.imdb.com/title/tt11280740/",
+        note: "Go in knowing nothing.",
+        imageUrl: "https://images.example.com/severance.jpg",
+        service: null,
+        description:
+          "Mark leads a team of office workers whose memories have been surgically divided.",
+        tmdbId: 95396,
+        firstAirDate: "2022-02-17",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    ]);
+  });
+
+  it("returns not_found for an unknown id", async () => {
+    expect(await updateRecommendation(ctx, "user-a", "missing", severance)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+  });
+
+  it("validates before looking up the item", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(await updateRecommendation(ctx, "user-a", "id-1", { title: "" })).toEqual({
+      ok: false,
+      reason: "invalid",
+      errors: { title: "required" },
+    });
+  });
+});
+
+describe("deleteRecommendation", () => {
+  it("deletes the user's own item", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(await deleteRecommendation(ctx, "user-a", "id-1")).toBe(true);
+    expect(await listRecommendations(ctx, "user-a")).toEqual([]);
+  });
+
+  it("does not let another user delete the item", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(await deleteRecommendation(ctx, "user-b", "id-1")).toBe(false);
+    expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
+  });
+});
+
+describe("getPublicList", () => {
+  it("returns the owner's name, image and items for a handle in any case", async () => {
+    await ctx.db
+      .update(user)
+      .set({ image: "https://lh3.googleusercontent.com/ada" })
+      .where(eq(user.id, "user-a"));
+    await setHandle(ctx, "user-a", "ada");
+    await createRecommendation(ctx, "user-a", severance);
+    await createRecommendation(ctx, "user-b", { title: "Andor" });
+
+    expect(await getPublicList(ctx, "@ADA")).toEqual({
+      handle: "ada",
+      name: "Ada",
+      image: "https://lh3.googleusercontent.com/ada",
+      items: [
+        {
+          id: "id-1",
+          title: "Severance",
+          url: "https://www.imdb.com/title/tt11280740/",
+          note: "Go in knowing nothing.",
+          imageUrl: "https://images.example.com/severance.jpg",
+          service: null,
+          description:
+            "Mark leads a team of office workers whose memories have been surgically divided.",
+          tmdbId: 95396,
+          firstAirDate: "2022-02-17",
+          createdAt: new Date("2026-01-01T00:00:01.000Z"),
+          updatedAt: new Date("2026-01-01T00:00:01.000Z"),
+        },
+      ],
+    });
+  });
+
+  it("returns an empty list for a handle with no items", async () => {
+    await setHandle(ctx, "user-b", "bo-b");
+
+    expect(await getPublicList(ctx, "bo-b")).toEqual({
+      handle: "bo-b",
+      name: "Bo",
+      image: null,
+      items: [],
+    });
+  });
+
+  it("returns undefined for an unknown handle", async () => {
+    expect(await getPublicList(ctx, "nobody")).toBeUndefined();
+  });
+});
+
+describe("service", () => {
+  it.each([
+    ["https://www.netflix.com/title/80057281", "netflix"],
+    ["https://www.stan.com.au/watch/bump", "stan"],
+    ["https://www.justwatch.com/us/tv-show/severance", null],
+  ])("is derived from the link %s", async (url, service) => {
+    const result = await createRecommendation(ctx, "user-a", { title: "Show", url });
+
+    expect(result.ok && result.recommendation.service).toBe(service);
+  });
+
+  it("is cleared when the link is removed", async () => {
+    await createRecommendation(ctx, "user-a", {
+      title: "Stranger Things",
+      url: "https://www.netflix.com/title/80057281",
+    });
+
+    const result = await updateRecommendation(ctx, "user-a", "id-1", { title: "Stranger Things" });
+
+    expect(result.ok && result.recommendation.service).toBeNull();
+  });
+});
+
+describe("one recommendation per show", () => {
+  it("rejects a second recommendation of the same TMDB show", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(
+      await createRecommendation(ctx, "user-a", { title: "Severance again", tmdbId: "95396" }),
+    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1" });
+    expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
+  });
+
+  it("reports a duplicate, not an error, when two saves of the same show race", async () => {
+    // Both duplicate checks run before either insert, so the second insert hits the unique index.
+    const results = await Promise.all([
+      createRecommendation(ctx, "user-a", severance),
+      createRecommendation(ctx, "user-a", severance),
+    ]);
+
+    expect(results.map((result) => (result.ok ? result.recommendation.id : result))).toEqual([
+      "id-1",
+      { ok: false, reason: "duplicate", existingId: "id-1" },
+    ]);
+    expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
+  });
+
+  it("lets different users recommend the same show", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    const result = await createRecommendation(ctx, "user-b", severance);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("allows any number of recommendations without a TMDB id", async () => {
+    await createRecommendation(ctx, "user-a", { title: "Home video" });
+    await createRecommendation(ctx, "user-a", { title: "Another home video" });
+
+    expect(await listRecommendations(ctx, "user-a")).toHaveLength(2);
+  });
+
+  it("rejects changing an item to a show already on the list", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+    await createRecommendation(ctx, "user-a", { title: "Slow Horses" });
+
+    expect(
+      await updateRecommendation(ctx, "user-a", "id-2", { title: "Severance", tmdbId: 95396 }),
+    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1" });
+  });
+
+  it("lets an item be re-saved with its own TMDB id", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    const result = await updateRecommendation(ctx, "user-a", "id-1", {
+      ...severance,
+      note: "Season 2 too.",
+    });
+
+    expect(result.ok && result.recommendation.note).toBe("Season 2 too.");
+  });
+});

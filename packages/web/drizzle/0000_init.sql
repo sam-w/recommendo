@@ -10,10 +10,13 @@ CREATE TABLE `recommendation` (
 	`id` text PRIMARY KEY NOT NULL,
 	`user_id` text NOT NULL,
 	`title` text NOT NULL,
-	`url` text,
 	`note` text,
+	`url` text,
+	`service` text,
+	`description` text,
 	`image_url` text,
-	`site_name` text,
+	`tmdb_id` integer,
+	`first_air_date` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -22,6 +25,7 @@ CREATE TABLE `recommendation` (
 );
 --> statement-breakpoint
 CREATE INDEX `recommendation_user_created_idx` ON `recommendation` (`user_id`,`created_at`);--> statement-breakpoint
+CREATE UNIQUE INDEX `recommendation_user_tmdb_unique` ON `recommendation` (`user_id`,`tmdb_id`);--> statement-breakpoint
 CREATE TABLE `account` (
 	`id` text PRIMARY KEY NOT NULL,
 	`account_id` text NOT NULL,

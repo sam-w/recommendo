@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "40e6d9de-8d71-4989-a02f-21a21508a867",
+  "id": "9fa78ddd-92da-4074-9f0f-01283ac1a86f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "profile": {
@@ -75,6 +75,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "url": {
           "name": "url",
           "type": "text",
@@ -82,8 +89,15 @@
           "notNull": false,
           "autoincrement": false
         },
-        "note": {
-          "name": "note",
+        "service": {
+          "name": "service",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -96,8 +110,15 @@
           "notNull": false,
           "autoincrement": false
         },
-        "site_name": {
-          "name": "site_name",
+        "tmdb_id": {
+          "name": "tmdb_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "first_air_date": {
+          "name": "first_air_date",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -123,6 +144,11 @@
           "name": "recommendation_user_created_idx",
           "columns": ["user_id", "created_at"],
           "isUnique": false
+        },
+        "recommendation_user_tmdb_unique": {
+          "name": "recommendation_user_tmdb_unique",
+          "columns": ["user_id", "tmdb_id"],
+          "isUnique": true
         }
       },
       "foreignKeys": {

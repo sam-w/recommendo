@@ -16,3 +16,4 @@
 - 2026-12-07: Use TMDB as the TV show metadata source (sites like IMDb block link unfurling).
 - 2026-12-07: TMDB fills in missing show details, but details from a primary source win where they conflict. Primary sources are an explicit list: Netflix, Apple TV, Prime Video, Stan, ABC iview (Aus), HBO Max to start.
 - 2026-12-07: Users review and approve collected show details before anything is saved. For the description they choose between the primary source's text and TMDB's (the default follows the primary-source rule).
+- 2026-12-07: A user can recommend each show (by TMDB id) only once.

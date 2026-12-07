@@ -10,7 +10,6 @@ _Nothing in progress._
 
 ## Next
 
-- Settle the recommendation schema after trying real unfurls
 - Milestone 3: Better Auth + Google locally; `/welcome`, `/me` (with unfurl pre-fill), `/@handle`
 - Milestone 4: `packages/infra` (Pulumi), first prod deploy
 - Milestone 6: preview-deploy sign-in, polish
@@ -23,6 +22,7 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- Recommendation schema settled (TMDB id, service, chosen description); data functions + tests updated, one per show per user — 2026-12-07
 - TMDB show lookup: link/title resolver, primary-source merge with description choices, per-source integration tests; verified on real links — 2026-12-07
 - Link metadata unfurl (SSRF-guarded fetch, Open Graph parsing, `pnpm --filter web unfurl` script) — 2026-12-07
 - Architecture planned (docs/architecture.md); `packages/web` scaffolded (SvelteKit 3, adapter-vercel, Drizzle/libSQL) — 2026-12-07

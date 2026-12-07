@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -23,15 +23,26 @@ export const recommendation = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    url: text("url"),
+    /** The recommender's own words. */
     note: text("note"),
+    /** The link the user pasted, if any. */
+    url: text("url"),
+    /** Primary source id (`tmdb/sources.ts`) when `url` is on one, e.g. "netflix". */
+    service: text("service"),
+    /** The description the user chose: the service's or TMDB's. */
+    description: text("description"),
     imageUrl: text("image_url"),
-    siteName: text("site_name"),
+    tmdbId: integer("tmdb_id"),
+    /** YYYY-MM-DD, from TMDB. */
+    firstAirDate: text("first_air_date"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [
     index("recommendation_user_created_idx").on(table.userId, table.createdAt),
+    // One recommendation per show per user. Rows without a TMDB id are not constrained,
+    // because SQLite treats NULLs as distinct.
+    uniqueIndex("recommendation_user_tmdb_unique").on(table.userId, table.tmdbId),
     // Stops `javascript:` and other schemes reaching an href even if app validation is bypassed.
     check("recommendation_url_scheme_check", httpUrlOrNull("url")),
     check("recommendation_image_url_scheme_check", httpUrlOrNull("image_url")),
