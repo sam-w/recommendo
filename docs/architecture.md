@@ -21,7 +21,9 @@ packages/
     src/hooks.server.ts      session → locals, then svelteKitHandler
     src/lib/server/db/       schema.ts, auth-schema.ts (generated), client.ts, index.ts
     src/lib/server/auth/     options.ts (no $app imports, so the Better Auth CLI can load it), auth.ts
-    src/lib/server/          recommendations.ts, profiles.ts, unfurl.ts: plain functions that take a `DataContext` (db, clock, id generator)
+    src/lib/server/          recommendations.ts, profiles.ts: plain functions that take a `DataContext` (db, clock, id generator)
+    src/lib/server/unfurl/   link metadata fetch + parse
+    src/lib/server/tmdb/     TMDB client, link/title → show resolver, page + TMDB merge, primary sources
     drizzle/                 committed SQL migrations
   infra/                     Pulumi program: index.ts, Pulumi.prod.yaml (encrypted secrets)
 ```
@@ -35,6 +37,8 @@ packages/
 - Multiple lists later: add a `list` table and backfill one default list per user; `/@handle` keeps pointing at the default list.
 
 ## Routes
+
+Pages are deliberately unstyled: data is shown in the most basic, unformatted way until the data model is settled.
 
 Every load or action that reads private data or writes checks the session itself; layouts are not an auth boundary.
 
@@ -50,13 +54,39 @@ Every load or action that reads private data or writes checks the session itself
 
 ## Link metadata (unfurl)
 
+Code: `src/lib/server/unfurl/`. Try it on real pages with `pnpm --filter web unfurl [url...]`.
+
 1. The user pastes a URL on `/me` and presses "Fetch details" (`?/unfurl`).
-2. The server fetches it with guards: http/https only; resolve DNS and reject private, loopback and link-local addresses; re-check each redirect (max 3); 5 s timeout; 1 MB cap; HTML content types only.
-3. Parse `og:title`, `og:image`, `og:site_name` (fallback `<title>`).
+2. The server fetches it with guards:
+   - http/https on the default port, no credentials in the URL;
+   - the host must resolve only to public addresses (`addresses.ts`), checked before each request and again when the socket connects (undici `Agent` with a guarded DNS lookup), so DNS rebinding cannot reach a private address;
+   - redirects followed manually, max 3, each re-checked;
+   - 5 s timeout overall; only the first 1 MB is read (Open Graph tags are in `<head>`);
+   - only 200/203 HTML responses are parsed. Bot challenges (e.g. IMDb's 202) are reported as `http_error`.
+3. Parse `og:title`, `og:description`, `og:image`, `og:site_name`, `og:type`, `og:url`, with Twitter-card, `<title>`, meta description and `rel=canonical` fallbacks.
 4. The values pre-fill the form. Nothing is saved until the user confirms.
 5. Images are hotlinked (`referrerpolicy="no-referrer"`, lazy, placeholder on error). No image storage.
 
-`unfurl.ts` takes injected `fetch` and DNS lookup functions so tests run on fixture HTML without network access.
+Sites behind bot protection (IMDb, TMDB and Trakt at the time of writing) cannot be unfurled; the user fills the form in by hand. `unfurl()` takes injected `fetch` and DNS lookup functions so tests run without network access.
+
+## Show details (TMDB)
+
+Code: `src/lib/server/tmdb/`. Try it with `pnpm --filter web tmdb [link-or-title...]` (needs `TMDB_API_TOKEN` in `packages/web/.env`).
+
+1. `resolveShow` turns what the user pasted into TMDB candidates:
+   - a themoviedb.org link → that show by id;
+   - an IMDb link → TMDB's find-by-IMDb-id (IMDb itself blocks unfurling);
+   - any other link → unfurl it and search TMDB for the cleaned-up page title, or for the URL's last path segment if the page can't be read;
+   - plain text → searched as typed.
+2. The user picks a candidate; `mergeShow` combines it with the linked page.
+   - Links on a **primary source** (`sources.ts`: Netflix, Apple TV, Prime Video, Stan, ABC iview, HBO Max) are trusted: their title, overview and image win over TMDB's, and TMDB fills whatever the page lacks.
+   - For any other link TMDB wins and the page fills gaps.
+   - First air date and TMDB id always come from TMDB.
+   - `overviewChoices` lists every distinct description found, the default first. Primary-source descriptions are often promotional ("Streaming on Apple TV"), so the user picks one.
+   - The user reviews and approves all collected details before anything is saved.
+3. `primary-sources.test.ts` has an end-to-end test per primary source, built from real page metadata.
+
+TMDB's terms require attribution in the app (its logo and "This product uses the TMDB API but is not endorsed or certified by TMDB").
 
 ## Environments
 
@@ -95,7 +125,7 @@ Google OAuth clients cannot be created by IaC; their credentials go into Pulumi 
 
 ## Testing
 
-- Integration tests (Vitest, fresh `:memory:` database per test): CRUD and ordering; one user cannot edit or delete another's items; handle uniqueness, case and reserved words; public lookup by handle; non-http(s) URL rejection; cascade delete; unfurl on fixture HTML; unfurl rejects private addresses, bad schemes and oversize bodies.
+- Integration tests (Vitest, fresh `:memory:` database per test): CRUD and ordering; one user cannot edit or delete another's items; handle uniqueness, case and reserved words; public lookup by handle; non-http(s) URL rejection; cascade delete; unfurl on fixture HTML; unfurl rejects private addresses (including via redirects), bad schemes, credentials and non-default ports, and reads at most 1 MB.
 - Auth: Better Auth `testUtils` in a test-only instance; anonymous requests to `/me` actions are rejected.
 - Later: one Playwright smoke test using `testUtils` session cookies.
 

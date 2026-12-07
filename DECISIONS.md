@@ -12,3 +12,7 @@
 - 2026-12-07: Each recommendation has kind, title, link and note, plus metadata (title, image) auto-fetched from the link. (superseded 2026-12-07)
 - 2026-12-07: Launch on the Vercel subdomain; custom domain later.
 - 2026-12-07: TV shows only to start: no content-type field. Each recommendation has title, link and note, plus metadata (title, image) auto-fetched from the link.
+- 2026-12-07: No design or layout work beyond the bare minimum until the data is in place; pages show data in the most basic, unformatted way.
+- 2026-12-07: Use TMDB as the TV show metadata source (sites like IMDb block link unfurling).
+- 2026-12-07: TMDB fills in missing show details, but details from a primary source win where they conflict. Primary sources are an explicit list: Netflix, Apple TV, Prime Video, Stan, ABC iview (Aus), HBO Max to start.
+- 2026-12-07: Users review and approve collected show details before anything is saved. For the description they choose between the primary source's text and TMDB's (the default follows the primary-source rule).
