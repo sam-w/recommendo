@@ -3,7 +3,8 @@
 /* `static` emits every token, so component <style> blocks can use them as CSS variables. */
 @theme static {
   --font-display: "Rye", "Georgia", serif;
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", ui-serif, Georgia, serif;
+  --default-font-family: var(--font-serif);
 
   --color-night-950: #080607;
   --color-night-900: #0e0a0b;
@@ -117,6 +118,32 @@
     }
   }
 
+  /* Sliding sign colours (Segmented), following the card theme: cream enamel stamped and inked
+     dark, or black enamel with the stamps filled cream. */
+  .sign {
+    --sign-enamel: var(--color-parchment-50);
+    --sign-enamel-sheen: rgb(255 255 255 / 0.7);
+    --sign-enamel-stain: rgb(150 100 40 / 0.25);
+    --sign-ink: rgb(42 26 18 / 0.88);
+    --sign-ink-dent: 0 1px 0 rgb(255 255 255 / 0.8), 0 -0.5px 0 rgb(0 0 0 / 0.25);
+    --sign-tin: var(--color-burgundy-800);
+    --sign-lip: var(--color-burgundy-600);
+    --sign-bare-metal: rgb(225 205 190 / 0.7);
+    --sign-dim: transparent;
+
+    @variant card-dark {
+      --sign-enamel: #15100e;
+      --sign-enamel-sheen: rgb(255 220 160 / 0.1);
+      --sign-enamel-stain: rgb(0 0 0 / 0.45);
+      --sign-ink: rgb(246 235 208 / 0.88);
+      --sign-ink-dent: 0 -1px 0 rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.1);
+      --sign-tin: var(--color-burgundy-900);
+      --sign-lip: var(--color-burgundy-700);
+      --sign-bare-metal: rgb(205 185 170 / 0.6);
+      --sign-dim: rgb(0 0 0 / 0.25);
+    }
+  }
+
   html {
     color-scheme: dark;
     background: var(--color-night-950);
@@ -124,7 +151,7 @@
 
   body {
     min-height: 100dvh;
-    font-family: var(--font-sans);
+    font-family: var(--font-serif);
     color: var(--color-parchment-100);
     background:
       radial-gradient(ellipse 70% 45% at 50% 0%, rgb(125 26 50 / 0.28), transparent 70%),

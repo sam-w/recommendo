@@ -73,6 +73,7 @@
       { label: "None", href: "#none", current: false },
       { label: "Service", href: "#service", current: true },
       { label: "Genre", href: "#genre", current: false },
+      { label: "Status", href: "#status", current: false },
     ]}
   />
 </div>
@@ -124,7 +125,7 @@
       <div class="flex gap-4">
         <Poster src={null} width={72} />
         <div class="flex min-w-0 flex-col gap-2">
-          <h3 class="font-display text-lg leading-snug">A Show (2024)</h3>
+          <h3 class="font-display text-xl leading-snug">A Show (2024)</h3>
           <p class="text-sm">A short description of the show sits here.</p>
           <div class="flex flex-wrap gap-1.5">
             <Badge tone="free">ABC iview</Badge>

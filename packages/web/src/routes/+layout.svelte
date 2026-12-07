@@ -1,6 +1,7 @@
 <script lang="ts">
   import "@fontsource/rye/index.css";
-  import "@fontsource-variable/inter/index.css";
+  import "@fontsource-variable/fraunces/opsz.css";
+  import "@fontsource-variable/fraunces/opsz-italic.css";
   import "../app.css";
   import { page } from "$app/state";
   import CardThemeToggle from "#lib/CardThemeToggle.svelte";

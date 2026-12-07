@@ -83,10 +83,10 @@
       <div class="flex gap-4">
         <Poster src={item.imageUrl} width={80} />
         <div class="flex min-w-0 flex-1 flex-col gap-2.5">
-          <h3 class="pr-4 font-display text-lg leading-snug">
+          <h3 class="pr-4 font-display text-xl leading-snug">
             {item.title}
             {#if item.firstAirDate}
-              <span class="font-sans text-sm font-normal opacity-60">
+              <span class="font-serif text-sm font-normal opacity-60">
                 {item.firstAirDate.slice(0, 4)}
               </span>
             {/if}

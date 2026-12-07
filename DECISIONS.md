@@ -29,4 +29,6 @@
 - 2026-12-07: Dark carnival theme: near-black background, flowing burgundy curtains framing the page, Recommend-o (a carnival fortune-telling machine) pictured at the top, and the list shown as a wooden billboard ringed with lightbulbs, each show a card on it.
 - 2026-12-07: Run in Sydney: Turso group in `aws-ap-southeast-2`, Vercel functions in `syd1`, close to Australian users.
 - 2026-12-07: The Vercel project is `recommend-o` (so `recommend-o.vercel.app`) on a personal Hobby account, deploying from `sam-w/recommendo`.
-- 2026-12-07: List cards have a dark mode that follows the device's light/dark setting by default; a toggle on the list overrides it and is remembered.
+- 2026-12-07: List cards have a dark mode that follows the device's light/dark setting by default; a toggle on the list overrides it and is remembered. (superseded 2026-12-07)
+- 2026-12-07: List cards have a dark mode that follows the device's light/dark setting by default; a subtle icon-only toggle in the footer overrides it and is remembered.
+- 2026-12-07: Fonts: playbill-style Rye for titles (a size larger on list cards); Fraunces serif for body text, chosen over a set of sans-serif and serif options.
