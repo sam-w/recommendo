@@ -1,5 +1,5 @@
-import { dev } from "$app/env";
 import { error, fail, redirect } from "@sveltejs/kit";
+import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
 import {
   createRecommendation,
@@ -8,24 +8,20 @@ import {
   updateNoteAndDescription,
 } from "#lib/server/recommendations.ts";
 import { showLookupDeps } from "#lib/server/show-lookup.ts";
-import { testUser } from "#lib/server/test-user.ts";
+import { getProfile } from "#lib/server/profiles.ts";
 import { lookUpDescriptions, lookUpShow } from "#lib/server/tmdb/lookup.ts";
 import { whereToWatch } from "#lib/server/watch/index.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-// TODO: use the session user once sign-in exists. Until then anyone can edit @test's list, so the
-// page only exists under `vite dev`.
-async function currentUser() {
-  if (!dev) error(404);
-  return testUser(data);
-}
-
-export const load: PageServerLoad = async ({ url }) => {
-  const user = await currentUser();
+export const load: PageServerLoad = async ({ url, locals }) => {
+  const user = requireUser(locals);
+  const profile = await getProfile(data, user.id);
+  if (!profile) redirect(303, "/welcome");
   const items = await listRecommendations(data, user.id);
   const editing = items.find((item) => item.id === url.searchParams.get("edit"));
   return {
-    handle: user.handle,
+    name: user.name,
+    handle: profile.handle,
     items,
     editingId: editing?.id ?? null,
     // Not awaited, so the page renders while availability and descriptions are fetched.
@@ -39,8 +35,8 @@ export const load: PageServerLoad = async ({ url }) => {
 };
 
 export const actions = {
-  find: async ({ request }) => {
-    await currentUser();
+  find: async ({ locals, request }) => {
+    requireUser(locals);
     const input = text(await request.formData(), "show") ?? "";
     if (!showLookupDeps) return fail(503, { input, error: "tmdb_not_configured" as const });
     const lookup = await lookUpShow(input, showLookupDeps);
@@ -48,8 +44,8 @@ export const actions = {
     return { input, lookup };
   },
 
-  add: async ({ request }) => {
-    const user = await currentUser();
+  add: async ({ locals, request }) => {
+    const user = requireUser(locals);
     const form = await request.formData();
     const result = await createRecommendation(data, user.id, {
       title: text(form, "title"),
@@ -64,8 +60,8 @@ export const actions = {
     return fail(result.reason === "duplicate" ? 409 : 400, { addFailed: result });
   },
 
-  update: async ({ request }) => {
-    const user = await currentUser();
+  update: async ({ locals, request }) => {
+    const user = requireUser(locals);
     const form = await request.formData();
     const id = text(form, "id") ?? "";
     const result = await updateNoteAndDescription(data, user.id, id, {
@@ -77,8 +73,8 @@ export const actions = {
     return fail(400, { updateFailed: result });
   },
 
-  delete: async ({ request }) => {
-    const user = await currentUser();
+  delete: async ({ locals, request }) => {
+    const user = requireUser(locals);
     const id = text(await request.formData(), "id");
     if (!id || !(await deleteRecommendation(data, user.id, id))) error(404);
   },

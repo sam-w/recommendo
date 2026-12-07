@@ -17,7 +17,6 @@
 - 2026-12-07: TMDB fills in missing show details, but details from a primary source win where they conflict. Primary sources are an explicit list: Netflix, Apple TV, Prime Video, Stan, ABC iview (Aus), HBO Max to start.
 - 2026-12-07: Users review and approve collected show details before anything is saved. For the description they choose between the primary source's text and TMDB's (the default follows the primary-source rule).
 - 2026-12-07: A user can recommend each show (by TMDB id) only once.
-- 2026-12-07: Get the app working locally before sign-in: `/me` edits a hard-coded `@test` user's list until Better Auth is added.
 - 2026-12-07: Users can edit a saved recommendation's note and description. The description can be re-picked from freshly fetched sources or written as free text, and free text is also an option when adding.
 - 2026-12-07: Each recommendation shows where to watch it in Australia (Australian services to start): free (including ad-supported) and subscription services only, no rent or buy.
 - 2026-12-07: Where-to-watch services come from TMDB (JustWatch data), with per-service deep links from Movie of the Night's Streaming Availability API.

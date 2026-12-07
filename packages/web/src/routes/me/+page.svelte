@@ -48,3 +48,7 @@
     </form>
   {/snippet}
 </RecommendationList>
+
+<form method="POST" action="/sign-out">
+  <button>Sign out</button>
+</form>

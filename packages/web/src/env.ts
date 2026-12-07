@@ -26,4 +26,30 @@ export const variables = defineEnvVars({
       "Movie of the Night Streaming Availability API key (developers.movieofthenight.com). Without it, services have no deep links.",
     schema: (value) => value || undefined,
   },
+  BETTER_AUTH_URL: {
+    description:
+      "Where the app is served, e.g. `http://localhost:5173`. OAuth callback URLs are built from it.",
+    schema: (value) => {
+      if (!value || !/^https?:\/\/[^/]+$/.test(value)) {
+        throw new Error(
+          "BETTER_AUTH_URL must be an http(s) origin with no path, e.g. http://localhost:5173",
+        );
+      }
+      return value;
+    },
+  },
+  BETTER_AUTH_SECRET: {
+    description: "Signs session cookies. At least 32 random characters; different per environment.",
+    schema: (value) => {
+      if (!value || value.length < 32)
+        throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
+      return value;
+    },
+  },
+  GOOGLE_CLIENT_ID: {
+    description: "Google OAuth web client id (Google Auth Platform → Clients).",
+  },
+  GOOGLE_CLIENT_SECRET: {
+    description: "Google OAuth web client secret.",
+  },
 });

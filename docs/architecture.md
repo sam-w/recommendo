@@ -20,7 +20,7 @@ packages/
   web/                       SvelteKit app (Vercel rootDirectory)
     src/hooks.server.ts      session → locals, then svelteKitHandler
     src/lib/server/db/       schema.ts, auth-schema.ts (generated), client.ts, index.ts
-    src/lib/server/auth/     options.ts (no $app imports, so the Better Auth CLI can load it), auth.ts
+    src/lib/server/auth/     options.ts (no $app imports, so the Better Auth CLI and tests can load it), auth.ts, guard.ts (`requireUser`)
     src/lib/server/          recommendations.ts, profiles.ts: plain functions that take a `DataContext` (db, clock, id generator)
     src/lib/server/unfurl/   link metadata fetch + parse
     src/lib/server/tmdb/     TMDB client, link/title → show resolver, page + TMDB merge, primary sources
@@ -47,8 +47,6 @@ Pages are deliberately unstyled: data is shown in the most basic, unformatted wa
 
 Every load or action that reads private data or writes checks the session itself; layouts are not an auth boundary.
 
-Until sign-in exists, `/me` edits a hard-coded `@test` user (`src/lib/server/test-user.ts`) and only exists under `vite dev`.
-
 | Route          | Purpose                                                                                                                                                                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/`            | Landing + "Sign in with Google"                                                                                                                                                                                                            |
@@ -56,7 +54,7 @@ Until sign-in exists, `/me` edits a hard-coded `@test` user (`src/lib/server/tes
 | `/welcome`     | Claim a handle on first sign-in (pre-filled from email)                                                                                                                                                                                    |
 | `/me`          | Own list: `?/find` (link or title → TMDB choices), `?/add`, `?/delete`, scoped to the session user. `?edit=<id>` opens an item's note and description for editing (`?/update`), streaming fresh description choices from its link and TMDB |
 | `/me/settings` | Change handle                                                                                                                                                                                                                              |
-| `/sign-out`    | POST action                                                                                                                                                                                                                                |
+| `/sign-out`    | POST endpoint                                                                                                                                                                                                                              |
 | `/@[handle]`   | Public read-only list, 404 if unknown, `noindex`                                                                                                                                                                                           |
 
 ## Link metadata (unfurl)
@@ -123,7 +121,7 @@ Data fetched from other services lives in its own libSQL database (`CACHE_DATABA
 | Preview    | Turso `recommendo-dev`                  | Turso `recommendo-cache-dev`   | Via `oAuthProxy` through production |
 | Production | Turso `recommendo-prod`                 | Turso `recommendo-cache-prod`  | Prod OAuth client                   |
 
-One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `CACHE_DATABASE_URL`, `CACHE_DATABASE_AUTH_TOKEN`, `TMDB_API_TOKEN`, `MOTN_API_KEY`, `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_PROXY_SECRET`.
+One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `CACHE_DATABASE_URL`, `CACHE_DATABASE_AUTH_TOKEN`, `TMDB_API_TOKEN`, `MOTN_API_KEY`, `BETTER_AUTH_URL` (the target's origin), `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_PROXY_SECRET`.
 
 ## Migrations
 
