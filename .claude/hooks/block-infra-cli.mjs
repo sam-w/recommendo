@@ -23,6 +23,7 @@ const INFRA_TOOLS = [
   "psql",
   "glab",
   "vercel",
+  "turso",
 ];
 const blocked = INFRA_TOOLS.find((tool) => new RegExp(`\\b${tool}\\s`).test(cmd));
 
