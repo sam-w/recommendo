@@ -34,3 +34,7 @@
 - 2026-12-07: Fonts: playbill-style Rye for titles (a size larger on list cards); Fraunces serif for body text, chosen over a set of sans-serif and serif options.
 - 2026-12-07: Lists are grouped by service by default.
 - 2026-12-07: Service group headers show each service's official logo (from TMDB), tinted to the theme.
+- 2026-12-08: Marquee bulbs follow the card light/dark theme: always lit in light mode; in dark mode they chase, dimmed by 30%.
+- 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 10%, dims 10%, then settles. (superseded 2026-12-08)
+- 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 15%, dims 15%, then settles.
+- 2026-12-08: The billboard keeps its plain wood frame; to stop it looking washed out, bulb light multiplies with the surface it falls on and fades out within 80% of its earlier reach.

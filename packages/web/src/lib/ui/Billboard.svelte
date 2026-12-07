@@ -1,6 +1,6 @@
 <!--
   @component
-  The wooden billboard the list hangs on: planked boards in a dark frame ringed with lightbulbs.
+  The wooden billboard the list hangs on: planked boards in a dark frame ringed with mirror-backed lightbulbs.
   `title` is mounted as a sign across the top edge. `cover` is laid over the whole board: pass a
   full-size link or button to make all of it clickable.
 -->
@@ -16,10 +16,10 @@
   }: { title?: Snippet; cover?: Snippet; children: Snippet; class?: string } = $props();
 </script>
 
-<section class={["billboard relative rounded-lg p-4 sm:p-7", title && "mt-8", className]}>
-  <Bulbs inset={9} />
+<section class={["billboard relative rounded-lg p-6 sm:p-8", title && "mt-8", className]}>
+  <Bulbs inset={14} />
   {#if title}
-    <div class="relative z-10 -mt-12 mb-5 flex justify-center sm:-mt-14">
+    <div class="relative z-10 -mt-14 mb-5 flex justify-center sm:-mt-15">
       {@render title()}
     </div>
   {/if}

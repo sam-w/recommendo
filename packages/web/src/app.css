@@ -4,6 +4,7 @@
 @theme static {
   --font-display: "Rye", "Georgia", serif;
   --font-serif: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-mono: "Share Tech Mono", ui-monospace, monospace;
   --default-font-family: var(--font-serif);
 
   --color-night-950: #080607;
@@ -26,6 +27,12 @@
   --color-brass-600: #ad7d1f;
   --color-brass-700: #7f5a14;
 
+  /* Aged brass, under the aged-brass.svg texture: light to dark, then its edge. */
+  --color-aged-brass-300: #d8b87c;
+  --color-aged-brass-500: #bc9a5f;
+  --color-aged-brass-700: #9d7b45;
+  --color-aged-brass-900: #785a30;
+
   --color-wood-950: #1a0f08;
   --color-wood-900: #29180c;
   --color-wood-800: #3d2513;
@@ -45,19 +52,8 @@
   --color-mystic-600: #1f8478;
   --color-mystic-800: #0f4741;
 
-  --animate-flicker: flicker 2.4s steps(1, end) infinite;
-  --animate-glow: glow 3.2s ease-in-out infinite;
+  --animate-glow: glow 2.4s ease-in-out infinite;
   --animate-sway: sway 9s ease-in-out infinite;
-
-  @keyframes flicker {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.35;
-    }
-  }
 
   @keyframes glow {
     0%,

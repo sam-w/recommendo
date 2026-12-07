@@ -1,5 +1,6 @@
 <script lang="ts">
   import "@fontsource/rye/index.css";
+  import "@fontsource/share-tech-mono/index.css";
   import "@fontsource-variable/fraunces/opsz.css";
   import "@fontsource-variable/fraunces/opsz-italic.css";
   import "../app.css";

@@ -7,8 +7,6 @@
   and picking one keeps the scroll position. Its colours are the `--sign-*` variables in app.css.
 -->
 <script lang="ts">
-  import "@fontsource/share-tech-mono/index.css";
-
   let {
     label,
     options,
@@ -64,18 +62,16 @@
     grid-auto-rows: 1fr;
     padding: var(--rim);
     border-radius: 3px;
-    /* Old brass: dulled, tarnished in patches, with verdigris creeping in from two corners. */
+    /* Aged brass, as on the primary Button. */
     background:
       linear-gradient(var(--sign-dim), var(--sign-dim)),
-      radial-gradient(ellipse 35% 100% at 0% 100%, rgb(100 150 115 / 0.75), transparent),
-      radial-gradient(ellipse 22% 80% at 100% 0%, rgb(100 150 115 / 0.6), transparent),
-      radial-gradient(ellipse 12% 60% at 55% 100%, rgb(100 150 115 / 0.4), transparent),
-      radial-gradient(ellipse 25% 70% at 28% 5%, rgb(45 30 8 / 0.65), transparent),
-      radial-gradient(ellipse 18% 90% at 70% 95%, rgb(45 30 8 / 0.7), transparent),
-      radial-gradient(ellipse 14% 60% at 88% 35%, rgb(60 42 12 / 0.55), transparent),
-      radial-gradient(ellipse 10% 50% at 12% 30%, rgb(60 42 12 / 0.5), transparent),
-      radial-gradient(ellipse 8% 40% at 42% 60%, rgb(255 236 190 / 0.25), transparent),
-      linear-gradient(180deg, rgb(255 240 200 / 0.22), transparent 45%, rgb(0 0 0 / 0.35)), #8f6a28;
+      url("./aged-brass.svg") 0 0 / 400px 400px,
+      linear-gradient(
+        180deg,
+        var(--color-aged-brass-300),
+        var(--color-aged-brass-500) 55%,
+        var(--color-aged-brass-700)
+      );
     box-shadow:
       inset 0 0 0 1px rgb(50 32 8 / 0.7),
       inset 0 1px 0 1px rgb(255 240 200 / 0.18),
@@ -100,7 +96,7 @@
   /* Lettering like an old stamped machinery label. */
   .enamel,
   .stencil {
-    font-family: "Share Tech Mono", ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: 0.85rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -149,16 +145,15 @@
       -4px 0 5px -1px rgb(0 0 0 / 0.5);
   }
 
-  /* The worn brass lips the shutters slide behind. */
+  /* The aged brass lips the shutters slide behind. */
   .rail {
     position: absolute;
     left: var(--rim);
     right: var(--rim);
     height: 3px;
     background:
-      radial-gradient(ellipse 20% 100% at 20% 50%, rgb(55 38 12 / 0.5), transparent),
-      radial-gradient(ellipse 15% 100% at 75% 50%, rgb(95 140 110 / 0.45), transparent),
-      linear-gradient(180deg, #c9a456, #7a5a1c);
+      url("./aged-brass.svg") 0 0 / 400px 400px,
+      linear-gradient(180deg, var(--color-aged-brass-300), var(--color-aged-brass-900));
     pointer-events: none;
   }
 
@@ -258,9 +253,8 @@
       width: 3px;
       height: auto;
       background:
-        radial-gradient(ellipse 100% 20% at 50% 20%, rgb(55 38 12 / 0.5), transparent),
-        radial-gradient(ellipse 100% 15% at 50% 75%, rgb(95 140 110 / 0.45), transparent),
-        linear-gradient(90deg, #c9a456, #7a5a1c);
+        url("./aged-brass.svg") 0 0 / 400px 400px,
+        linear-gradient(90deg, var(--color-aged-brass-300), var(--color-aged-brass-900));
     }
 
     .rail.start {

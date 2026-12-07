@@ -38,7 +38,7 @@
     className,
   ]}
 >
-  {#if lit}<Bulbs inset={5} spacing={22} size={7} />{/if}
+  {#if lit}<Bulbs inset={8} spacing={22} size={7} />{/if}
   <span class="relative">{@render children()}</span>
 </svelte:element>
 
