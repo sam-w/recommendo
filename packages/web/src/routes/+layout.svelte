@@ -1,19 +1,60 @@
 <script lang="ts">
+  import "@fontsource/rye/index.css";
+  import "@fontsource-variable/inter/index.css";
+  import "../app.css";
+  import { page } from "$app/state";
   import favicon from "#lib/assets/favicon.svg";
+  import { Recommendo, Stage } from "#lib/ui/index.ts";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
+
+  // The home page is a bare stage with Recommend-o at full size.
+  const home = $derived(page.route.id === "/");
 </script>
 
 <svelte:head>
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-{@render children()}
+<Stage curtains={!home}>
+  <header class="flex justify-center pt-2 pb-6">
+    <a href="/" class="recede block no-underline" aria-label="recommendo home">
+      <Recommendo class={home ? "w-64 sm:w-96" : "w-44 sm:w-60"} />
+    </a>
+  </header>
 
-<hr />
-<footer>
-  <a href="/">recommendo</a>. Show details from
-  <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed
-  or certified by TMDB.
-</footer>
+  <!-- Above the header, so the page slides over Recommend-o as he recedes. -->
+  <main class="relative z-10 mx-auto max-w-4xl pb-16">
+    {@render children()}
+  </main>
+
+  <footer
+    class="mx-auto max-w-4xl border-t border-brass-700/40 py-6 text-center text-xs text-parchment-200/70"
+  >
+    <a href="/">recommendo</a>. Show details from
+    <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not
+    endorsed or certified by TMDB.
+  </footer>
+</Stage>
+
+<style>
+  /* Parallax: Recommend-o drifts down at half the scroll speed, then fades once he's mostly covered. */
+  @supports (animation-timeline: scroll()) {
+    .recede {
+      animation: recede linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 500px;
+    }
+  }
+
+  @keyframes recede {
+    60% {
+      opacity: 1;
+    }
+    to {
+      translate: 0 250px;
+      opacity: 0;
+    }
+  }
+</style>

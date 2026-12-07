@@ -1,5 +1,6 @@
 <script lang="ts">
   import RecommendationList from "#lib/RecommendationList.svelte";
+  import { Marquee } from "#lib/ui/index.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -10,10 +11,8 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<h1>@{data.list.handle}'s recommendations</h1>
-
-<RecommendationList
-  items={data.list.items}
-  availability={data.availability}
-  details={data.details}
-/>
+<RecommendationList items={data.list.items} availability={data.availability} details={data.details}>
+  {#snippet title()}
+    <Marquee level={1} size="lg" lit>@{data.list.handle}</Marquee>
+  {/snippet}
+</RecommendationList>

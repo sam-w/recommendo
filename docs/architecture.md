@@ -27,6 +27,8 @@ packages/
     src/lib/server/watch/    where to watch: AU service map, Movie of the Night client, cached availability
     src/lib/server/shows/    cached genres and status per show (TMDB)
     src/lib/list-view.ts     list sorting and grouping (client-safe)
+    src/lib/ui/              component library (Tailwind); every component and variant is previewed at /dev/ui in dev
+    src/app.css              Tailwind entry and theme tokens (colours, fonts, animations)
     src/lib/server/cache/    the cache database (separate from user data; tables created on open)
     drizzle/                 committed SQL migrations
   infra/                     Pulumi program: index.ts, Pulumi.prod.yaml (encrypted secrets)
@@ -45,7 +47,7 @@ Worktrees go in `../recommendo-worktrees/<branch>`. `worktree:new` copies the gi
 
 ## Routes
 
-Pages are deliberately unstyled: data is shown in the most basic, unformatted way until the data model is settled.
+Pages are built from `src/lib/ui` in a dark carnival theme: the layout's `Stage` draws the curtains and Recommend-o, and lists hang on a `Billboard` as parchment `Card`s. Theme tokens live in `src/app.css` under `@theme static`, so component `<style>` blocks can use them as CSS variables (`var(--color-brass-400)`). `/dev/ui` returns 404 outside dev.
 
 Every load or action that reads private data or writes checks the session itself; layouts are not an auth boundary.
 

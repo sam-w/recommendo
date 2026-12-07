@@ -4,6 +4,8 @@
   import { page } from "$app/state";
   import type { Recommendation, SaveResult } from "#lib/server/recommendations.ts";
   import type { DescriptionLookup } from "#lib/server/tmdb/lookup.ts";
+  import { keepScroll } from "#lib/forms.ts";
+  import { Button, Field, Loading, Notice, Textarea } from "#lib/ui/index.ts";
   import DescriptionInput, { sourceChoice, type Choice } from "./DescriptionInput.svelte";
 
   let {
@@ -30,29 +32,45 @@
   );
 </script>
 
-<form method="POST" action="?/update{otherParams.size > 0 ? `&${otherParams}` : ''}" use:enhance>
+<form
+  method="POST"
+  action="?/update{otherParams.size > 0 ? `&${otherParams}` : ''}"
+  use:enhance={keepScroll}
+  class="flex w-full flex-col gap-4"
+>
   <input type="hidden" name="id" value={item.id} />
   {#await descriptions}
     <DescriptionInput bind:value={description} choices={saved}>
-      <p>Fetching descriptions from the link and TMDB…</p>
+      <Loading>Fetching descriptions from the link and TMDB…</Loading>
     </DescriptionInput>
   {:then lookup}
     <DescriptionInput
       bind:value={description}
       choices={[...saved, ...(lookup.ok ? lookup.choices.map(sourceChoice) : [])]}
     >
-      {#if !lookup.ok}<p>Could not fetch descriptions: {lookup.error}</p>{/if}
+      {#if !lookup.ok}<Notice tone="error">Could not fetch descriptions: {lookup.error}</Notice
+        >{/if}
     </DescriptionInput>
   {/await}
 
-  <label>Note <textarea name="note" rows="3" cols="60" value={item.note ?? ""}></textarea></label>
-  <br />
+  <Field label="Note">
+    <Textarea name="note" rows={3} value={item.note ?? ""} />
+  </Field>
 
   {#if failed?.reason === "invalid"}
-    <p>Not saved: {JSON.stringify(failed.errors)}</p>
+    <Notice tone="error">Not saved: {JSON.stringify(failed.errors)}</Notice>
   {:else if failed}
-    <p>Not saved: {failed.reason}</p>
+    <Notice tone="error">Not saved: {failed.reason}</Notice>
   {/if}
-  <button>Save</button>
-  <a href="/me{otherParams.size > 0 ? `?${otherParams}` : ''}#{item.id}">Cancel</a>
+  <div class="flex gap-2">
+    <Button size="sm">Save</Button>
+    <Button
+      href="/me{otherParams.size > 0 ? `?${otherParams}` : ''}#{item.id}"
+      size="sm"
+      variant="ghost"
+      data-sveltekit-reset={false}
+    >
+      Cancel
+    </Button>
+  </div>
 </form>

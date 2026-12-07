@@ -2,6 +2,7 @@
   import { enhance } from "$app/forms";
   import type { SaveResult } from "#lib/server/recommendations.ts";
   import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
+  import { Button, Field, Input, Notice, Poster, Radio, Textarea } from "#lib/ui/index.ts";
   import DescriptionInput, { sourceChoice } from "./DescriptionInput.svelte";
 
   let { lookup }: { lookup: Extract<ShowLookup, { ok: true }> } = $props();
@@ -12,18 +13,16 @@
 </script>
 
 {#if lookup.choices.length === 0}
-  <p>No matching show found.</p>
+  <Notice>No matching show found.</Notice>
 {:else}
   {#if lookup.choices.length > 1}
-    <fieldset>
-      <legend>Which show?</legend>
+    <fieldset class="mb-6 flex flex-col gap-2">
+      <legend class="mb-2 text-sm font-semibold tracking-wide">Which show?</legend>
       {#each lookup.choices as { tmdb, details }, index (index)}
-        <label>
-          <input type="radio" bind:group={chosen} value={index} />
+        <Radio bind:group={chosen} value={index}>
           {tmdb?.name ?? details.title}
-          ({tmdb?.firstAirDate?.slice(0, 4) ?? "?"})
-        </label>
-        <br />
+          <span class="opacity-60">({tmdb?.firstAirDate?.slice(0, 4) ?? "?"})</span>
+        </Radio>
       {/each}
     </fieldset>
   {/if}
@@ -34,6 +33,7 @@
       <form
         method="POST"
         action="?/add"
+        class="flex flex-col gap-5"
         use:enhance={() =>
           async ({ result, update }) => {
             // Keep the form and its edits on failure so the user can fix them.
@@ -41,35 +41,40 @@
             else await update();
           }}
       >
-        <p>Check the details, then add the show.</p>
-        {#if show.imageUrl}
-          <img src={show.imageUrl} alt="" width="92" referrerpolicy="no-referrer" /><br />
-        {/if}
-        <label>Title <input name="title" size="60" value={show.title} /></label><br />
-        <label>Link <input name="url" size="60" value={lookup.url ?? ""} /></label><br />
-        First aired: {show.firstAirDate ?? "unknown"}<br />
-        TMDB:
-        {#if show.tmdbUrl}<a href={show.tmdbUrl}>{show.tmdbId}</a>{:else}no match{/if}
+        <p class="text-parchment-200">Check the details, then add the show.</p>
+        <div class="flex flex-col gap-5 sm:flex-row">
+          <Poster src={show.imageUrl} width={110} />
+          <div class="flex flex-1 flex-col gap-4">
+            <Field label="Title"><Input name="title" value={show.title} /></Field>
+            <Field label="Link"><Input name="url" value={lookup.url ?? ""} /></Field>
+            <p class="text-sm text-parchment-200">
+              First aired: {show.firstAirDate ?? "unknown"} · TMDB:
+              {#if show.tmdbUrl}<a href={show.tmdbUrl}>{show.tmdbId}</a>{:else}no match{/if}
+            </p>
+          </div>
+        </div>
 
         <DescriptionInput
           value={show.overviewChoices[0]?.text ?? ""}
           choices={show.overviewChoices.map(sourceChoice)}
         />
 
-        <label>Note <textarea name="note" rows="3" cols="60"></textarea></label><br />
+        <Field label="Note"><Textarea name="note" rows={3} /></Field>
 
         <input type="hidden" name="imageUrl" value={show.imageUrl ?? ""} />
         <input type="hidden" name="tmdbId" value={show.tmdbId ?? ""} />
         <input type="hidden" name="firstAirDate" value={show.firstAirDate ?? ""} />
 
         {#if failed?.reason === "duplicate"}
-          <p>Already on your list: <a href="#{failed.existingId}">see it below</a>.</p>
+          <Notice tone="error">
+            Already on your list: <a href="#{failed.existingId}">see it below</a>.
+          </Notice>
         {:else if failed?.reason === "invalid"}
-          <p>Not saved: {JSON.stringify(failed.errors)}</p>
+          <Notice tone="error">Not saved: {JSON.stringify(failed.errors)}</Notice>
         {:else if failed}
-          <p>Not saved: {failed.reason}</p>
+          <Notice tone="error">Not saved: {failed.reason}</Notice>
         {/if}
-        <button>Add to my list</button>
+        <div><Button size="lg">Add to my list</Button></div>
       </form>
     {/key}
   {/if}

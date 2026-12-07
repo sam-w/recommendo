@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* `static` emits every token, so component <style> blocks can use them as CSS variables. */
+@theme static {
+  --font-display: "Rye", "Georgia", serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-night-950: #080607;
+  --color-night-900: #0e0a0b;
+  --color-night-800: #171112;
+  --color-night-700: #231a1b;
+
+  --color-burgundy-950: #240610;
+  --color-burgundy-900: #3f0b19;
+  --color-burgundy-800: #5e1225;
+  --color-burgundy-700: #7d1a32;
+  --color-burgundy-600: #9c2440;
+  --color-burgundy-500: #b9374f;
+
+  --color-brass-100: #fff3cf;
+  --color-brass-200: #ffe7a3;
+  --color-brass-300: #f7d57e;
+  --color-brass-400: #ecbe55;
+  --color-brass-500: #d6a136;
+  --color-brass-600: #ad7d1f;
+  --color-brass-700: #7f5a14;
+
+  --color-wood-950: #1a0f08;
+  --color-wood-900: #29180c;
+  --color-wood-800: #3d2513;
+  --color-wood-700: #54331a;
+  --color-wood-600: #6e4424;
+  --color-wood-500: #8b5a33;
+
+  --color-parchment-50: #fdf8ec;
+  --color-parchment-100: #f6ebd0;
+  --color-parchment-200: #ebd8ad;
+  --color-parchment-300: #d9bd84;
+
+  --color-ink: #2a1a12;
+
+  --color-mystic-300: #8ff0e4;
+  --color-mystic-400: #4fd6c6;
+  --color-mystic-600: #1f8478;
+  --color-mystic-800: #0f4741;
+
+  --animate-flicker: flicker 2.4s steps(1, end) infinite;
+  --animate-glow: glow 3.2s ease-in-out infinite;
+  --animate-sway: sway 9s ease-in-out infinite;
+
+  @keyframes flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes glow {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes sway {
+    0%,
+    100% {
+      transform: skewX(0deg);
+    }
+    50% {
+      transform: skewX(0.8deg);
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-night-950);
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    color: var(--color-parchment-100);
+    background:
+      radial-gradient(ellipse 70% 45% at 50% 0%, rgb(125 26 50 / 0.28), transparent 70%),
+      var(--color-night-950);
+  }
+
+  /* Cards set --link-color so links stay readable on parchment. */
+  a {
+    color: var(--link-color, var(--color-brass-300));
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    color: var(--link-hover-color, var(--color-brass-200));
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brass-400);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

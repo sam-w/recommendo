@@ -2,6 +2,7 @@
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import RecommendationList from "#lib/RecommendationList.svelte";
+  import { Button, Field, Input, Notice, Panel } from "#lib/ui/index.ts";
   import AddShow from "./AddShow.svelte";
   import EditRecommendation from "./EditRecommendation.svelte";
   import type { PageProps } from "./$types";
@@ -20,43 +21,50 @@
   <title>My recommendations</title>
 </svelte:head>
 
-<h1>My recommendations</h1>
-<p>Public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
+<h1 class="sr-only">My recommendations</h1>
 
-<h2>Add a show</h2>
-<form method="POST" action="?/find" use:enhance>
-  <label>
-    Link or title
-    <input name="show" size="60" value={form?.input ?? ""} />
-  </label>
-  <button>Find</button>
-</form>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
+  <p>Your public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
+  <form method="POST" action="/sign-out">
+    <Button variant="ghost" size="sm">Sign out</Button>
+  </form>
+</div>
 
-{#if form?.error}
-  <p>Lookup failed: {form.error}</p>
-{:else if form?.added}
-  <p>Added {form.added}.</p>
-{:else if form?.lookup}
-  {#key form.lookup}
-    <AddShow lookup={form.lookup} />
-  {/key}
-{/if}
+<Panel heading="Add a show">
+  <form method="POST" action="?/find" use:enhance class="flex flex-wrap items-end gap-3">
+    <Field label="Link or title" class="min-w-60 flex-1">
+      <Input name="show" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
+    </Field>
+    <Button>Find</Button>
+  </form>
 
-<h2>List</h2>
-<RecommendationList items={data.items} availability={data.availability} details={data.details}>
-  {#snippet actions(item)}
-    {#if item.id === data.editingId && data.descriptions}
-      <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
-    {:else}
-      <a href={editHref(item.id)}>Edit</a>
-    {/if}
-    <form method="POST" action="?/delete" use:enhance>
-      <input type="hidden" name="id" value={item.id} />
-      <button>Delete</button>
-    </form>
-  {/snippet}
-</RecommendationList>
+  {#if form?.error}
+    <Notice tone="error" class="mt-5">Lookup failed: {form.error}</Notice>
+  {:else if form?.added}
+    <Notice tone="success" class="mt-5">Added {form.added}.</Notice>
+  {:else if form?.lookup}
+    <div class="mt-6">
+      {#key form.lookup}
+        <AddShow lookup={form.lookup} />
+      {/key}
+    </div>
+  {/if}
+</Panel>
 
-<form method="POST" action="/sign-out">
-  <button>Sign out</button>
-</form>
+<div class="mt-10">
+  <RecommendationList items={data.items} availability={data.availability} details={data.details}>
+    {#snippet actions(item)}
+      {#if item.id === data.editingId && data.descriptions}
+        <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
+      {:else}
+        <Button href={editHref(item.id)} size="sm" variant="secondary" data-sveltekit-reset={false}>
+          Edit
+        </Button>
+      {/if}
+      <form method="POST" action="?/delete" use:enhance>
+        <input type="hidden" name="id" value={item.id} />
+        <Button size="sm" variant="danger">Delete</Button>
+      </form>
+    {/snippet}
+  </RecommendationList>
+</div>

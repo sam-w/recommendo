@@ -12,7 +12,7 @@
 - 2026-12-07: Each recommendation has kind, title, link and note, plus metadata (title, image) auto-fetched from the link. (superseded 2026-12-07)
 - 2026-12-07: Launch on the Vercel subdomain; custom domain later.
 - 2026-12-07: TV shows only to start: no content-type field. Each recommendation has title, link and note, plus metadata (title, image) auto-fetched from the link.
-- 2026-12-07: No design or layout work beyond the bare minimum until the data is in place; pages show data in the most basic, unformatted way.
+- 2026-12-07: No design or layout work beyond the bare minimum until the data is in place; pages show data in the most basic, unformatted way. (superseded 2026-12-07)
 - 2026-12-07: Use TMDB as the TV show metadata source (sites like IMDb block link unfurling).
 - 2026-12-07: TMDB fills in missing show details, but details from a primary source win where they conflict. Primary sources are an explicit list: Netflix, Apple TV, Prime Video, Stan, ABC iview (Aus), HBO Max to start.
 - 2026-12-07: Users review and approve collected show details before anything is saved. For the description they choose between the primary source's text and TMDB's (the default follows the primary-source rule).
@@ -25,3 +25,5 @@
 - 2026-12-07: Lists sort by most recently added (default) or by release date, newest first, using the show's first air date.
 - 2026-12-07: Lists can be grouped by service (free services included), genre or status; a show on several services or in several genres appears in each group.
 - 2026-12-07: Status groups are Ongoing, Ended and Cancelled, with Ended and Cancelled kept apart.
+- 2026-12-07: Start on UI design: a shared component library in `src/lib/ui` with a dev-only `/dev/ui` preview page, styled with Tailwind CSS.
+- 2026-12-07: Dark carnival theme: near-black background, flowing burgundy curtains framing the page, Recommend-o (a carnival fortune-telling machine) pictured at the top, and the list shown as a wooden billboard ringed with lightbulbs, each show a card on it.

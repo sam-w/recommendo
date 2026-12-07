@@ -14,12 +14,14 @@
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ShowDetails } from "#lib/server/shows/details.ts";
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
+  import { Badge, Billboard, Card, Loading, Marquee, Poster, Segmented } from "#lib/ui/index.ts";
 
   let {
     items,
     availability,
     details,
     actions,
+    title,
   }: {
     items: Recommendation[];
     /** Where each show streams, by TMDB id. */
@@ -27,6 +29,8 @@
     /** Each show's genres and status, by TMDB id. */
     details?: Promise<Record<number, ShowDetails | null>>;
     actions?: Snippet<[Recommendation]>;
+    /** The sign across the top of the billboard. */
+    title?: Snippet;
   } = $props();
 
   const view = $derived(parseView(page.url.searchParams));
@@ -48,121 +52,144 @@
   }
 </script>
 
-{#snippet choices<T extends string>(
-  label: string,
-  options: { value: T; label: string }[],
-  current: T,
-  href: (value: T) => string,
-)}
-  <p>
-    {label}:
-    {#each options as option, index (option.value)}
-      {#if index > 0}·{/if}
-      {#if option.value === current}
-        <strong aria-current="true">{option.label}</strong>
-      {:else}
-        <a href={href(option.value)}>{option.label}</a>
-      {/if}
-    {/each}
-  </p>
-{/snippet}
-
-{#snippet services(options: WatchOption[])}
-  {#each options as option, index (option.serviceId)}
-    {#if index > 0},{/if}
-    {#if option.link}
-      <a href={option.link} rel="noreferrer">{option.name}</a>
-    {:else}
-      {option.name}
-    {/if}
+{#snippet services(options: WatchOption[], tone: "free" | "subscription")}
+  {#each options as option (option.serviceId)}
+    <Badge {tone} href={option.link}>{option.name}</Badge>
   {/each}
 {/snippet}
 
+{#snippet whereToWatch(tmdbId: number, byShow: Record<number, Availability | null>)}
+  {@const where = byShow[tmdbId]}
+  {#if !where}
+    <span class="opacity-70">Where to watch: unknown</span>
+  {:else if where.free.length === 0 && where.subscription.length === 0}
+    <span class="opacity-70">Not streaming in Australia</span>
+  {:else}
+    {#if where.free.length > 0}
+      <span class="text-xs font-semibold tracking-wide uppercase opacity-70">Free</span>
+      {@render services(where.free, "free")}
+    {/if}
+    {#if where.subscription.length > 0}
+      <span class="text-xs font-semibold tracking-wide uppercase opacity-70">Subscription</span>
+      {@render services(where.subscription, "subscription")}
+    {/if}
+  {/if}
+  {#if where?.tmdbLink}<a href={where.tmdbLink}>Where to watch</a>{/if}
+{/snippet}
+
 {#snippet entry(item: Recommendation, anchor: boolean)}
-  <li id={anchor ? item.id : undefined}>
-    {#if item.imageUrl}
-      <img src={item.imageUrl} alt="" width="92" loading="lazy" referrerpolicy="no-referrer" />
-      <br />
-    {/if}
-    <strong>{item.title}</strong>
-    {#if item.firstAirDate}({item.firstAirDate.slice(0, 4)}){/if}
-    {#if item.service}<br />Service: {item.service}{/if}
-    {#if item.url}<br />Link: <a href={item.url} rel="noreferrer">{item.url}</a>{/if}
-    {#if item.description}<br />Description: {item.description}{/if}
-    {#if item.note}<br />Note: {item.note}{/if}
-    {#if item.tmdbId}
-      <br />TMDB: <a href="https://www.themoviedb.org/tv/{item.tmdbId}">{item.tmdbId}</a>
-    {/if}
-    {#if availability && item.tmdbId !== null}
-      {@const tmdbId = item.tmdbId}
-      <br />
-      {#await availability}
-        Where to watch: loading…
-      {:then byShow}
-        {@const where = byShow[tmdbId]}
-        {#if !where}
-          Where to watch: unknown
-        {:else if where.free.length === 0 && where.subscription.length === 0}
-          Not streaming in Australia
-        {:else}
-          {#if where.free.length > 0}Free: {@render services(where.free)}<br />{/if}
-          {#if where.subscription.length > 0}
-            Subscription: {@render services(where.subscription)}<br />
+  <li id={anchor ? item.id : undefined} class="scroll-mt-6">
+    <Card>
+      <div class="flex gap-4">
+        <Poster src={item.imageUrl} width={80} />
+        <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+          <h3 class="pr-4 font-display text-lg leading-snug">
+            {item.title}
+            {#if item.firstAirDate}
+              <span class="font-sans text-sm font-normal opacity-60">
+                {item.firstAirDate.slice(0, 4)}
+              </span>
+            {/if}
+          </h3>
+          {#if item.note}
+            <blockquote class="border-l-2 border-burgundy-600 pl-3 text-sm italic">
+              “{item.note}”
+            </blockquote>
           {/if}
-        {/if}
-        {#if where?.tmdbLink}<br /><a href={where.tmdbLink}>Where to watch</a>{/if}
-      {:catch}
-        Where to watch: unavailable
-      {/await}
-    {/if}
-    {@render actions?.(item)}
+          {#if item.description}
+            <p class="text-sm leading-relaxed opacity-85">{item.description}</p>
+          {/if}
+          {#if availability && item.tmdbId !== null}
+            {@const tmdbId = item.tmdbId}
+            <div class="flex flex-wrap items-center gap-1.5 text-sm">
+              {#await availability}
+                <Loading>Finding where to watch…</Loading>
+              {:then byShow}
+                {@render whereToWatch(tmdbId, byShow)}
+              {:catch}
+                <span class="opacity-70">Where to watch: unavailable</span>
+              {/await}
+            </div>
+          {/if}
+          <p class="flex flex-wrap gap-x-3 text-xs">
+            {#if item.url}
+              <a href={item.url} rel="noreferrer">{item.service ?? "Link"}</a>
+            {/if}
+            {#if item.tmdbId}<a href="https://www.themoviedb.org/tv/{item.tmdbId}">TMDB</a>{/if}
+          </p>
+          {#if actions}
+            <div class="mt-1 flex flex-wrap items-start gap-2">{@render actions(item)}</div>
+          {/if}
+        </div>
+      </div>
+    </Card>
   </li>
 {/snippet}
 
-{#snippet ungrouped()}
-  <ul>
-    {#each sorted as item (item.id)}
-      {@render entry(item, true)}
+{#snippet cards(list: Recommendation[], anchorOf: (item: Recommendation) => boolean)}
+  <ul class="flex flex-col gap-5">
+    {#each list as item (item.id)}
+      {@render entry(item, anchorOf(item))}
     {/each}
   </ul>
 {/snippet}
 
-{#if items.length === 0}
-  <p>No recommendations yet.</p>
-{:else}
-  {@render choices("Sort", SORTS, view.sort, (sort) => viewHref(page.url, { sort }))}
-  {@render choices("Group", GROUPINGS, view.group, (group) => viewHref(page.url, { group }))}
-
-  {#if view.group === "none"}
-    {@render ungrouped()}
+<Billboard {title}>
+  {#if items.length === 0}
+    <p class="py-8 text-center font-display text-lg text-brass-200">No recommendations yet.</p>
   {:else}
-    {@const grouping = view.group}
-    {#await showData}
-      <p>Grouping…</p>
-      {@render ungrouped()}
-    {:then data}
-      {@const groups = groupItems(sorted, grouping, data)}
-      {@const first = firstGroups(groups)}
-      {#each groups as group (group.key)}
-        <h3>{group.label} ({group.items.length})</h3>
-        <ul>
-          {#each group.items as item (item.id)}
-            {@render entry(item, first.get(item.id) === group.key)}
-          {/each}
-        </ul>
-      {/each}
-    {:catch}
-      <p>Could not group the list.</p>
-      {@render ungrouped()}
-    {/await}
-  {/if}
-{/if}
+    <div class="mb-6 flex flex-wrap justify-between gap-4">
+      <Segmented
+        label="Sort"
+        options={SORTS.map((option) => ({
+          label: option.label,
+          href: viewHref(page.url, { sort: option.value }),
+          current: option.value === view.sort,
+        }))}
+      />
+      <Segmented
+        label="Group"
+        options={GROUPINGS.map((option) => ({
+          label: option.label,
+          href: viewHref(page.url, { group: option.value }),
+          current: option.value === view.group,
+        }))}
+      />
+    </div>
 
-{#if availability && items.length > 0}
-  <p>
-    Where-to-watch data provided by <a href="https://www.justwatch.com/au">JustWatch</a> and by
-    <a href="https://www.movieofthenight.com/about/api"
-      >Streaming Availability API by Movie of the Night</a
-    >.
-  </p>
-{/if}
+    {#if view.group === "none"}
+      {@render cards(sorted, () => true)}
+    {:else}
+      {@const grouping = view.group}
+      {#await showData}
+        <p class="mb-4 text-brass-200"><Loading>Grouping…</Loading></p>
+        {@render cards(sorted, () => true)}
+      {:then data}
+        {@const groups = groupItems(sorted, grouping, data)}
+        {@const first = firstGroups(groups)}
+        <div class="flex flex-col gap-10">
+          {#each groups as group (group.key)}
+            <section>
+              <div class="mb-4">
+                <Marquee level={3} size="sm">{group.label} ({group.items.length})</Marquee>
+              </div>
+              {@render cards(group.items, (item) => first.get(item.id) === group.key)}
+            </section>
+          {/each}
+        </div>
+      {:catch}
+        <p class="mb-4 text-brass-200">Could not group the list.</p>
+        {@render cards(sorted, () => true)}
+      {/await}
+    {/if}
+  {/if}
+
+  {#if availability && items.length > 0}
+    <p class="mt-8 text-center text-xs text-parchment-200/80">
+      Where-to-watch data provided by <a href="https://www.justwatch.com/au">JustWatch</a> and by
+      <a href="https://www.movieofthenight.com/about/api"
+        >Streaming Availability API by Movie of the Night</a
+      >.
+    </p>
+  {/if}
+</Billboard>

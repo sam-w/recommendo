@@ -1,0 +1,63 @@
+<!--
+  @component
+  A carnival sign: brass lettering on a burgundy board. Use for page titles and section headings;
+  `level` picks the heading element, `size` the look. `lit` rings it with bulbs.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import Bulbs from "./Bulbs.svelte";
+
+  let {
+    level = 2,
+    size = "md",
+    lit = false,
+    children,
+    class: className,
+  }: {
+    level?: 1 | 2 | 3 | 4;
+    size?: "sm" | "md" | "lg";
+    lit?: boolean;
+    children: Snippet;
+    class?: string;
+  } = $props();
+
+  const sizes = {
+    sm: "px-4 py-1.5 text-base",
+    md: "px-6 py-2.5 text-xl sm:text-2xl",
+    lg: "px-8 py-4 text-2xl sm:text-4xl",
+  };
+  const tag = $derived(`h${level}`);
+</script>
+
+<svelte:element
+  this={tag}
+  class={[
+    "sign relative inline-block rounded-md text-center font-display leading-tight font-normal tracking-wide text-brass-300",
+    sizes[size],
+    lit && "lit",
+    className,
+  ]}
+>
+  {#if lit}<Bulbs inset={5} spacing={22} size={7} />{/if}
+  <span class="relative">{@render children()}</span>
+</svelte:element>
+
+<style>
+  .sign {
+    background:
+      radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.12), transparent 60%),
+      linear-gradient(180deg, var(--color-burgundy-700), var(--color-burgundy-900));
+    box-shadow:
+      inset 0 0 0 2px var(--color-brass-600),
+      inset 0 0 0 4px var(--color-burgundy-950),
+      0 6px 18px rgb(0 0 0 / 0.6);
+    text-shadow:
+      0 1px 0 var(--color-burgundy-950),
+      0 0 12px rgb(236 190 85 / 0.45);
+  }
+
+  .lit {
+    padding-inline: calc(var(--spacing) * 10);
+    padding-block: calc(var(--spacing) * 5);
+  }
+</style>

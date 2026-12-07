@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HandleError } from "#lib/server/profiles.ts";
+  import { Button, Field, Input, Panel } from "#lib/ui/index.ts";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
@@ -11,16 +12,18 @@
   };
 </script>
 
-<h1>Pick a handle</h1>
-<p>Your list will be public at /@handle.</p>
+<svelte:head>
+  <title>Pick a handle</title>
+</svelte:head>
 
-<form method="POST">
-  <label>
-    Handle
-    <input name="handle" value={form?.handle ?? data.suggestion} required />
-  </label>
-  {#if form?.error}
-    <p>{messages[form.error]}</p>
-  {/if}
-  <button>Save</button>
-</form>
+<Panel class="mx-auto max-w-xl">
+  <h1 class="font-display text-2xl text-brass-300 sm:text-3xl">Pick a handle</h1>
+  <p class="mt-2 mb-5 text-parchment-200">Your list will be public at /@handle.</p>
+
+  <form method="POST" class="flex flex-col gap-4">
+    <Field label="Handle" error={form?.error ? messages[form.error] : undefined}>
+      <Input name="handle" value={form?.handle ?? data.suggestion} required />
+    </Field>
+    <div><Button>Save</Button></div>
+  </form>
+</Panel>
