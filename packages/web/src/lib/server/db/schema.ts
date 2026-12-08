@@ -50,3 +50,16 @@ export const recommendation = sqliteTable(
     check("recommendation_image_url_scheme_check", httpUrlOrNull("image_url")),
   ],
 );
+
+/** One row per user, created the first time they change a preference. */
+export const preferences = sqliteTable("preferences", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** Service ids (`watch/services.ts`, or `tmdb-<id>` for unmapped providers) the user hid. */
+  hiddenServices: text("hidden_services", { mode: "json" })
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'`),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+});

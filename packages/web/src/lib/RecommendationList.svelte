@@ -1,25 +1,41 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { invalidateAll } from "$app/navigation";
+  import { applyAction, enhance, type SubmitFunction } from "$app/forms";
   import { page } from "$app/state";
   import {
     GROUPINGS,
     SORTS,
     groupItems,
+    groupServiceId,
     listHref,
     parseView,
     sortItems,
+    splitHidden,
+    withoutServices,
     type ItemGroup,
     type View,
   } from "#lib/list-view.ts";
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ShowDetails } from "#lib/server/shows/details.ts";
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
-  import { Badge, Billboard, Card, Loading, Marquee, Poster, Segmented } from "#lib/ui/index.ts";
+  import {
+    Badge,
+    Billboard,
+    Button,
+    Card,
+    Loading,
+    Marquee,
+    Poster,
+    Segmented,
+  } from "#lib/ui/index.ts";
 
   let {
     items,
     availability,
     details,
+    hiddenServices,
+    owner,
     actions,
     title,
     nav,
@@ -30,6 +46,10 @@
     availability: Promise<Record<number, Availability | null>>;
     /** Each show's genres and status, by TMDB id. */
     details: Promise<Record<number, ShowDetails | null>>;
+    /** Services the viewer has hidden: their badges, groups and content only on them are left out. */
+    hiddenServices: string[];
+    /** The list owner's handle; leave it out on the viewer's own list. */
+    owner?: string;
     actions?: Snippet<[Recommendation]>;
     /** The sign across the top of the billboard. */
     title?: Snippet;
@@ -41,18 +61,59 @@
 
   type Group = ItemGroup<Recommendation>;
 
+  type Shown = { items: Recommendation[]; hidden: ReturnType<typeof splitHidden> | null };
+
   const view = $derived(parseView(page.url.searchParams));
   const sorted = $derived(sortItems(items, view.sort));
-  // Every item in one group with no label: the list without grouping, or while the data to group
-  // it by loads, or if that fails.
-  const ungrouped: Group[] = $derived([{ key: "all", label: "", icon: null, items: sorted }]);
-  const grouped: Group[] | Promise<Group[]> = $derived.by(() => {
-    const grouping = view.group;
-    if (grouping === "none") return ungrouped;
-    return Promise.all([availability, details]).then(([byShow, detailsByShow]) =>
-      groupItems(sorted, grouping, { availability: byShow, details: detailsByShow }),
+  const visibleAvailability = $derived.by(() => {
+    const hidden = hiddenServices;
+    return availability.then((byShow) => withoutServices(byShow, hidden));
+  });
+  // Which items are only on hidden services needs their availability, so with anything hidden
+  // the list waits for it rather than showing content that then disappears. If it fails, nothing
+  // can be hidden.
+  const shown: Shown | Promise<Shown> = $derived.by(() => {
+    // Read outside the callback, so this derivation tracks them.
+    const [all, hidden] = [sorted, hiddenServices];
+    if (hidden.length === 0) return { items: all, hidden: null };
+    return availability.then(
+      (byShow) => {
+        const split = splitHidden(all, byShow, hidden);
+        return { items: split.visible, hidden: split.hidden.length > 0 ? split : null };
+      },
+      () => ({ items: all, hidden: null }),
     );
   });
+
+  // Every item in one group with no label: the list without grouping, or while the data to group
+  // it by loads, or if that fails.
+  function ungrouped(list: Recommendation[]): Group[] {
+    return [{ key: "all", label: "", icon: null, items: list }];
+  }
+
+  function grouped(list: Recommendation[]): Group[] | Promise<Group[]> {
+    const grouping = view.group;
+    if (grouping === "none") return ungrouped(list);
+    return Promise.all([visibleAvailability, details]).then(([byShow, detailsByShow]) =>
+      groupItems(list, grouping, { availability: byShow, details: detailsByShow }),
+    );
+  }
+
+  /** "Binge", "Binge or Stan", "Binge, Stan or Netflix". */
+  function either(names: string[]): string {
+    return names.length < 2
+      ? (names[0] ?? "")
+      : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+  }
+
+  // The hide action redirects back here; reloading the data instead keeps the scroll position. Its
+  // result belongs to /settings, so it isn't applied to this page's form.
+  const hideService: SubmitFunction =
+    () =>
+    async ({ result }) => {
+      if (result.type === "error") await applyAction(result);
+      else await invalidateAll();
+    };
 
   /** Links to each of `choices` for the view's `key`, for a Segmented control. */
   function viewOptions<K extends keyof View>(key: K, choices: { value: View[K]; label: string }[]) {
@@ -77,6 +138,17 @@
   {#each options as option (option.serviceId)}
     <Badge {tone} href={option.link}>{option.name}</Badge>
   {/each}
+{/snippet}
+
+{#snippet hiddenNotice(hidden: NonNullable<Shown["hidden"]>)}
+  {@const count = hidden.hidden.length}
+  <Card class="mt-8 text-center text-sm">
+    {owner ? "This user also has" : "You also have"}
+    {count}
+    {count === 1 ? "item which is" : "items which are"} hidden because you don't like
+    {either(hidden.services)}.
+    <a href="/settings" class="ml-1 whitespace-nowrap">Manage hidden services</a>
+  </Card>
 {/snippet}
 
 {#snippet whereToWatch(tmdbId: number, byShow: Record<number, Availability | null>)}
@@ -125,7 +197,7 @@
             <!-- At least as tall as the loading bulb or a row of badges, so the card keeps its height
                  when the services arrive, and the billboard's bulbs needn't be rebuilt. -->
             <div class="flex min-h-6 flex-wrap items-center gap-1.5 text-sm">
-              {#await availability}
+              {#await visibleAvailability}
                 <Loading delay={300}>Finding where to watch…</Loading>
               {:then byShow}
                 {@render whereToWatch(tmdbId, byShow)}
@@ -155,10 +227,24 @@
     {#each groups as group (group.key)}
       <section>
         {#if group.label}
-          <div class="mb-4">
+          {@const serviceId = groupServiceId(group.key)}
+          <div class="mb-4 flex flex-wrap items-center gap-3">
             <Marquee level={3} size="sm" icon={group.icon} count={group.items.length}>
               {group.label}
             </Marquee>
+            {#if serviceId}
+              <form method="POST" action="/settings?/hide" use:enhance={hideService}>
+                <input type="hidden" name="service" value={serviceId} />
+                <input
+                  type="hidden"
+                  name="redirectTo"
+                  value={page.url.pathname + page.url.search}
+                />
+                <Button size="sm" variant="ghost" title="Hide content only on {group.label}">
+                  Hide
+                </Button>
+              </form>
+            {/if}
           </div>
         {/if}
         <ul class="flex flex-col gap-5">
@@ -181,14 +267,21 @@
       <Segmented label="Group" options={viewOptions("group", GROUPINGS)} />
     </div>
 
-    {#await grouped}
-      <p class="mb-4 text-brass-200"><Loading>Grouping…</Loading></p>
-      {@render list(ungrouped)}
-    {:then groups}
-      {@render list(groups)}
-    {:catch}
-      <p class="mb-4 text-brass-200">Could not group the list.</p>
-      {@render list(ungrouped)}
+    {#await shown}
+      <p class="text-brass-200"><Loading>Leaving out services you've hidden…</Loading></p>
+    {:then { items: visible, hidden }}
+      {#if visible.length > 0}
+        {#await grouped(visible)}
+          <p class="mb-4 text-brass-200"><Loading>Grouping…</Loading></p>
+          {@render list(ungrouped(visible))}
+        {:then groups}
+          {@render list(groups)}
+        {:catch}
+          <p class="mb-4 text-brass-200">Could not group the list.</p>
+          {@render list(ungrouped(visible))}
+        {/await}
+      {/if}
+      {#if hidden}{@render hiddenNotice(hidden)}{/if}
     {/await}
   {/if}
 

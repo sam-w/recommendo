@@ -59,7 +59,10 @@
       <a href="/">recommendo</a>. Content details from
       <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not
       endorsed or certified by TMDB.
-      <div class="mt-3"><CardThemeToggle /></div>
+      <div class="mt-3 flex items-center justify-center gap-3">
+        <CardThemeToggle />
+        <a href="/settings">Settings</a>
+      </div>
     </footer>
   </Stage>
 </div>

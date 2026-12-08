@@ -1,7 +1,7 @@
 import sadClown from "#lib/assets/sad-clown.svg";
 import type { Recommendation } from "#lib/server/recommendations.ts";
 import type { ShowDetails } from "#lib/server/shows/details.ts";
-import type { Availability } from "#lib/server/watch/availability.ts";
+import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
 
 export type Sort = "added" | "released";
 export type Grouping = "none" | "service" | "genre" | "status";
@@ -101,6 +101,56 @@ export function groupItems<T extends Item>(
   );
 }
 
+/** Each show's availability without the services in `hidden`. */
+export function withoutServices(
+  availability: Record<number, Availability | null>,
+  hidden: string[],
+): Record<number, Availability | null> {
+  if (hidden.length === 0) return availability;
+  const keep = (option: WatchOption) => !hidden.includes(option.serviceId);
+  return Object.fromEntries(
+    Object.entries(availability).map(([tmdbId, where]) => [
+      tmdbId,
+      where && {
+        ...where,
+        free: where.free.filter(keep),
+        subscription: where.subscription.filter(keep),
+      },
+    ]),
+  );
+}
+
+/**
+ * Splits items into those to show and those only streaming on `hidden` services. Shows not
+ * streaming anywhere, or whose services aren't known, are shown. `services` names the hidden
+ * services that hid something, in the order they were met.
+ */
+export function splitHidden<T extends Item>(
+  items: T[],
+  availability: Record<number, Availability | null>,
+  hidden: string[],
+): { visible: T[]; hidden: T[]; services: string[] } {
+  const split = { visible: [] as T[], hidden: [] as T[], services: new Set<string>() };
+  for (const item of items) {
+    const where = item.tmdbId === null ? null : availability[item.tmdbId];
+    const options = where ? [...where.free, ...where.subscription] : [];
+    if (options.length > 0 && options.every((option) => hidden.includes(option.serviceId))) {
+      split.hidden.push(item);
+      for (const option of options) split.services.add(option.name);
+    } else {
+      split.visible.push(item);
+    }
+  }
+  return { ...split, services: [...split.services] };
+}
+
+const SERVICE_KEY_PREFIX = "service:";
+
+/** The service a service group is for, or null for other groups. */
+export function groupServiceId(key: string): string | null {
+  return key.startsWith(SERVICE_KEY_PREFIX) ? key.slice(SERVICE_KEY_PREFIX.length) : null;
+}
+
 type GroupKey = { key: string; label: string; icon?: string | null };
 
 const NOT_STREAMING: GroupKey = {
@@ -141,7 +191,7 @@ function groupsFor(item: Item, grouping: Exclude<Grouping, "none">, data: ShowDa
     const options = [...where.free, ...where.subscription];
     if (options.length === 0) return [NOT_STREAMING];
     return options.map((option) => ({
-      key: `service:${option.serviceId}`,
+      key: `${SERVICE_KEY_PREFIX}${option.serviceId}`,
       label: option.name,
       icon: option.logoUrl,
     }));

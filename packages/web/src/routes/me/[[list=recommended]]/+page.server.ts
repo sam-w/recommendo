@@ -11,17 +11,19 @@ import {
 } from "#lib/server/recommendations.ts";
 import { showLookupDeps } from "#lib/server/show-lookup.ts";
 import { showDetails } from "#lib/server/shows/index.ts";
+import { viewerHiddenServices } from "#lib/server/preferences.ts";
 import { getProfile } from "#lib/server/profiles.ts";
 import { lookUpDescriptions, lookUpShow } from "#lib/server/tmdb/lookup.ts";
 import { whereToWatch } from "#lib/server/watch/index.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ params, url, locals }) => {
+export const load: PageServerLoad = async ({ params, url, locals, cookies }) => {
   const user = requireUser(locals);
   const consumed = params.list === "recommended";
-  const [profile, items] = await Promise.all([
+  const [profile, items, hiddenServices] = await Promise.all([
     getProfile(data, user.id),
     listRecommendations(data, user.id, { consumed }),
+    viewerHiddenServices(data, { locals, cookies }),
   ]);
   if (!profile) redirect(303, "/welcome");
   const editing = items.find((item) => item.id === url.searchParams.get("edit"));
@@ -31,6 +33,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
     handle: profile.handle,
     consumed,
     items,
+    hiddenServices,
     editingId: editing?.id ?? null,
     // Not awaited, so the page renders while these are fetched.
     availability: whereToWatch(tmdbIds),

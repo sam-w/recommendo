@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { isRedirect } from "@sveltejs/kit";
+import { isRedirect, type Cookies } from "@sveltejs/kit";
 import { betterAuth } from "better-auth";
 import { testUtils } from "better-auth/plugins";
 import { authOptions } from "./auth/options";
@@ -60,6 +60,18 @@ export async function redirectLocation(run: () => unknown): Promise<string> {
     throw error;
   }
   throw new Error("Expected a redirect");
+}
+
+/** Just enough of SvelteKit's `cookies` for routes and preferences; `jar` holds what was set. */
+export function fakeCookies(initial: Record<string, string> = {}) {
+  const jar = new Map(Object.entries(initial));
+  const cookies: Pick<Cookies, "get" | "set" | "delete"> = {
+    get: (name) => jar.get(name),
+    set: (name, value) => void jar.set(name, value),
+    delete: (name) => void jar.delete(name),
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- callers use only these methods
+  return { jar, cookies: cookies as Cookies };
 }
 
 /** A load or action event holding only the fields the route under test reads. */

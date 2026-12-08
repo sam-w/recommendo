@@ -23,6 +23,8 @@
   items={data.list.items}
   availability={data.availability}
   details={data.details}
+  hiddenServices={data.hiddenServices}
+  owner={handle}
   empty={data.consumed ? "No recommendations yet." : "Nothing to consume yet."}
 >
   {#snippet title()}

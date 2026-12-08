@@ -83,6 +83,7 @@
     items={data.items}
     availability={data.availability}
     details={data.details}
+    hiddenServices={data.hiddenServices}
     empty={data.consumed ? "No recommendations yet." : "Nothing to consume yet."}
   >
     {#snippet title()}

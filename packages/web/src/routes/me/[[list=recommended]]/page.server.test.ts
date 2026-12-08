@@ -1,6 +1,7 @@
 import { isHttpError } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { data } from "#lib/server/db/index.ts";
+import { setServiceHidden } from "#lib/server/preferences.ts";
 import { setHandle } from "#lib/server/profiles.ts";
 import { createRecommendation, listRecommendations } from "#lib/server/recommendations.ts";
 import {
@@ -63,6 +64,13 @@ describe("load", () => {
       editingId: null,
       items: [{ title: "Silo" }],
     });
+  });
+
+  it("returns the services the user has hidden", async () => {
+    await setHandle(data, "user-a", "ada");
+    await setServiceHidden(data, "user-a", "binge", true);
+
+    expect(await runLoad(ada)).toMatchObject({ hiddenServices: ["binge"] });
   });
 
   it("shows To consume at /me and Recommended at /me/recommended", async () => {
