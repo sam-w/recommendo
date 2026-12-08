@@ -8,6 +8,7 @@
   import "../app.css";
   import { page } from "$app/state";
   import CardThemeToggle from "#lib/CardThemeToggle.svelte";
+  import ListTransfer from "#lib/ListTransfer.svelte";
   import favicon from "#lib/assets/favicon.svg";
   import { cardThemeCookie, setCardTheme, type CardTheme } from "#lib/card-theme.ts";
   import { Recommendo, Stage } from "#lib/ui/index.ts";
@@ -29,6 +30,8 @@
 
   // The home page is a bare stage with Recommend-o at full size.
   const home = $derived(page.route.id === "/");
+  // The import form posts to this page's actions.
+  const myList = $derived(page.route.id === "/me/[[list=recommended]]");
 </script>
 
 <svelte:head>
@@ -63,6 +66,9 @@
         <CardThemeToggle />
         <a href="/settings">Settings</a>
       </div>
+      {#if myList}
+        <div class="mt-2"><ListTransfer /></div>
+      {/if}
     </footer>
   </Stage>
 </div>

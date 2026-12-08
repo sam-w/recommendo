@@ -1,0 +1,177 @@
+import type { BatchItem } from "drizzle-orm/batch";
+import { and, eq } from "drizzle-orm";
+import type { DataContext } from "./context";
+import { recommendation } from "./db/schema";
+import {
+  listRecommendations,
+  validateRecommendation,
+  type RecommendationInput,
+} from "./recommendations";
+
+/** Identifies an export file and its shape; bump `version` if the shape changes. */
+const FORMAT = "recommendo-lists";
+const VERSION = 1;
+const MAX_ITEMS = 5000;
+
+/** One show as exported. Dates are ISO 8601; `consumedAt` null means it's on To consume. */
+export type ExportedItem = {
+  title: string;
+  note: string | null;
+  url: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  tmdbId: number | null;
+  firstAirDate: string | null;
+  consumedAt: string | null;
+  createdAt: string;
+};
+
+export type ListExport = {
+  format: typeof FORMAT;
+  version: typeof VERSION;
+  exportedAt: string;
+  items: ExportedItem[];
+};
+
+export type ImportResult =
+  | { ok: true; added: number; updated: number }
+  | { ok: false; reason: "unreadable" | "too_many" }
+  | { ok: false; reason: "invalid_item" | "duplicate_item"; index: number; title: string | null };
+
+/** Both of the user's lists, without ids, so the file can be imported into another environment. */
+export async function exportLists(ctx: DataContext, userId: string): Promise<ListExport> {
+  const items = await listRecommendations(ctx, userId);
+  return {
+    format: FORMAT,
+    version: VERSION,
+    exportedAt: ctx.now().toISOString(),
+    items: items.map((item) => ({
+      title: item.title,
+      note: item.note,
+      url: item.url,
+      description: item.description,
+      imageUrl: item.imageUrl,
+      tmdbId: item.tmdbId,
+      firstAirDate: item.firstAirDate,
+      consumedAt: item.consumedAt?.toISOString() ?? null,
+      createdAt: item.createdAt.toISOString(),
+    })),
+  };
+}
+
+/**
+ * Merges an export into the user's lists. A show already on them (same TMDB id, or same title
+ * when neither has one) takes the file's version; the rest are added; nothing is deleted. The
+ * whole file is checked before anything is written, and written in one batch.
+ */
+export async function importLists(
+  ctx: DataContext,
+  userId: string,
+  json: string,
+): Promise<ImportResult> {
+  const file = parseJson(json);
+  if (!isRecord(file) || file.format !== FORMAT || file.version !== VERSION) {
+    return { ok: false, reason: "unreadable" };
+  }
+  if (!Array.isArray(file.items)) return { ok: false, reason: "unreadable" };
+  if (file.items.length > MAX_ITEMS) return { ok: false, reason: "too_many" };
+
+  const existing = await ctx.db
+    .select({ id: recommendation.id, tmdbId: recommendation.tmdbId, title: recommendation.title })
+    .from(recommendation)
+    .where(eq(recommendation.userId, userId));
+  const existingIds = new Map(existing.map((row) => [matchKey(row), row.id]));
+
+  const now = ctx.now();
+  const seen = new Set<string>();
+  const writes: BatchItem<"sqlite">[] = [];
+  let added = 0;
+
+  for (const [index, raw] of file.items.entries()) {
+    const item = parseItem(raw);
+    if (!item) {
+      const title = isRecord(raw) && typeof raw.title === "string" ? raw.title : null;
+      return { ok: false, reason: "invalid_item", index, title };
+    }
+    const key = matchKey(item.value);
+    if (seen.has(key)) {
+      return { ok: false, reason: "duplicate_item", index, title: item.value.title };
+    }
+    seen.add(key);
+
+    const values = { ...item.value, consumedAt: item.consumedAt, createdAt: item.createdAt ?? now };
+    const id = existingIds.get(key);
+    if (id) {
+      writes.push(
+        ctx.db
+          .update(recommendation)
+          .set({ ...values, updatedAt: now })
+          .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId))),
+      );
+    } else {
+      writes.push(
+        ctx.db
+          .insert(recommendation)
+          .values({ ...values, id: ctx.newId(), userId, updatedAt: now }),
+      );
+      added++;
+    }
+  }
+
+  const [first, ...rest] = writes;
+  if (first) await ctx.db.batch([first, ...rest]);
+  return { ok: true, added, updated: writes.length - added };
+}
+
+type ParsedItem = {
+  value: Exclude<ReturnType<typeof validateRecommendation>, { ok: false }>["value"];
+  consumedAt: Date | null;
+  createdAt: Date | null;
+};
+
+/** The item validated as if typed into the add form, or undefined if anything is wrong. */
+function parseItem(raw: unknown): ParsedItem | undefined {
+  if (!isRecord(raw)) return undefined;
+  const textFields = ["title", "note", "url", "description", "imageUrl", "firstAirDate"] as const;
+  const input: RecommendationInput = {};
+  for (const field of textFields) {
+    const value = raw[field];
+    if (value !== undefined && value !== null && typeof value !== "string") return undefined;
+    input[field] = value;
+  }
+  const tmdbId = raw.tmdbId;
+  if (tmdbId !== undefined && tmdbId !== null && typeof tmdbId !== "number") return undefined;
+  input.tmdbId = tmdbId === undefined || tmdbId === null ? null : String(tmdbId);
+
+  const valid = validateRecommendation(input);
+  const consumedAt = date(raw.consumedAt);
+  const createdAt = date(raw.createdAt);
+  if (!valid.ok || consumedAt === INVALID || createdAt === INVALID) return undefined;
+  return { value: valid.value, consumedAt, createdAt };
+}
+
+/** How an imported show is matched to one already on the user's lists. */
+function matchKey(item: { tmdbId: number | null; title: string }): string {
+  return item.tmdbId === null ? `title:${item.title}` : `tmdb:${item.tmdbId}`;
+}
+
+const INVALID = Symbol("invalid");
+
+function date(value: unknown): Date | null | typeof INVALID {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") return INVALID;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? INVALID : parsed;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
