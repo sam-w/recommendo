@@ -51,43 +51,6 @@ export function randomWait(meanMs: number, random: () => number = Math.random): 
   return -Math.log(1 - random()) * meanMs;
 }
 
-export type Band = { x: number; y: number; width: number; height: number };
-
-/**
- * Where the light of a ring of bulbs around a `width` × `height` rectangle can fall: four bands,
- * reaching `reach` px either side of the edges, that cover that area without overlapping. If the
- * rectangle is too small to have a middle, the top and bottom bands meet and there are only two.
- */
-export function lightBands(width: number, height: number, reach: number): Band[] {
-  const top = Math.min(reach, height / 2);
-  const bottom = Math.max(height - reach, height / 2);
-  const left = Math.min(reach, width / 2);
-  const right = Math.max(width - reach, width / 2);
-  const across = width + 2 * reach;
-  const bands = [
-    { x: -reach, y: -reach, width: across, height: top + reach },
-    { x: -reach, y: bottom, width: across, height: height + reach - bottom },
-  ];
-  if (bottom > top) {
-    bands.push(
-      { x: -reach, y: top, width: left + reach, height: bottom - top },
-      { x: right, y: top, width: width + reach - right, height: bottom - top },
-    );
-  }
-  return bands;
-}
-
-/** The `bulbs` whose light, reaching `radius` px around each, falls in `band`. */
-export function bulbsIn(bulbs: Bulb[], band: Band, radius: number): Bulb[] {
-  return bulbs.filter(
-    ({ x, y }) =>
-      x + radius > band.x &&
-      x - radius < band.x + band.width &&
-      y + radius > band.y &&
-      y - radius < band.y + band.height,
-  );
-}
-
 /**
  * An SVG path outlining a rectangle with corners rounded to `radius`, clockwise from the top-left.
  * The radius shrinks to fit a rectangle too small for it.

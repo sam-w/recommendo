@@ -8,16 +8,12 @@
   variables in app.css.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import {
     bulbPositions,
-    bulbsIn,
-    lightBands,
     outward,
     pullCorners,
     randomWait,
     roundedRectPath,
-    type Band,
     type Bulb,
   } from "./bulbs.ts";
 
@@ -80,33 +76,13 @@
     const schedule = () => (timer = setTimeout(flicker, randomWait(FLICKER_EVERY_MS / 2)));
     function flicker() {
       if (!reducedMotion.matches && !document.hidden) {
-        // A half's glass is split across the light bands; all of it flickers together.
         const half = Math.random() < 0.5 ? ".hot:not(.odd)" : ".hot.odd";
-        for (const layer of lights.querySelectorAll<HTMLElement>(half)) {
-          layer.animate(FLICKER, { duration: 300, easing: "ease-in-out" });
-        }
+        lights.querySelector(half)?.animate(FLICKER, { duration: 300, easing: "ease-in-out" });
       }
       schedule();
     }
     schedule();
     return () => clearTimeout(timer);
-  });
-
-  // A chase layer's animation runs from when the layer appears, and they appear at different times:
-  // the server renders some bands, the rest come once the box's size is known. Starting them all
-  // at the page's time zero keeps them in step, so a bulb's light doesn't fade at different moments
-  // either side of a band's edge. Layers that appear later, or start chasing when the theme turns
-  // dark, are caught as they start.
-  function keepInStep(animations: Animation[]) {
-    for (const animation of animations) {
-      if (animation instanceof CSSAnimation && animation.animationName.startsWith("bulbs-chase")) {
-        animation.startTime = 0;
-      }
-    }
-  }
-
-  $effect(() => {
-    if (root) keepInStep(root.getAnimations({ subtree: true }));
   });
 
   type LightLayer = { image: string; position: string; size: string };
@@ -138,7 +114,26 @@
   // over the backdrop instead of stopping at the box's square bounds.
   const bloom = $derived(Math.max(0, spillRadius - inset));
 
-  const reflectionRadius = $derived(Math.round(spacing * 1.2));
+  // The spill layers cover the host box plus `bloom`, so bulb positions move out by both.
+  const spill = $derived(
+    halves.map((half) =>
+      lightLayer(half, spillRadius, "--spill", ({ x, y }) => ({
+        x: x + inset + bloom,
+        y: y + inset + bloom,
+      })),
+    ),
+  );
+
+  // The mirror layers sit half a channel further out than the bulbs. Each reflection is centred
+  // behind its bulb: with the bulb millimetres from the glass, parallax shifts it by under a pixel.
+  const reflection = $derived(
+    halves.map((half) =>
+      lightLayer(half, Math.round(spacing * 1.2), "--reflection", ({ x, y }) => ({
+        x: x + channelWidth / 2,
+        y: y + channelWidth / 2,
+      })),
+    ),
+  );
 
   /**
    * A mask for a layer of `layerWidth` × `layerHeight` px whose channel's outer edge sits `outset`
@@ -168,96 +163,7 @@
       true,
     ),
   );
-
-  // The layers that fade in the chase (reflections, glass, spill) are clipped to bands around the
-  // ring, so each step of the chase redraws only the ring, not the whole box. A band holds only
-  // the bulbs whose light reaches it; inside it, a `rig` the size of the host lays out its layers
-  // exactly as they would be unclipped.
-  type BandLights = Band & {
-    halves: Bulb[][];
-    reflection: LightLayer[];
-    spill: LightLayer[];
-  };
-  const bands: BandLights[] = $derived(
-    lightBands(width, height, inset + bloom).map((band) => {
-      const lit = halves.map((half) => bulbsIn(half, band, spillRadius));
-      return {
-        ...band,
-        halves: lit,
-        // The mirror layers sit half a channel further out than the bulbs. Each reflection is
-        // centred behind its bulb: with the bulb millimetres from the glass, parallax shifts it
-        // by under a pixel.
-        reflection: lit.map((half) =>
-          lightLayer(half, reflectionRadius, "--reflection", ({ x, y }) => ({
-            x: x + channelWidth / 2,
-            y: y + channelWidth / 2,
-          })),
-        ),
-        // The spill layers cover the host box plus `bloom`, so bulb positions move out by both.
-        spill: lit.map((half) =>
-          lightLayer(half, spillRadius, "--spill", ({ x, y }) => ({
-            x: x + inset + bloom,
-            y: y + inset + bloom,
-          })),
-        ),
-      };
-    }),
-  );
 </script>
-
-{#snippet clipped(band: BandLights, layers: Snippet<[BandLights]>)}
-  <div
-    class="band"
-    style:left="{band.x}px"
-    style:top="{band.y}px"
-    style:width="{band.width}px"
-    style:height="{band.height}px"
-  >
-    <div
-      class="rig"
-      style:left="{-band.x}px"
-      style:top="{-band.y}px"
-      style:width="{width}px"
-      style:height="{height}px"
-    >
-      {@render layers(band)}
-    </div>
-  </div>
-{/snippet}
-
-{#snippet mirror(band: BandLights)}
-  <div class="mirror" style:mask-image={mirrorMask}>
-    {#each band.reflection as layer, parity (parity)}
-      <div
-        class={["reflection chase", parity && "odd"]}
-        style:background-image={layer.image}
-        style:background-position={layer.position}
-        style:background-size={layer.size}
-      ></div>
-    {/each}
-  </div>
-{/snippet}
-
-{#snippet light(band: BandLights)}
-  {#each ["ember", "hot"] as glow (glow)}
-    {#each band.halves as half, parity (parity)}
-      <div class={["glow chase", glow, parity && "odd"]}>
-        {#each half as bulb, index (index)}
-          <span class="glass" style:left="{bulb.x}px" style:top="{bulb.y}px"></span>
-        {/each}
-      </div>
-    {/each}
-  {/each}
-  {#each band.spill as layer, parity (parity)}
-    <div
-      class={["spill chase", parity && "odd"]}
-      style:mask-image={spillMask}
-      style:background-image={layer.image}
-      style:background-position={layer.position}
-      style:background-size={layer.size}
-    ></div>
-  {/each}
-{/snippet}
 
 <div
   class={["bulbs", animated && "animated"]}
@@ -270,10 +176,18 @@
   style:--inner-radius="{INNER_RADIUS}px"
   bind:contentRect={rect}
   bind:this={root}
-  onanimationstart={(event) => keepInStep((event.target as Element).getAnimations())}
   aria-hidden="true"
 >
-  {#each bands as band, index (index)}{@render clipped(band, mirror)}{/each}
+  <div class="mirror" style:mask-image={mirrorMask}>
+    {#each reflection as layer, parity (parity)}
+      <div
+        class={["reflection chase", parity && "odd"]}
+        style:background-image={layer.image}
+        style:background-position={layer.position}
+        style:background-size={layer.size}
+      ></div>
+    {/each}
+  </div>
   <div class="lips"></div>
   {#each bulbs as bulb, index (index)}
     {@const out = outward(bulb, width, height)}
@@ -283,7 +197,24 @@
       style:top="{bulb.y}px"
     ></span>
   {/each}
-  {#each bands as band, index (index)}{@render clipped(band, light)}{/each}
+  {#each ["ember", "hot"] as glow (glow)}
+    {#each halves as half, parity (parity)}
+      <div class={["glow chase", glow, parity && "odd"]}>
+        {#each half as bulb, index (index)}
+          <span class="glass" style:left="{bulb.x}px" style:top="{bulb.y}px"></span>
+        {/each}
+      </div>
+    {/each}
+  {/each}
+  {#each spill as layer, parity (parity)}
+    <div
+      class={["spill chase", parity && "odd"]}
+      style:mask-image={spillMask}
+      style:background-image={layer.image}
+      style:background-position={layer.position}
+      style:background-size={layer.size}
+    ></div>
+  {/each}
 </div>
 
 <style>
@@ -304,7 +235,9 @@
 
   /* Each half of the chase is a handful of layers (glass, mirror reflections, spilled light)
      whose opacity alone animates, so the browser's compositor runs the chase without restyling or
-     repainting anything. The card theme turns it on, through the --bulb-chase-* names in app.css. */
+     repainting anything. Keep to one of each per half, spanning the whole box: every extra layer,
+     blended ones most, adds compositing work to each frame, and phones flicker as they scroll.
+     The card theme turns it on, through the --bulb-chase-* names in app.css. */
   .animated .chase {
     animation-name: var(--bulb-chase-hot);
     animation-duration: 2.4s;
@@ -362,15 +295,6 @@
     100% {
       opacity: 1;
     }
-  }
-
-  .band {
-    position: absolute;
-    overflow: clip;
-  }
-
-  .rig {
-    position: absolute;
   }
 
   /* The channel's backing: old silvered glass, dark where it reflects the room, cut to the

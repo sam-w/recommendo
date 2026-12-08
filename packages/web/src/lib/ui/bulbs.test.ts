@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  bulbPositions,
-  bulbsIn,
-  lightBands,
-  outward,
-  pullCorners,
-  randomWait,
-  roundedRectPath,
-} from "./bulbs.ts";
+import { bulbPositions, outward, pullCorners, randomWait, roundedRectPath } from "./bulbs.ts";
 
 describe("bulbPositions", () => {
   it("puts one bulb on each corner and spaces the rest evenly, clockwise", () => {
@@ -55,40 +47,6 @@ describe("randomWait", () => {
   it("waits longer for higher draws, with the mean at 1 - 1/e", () => {
     expect(randomWait(5000, () => 0.5)).toBeCloseTo(3465.74, 2); // 5000ms x ln 2
     expect(randomWait(5000, () => 0.6321205588285577)).toBeCloseTo(5000, 6); // 1 - 1/e
-  });
-});
-
-describe("lightBands", () => {
-  it("covers each edge out to `reach` either side, leaving the middle out", () => {
-    expect(lightBands(200, 100, 30)).toEqual([
-      { x: -30, y: -30, width: 260, height: 60 },
-      { x: -30, y: 70, width: 260, height: 60 },
-      { x: -30, y: 30, width: 60, height: 40 },
-      { x: 170, y: 30, width: 60, height: 40 },
-    ]);
-  });
-
-  it("splits a short rectangle into top and bottom bands that meet halfway", () => {
-    expect(lightBands(200, 40, 30)).toEqual([
-      { x: -30, y: -30, width: 260, height: 50 },
-      { x: -30, y: 20, width: 260, height: 50 },
-    ]);
-  });
-});
-
-describe("bulbsIn", () => {
-  it("keeps the bulbs whose light overlaps the band", () => {
-    const band = { x: -30, y: 30, width: 60, height: 40 };
-    const bulbs = [
-      { x: 0, y: 0 }, // its light ends at the band's top edge
-      { x: 0, y: 10 },
-      { x: 0, y: 50 },
-      { x: 100, y: 50 }, // its light starts 40px right of the band
-    ];
-    expect(bulbsIn(bulbs, band, 30)).toEqual([
-      { x: 0, y: 10 },
-      { x: 0, y: 50 },
-    ]);
   });
 });
 
