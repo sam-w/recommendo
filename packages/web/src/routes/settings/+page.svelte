@@ -1,9 +1,30 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import { Button, Panel } from "#lib/ui/index.ts";
+  import { Button, Notice, Panel } from "#lib/ui/index.ts";
   import type { PageProps } from "./$types";
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
+
+  let fileInput: HTMLInputElement | undefined = $state();
+
+  const item = (index: number, title: string | null) =>
+    title ? `"${title}" (item ${index + 1})` : `Item ${index + 1}`;
+
+  const imported = $derived(form && "imported" in form ? form.imported : undefined);
+  const importMessage = $derived.by(() => {
+    if (!imported) return null;
+    if (imported.ok) return `Imported: ${imported.added} added, ${imported.updated} updated.`;
+    switch (imported.reason) {
+      case "unreadable":
+        return "That isn't a recommendo export. Nothing was imported.";
+      case "too_many":
+        return "That file has too many items. Nothing was imported.";
+      case "invalid_item":
+        return `${item(imported.index, imported.title)} isn't valid. Nothing was imported.`;
+      case "duplicate_item":
+        return `${item(imported.index, imported.title)} is in the file twice. Nothing was imported.`;
+    }
+  });
 </script>
 
 <svelte:head>
@@ -35,3 +56,44 @@
     </ul>
   {/if}
 </Panel>
+
+{#if data.signedIn}
+  <Panel heading="Your lists" class="mx-auto mt-10 max-w-xl">
+    <p class="mb-5 text-sm text-parchment-200">
+      Export both your lists as a JSON file, or import one, for example to copy them to another
+      environment. Importing replaces content already on your lists with the file's version and adds
+      the rest; nothing is deleted.
+    </p>
+    <div class="flex flex-wrap items-center gap-3">
+      <Button href="/me/export" download size="sm" variant="secondary">Export JSON</Button>
+      <form
+        method="POST"
+        action="?/import"
+        enctype="multipart/form-data"
+        use:enhance={({ formElement, cancel }) => {
+          if (!confirm("Import this file into your lists?")) {
+            // Lets the same file be picked again.
+            formElement.reset();
+            cancel();
+          }
+        }}
+      >
+        <input
+          bind:this={fileInput}
+          type="file"
+          name="file"
+          accept="application/json,.json"
+          class="sr-only"
+          tabindex="-1"
+          onchange={(event) => event.currentTarget.form?.requestSubmit()}
+        />
+        <Button type="button" size="sm" variant="secondary" onclick={() => fileInput?.click()}>
+          Import JSON
+        </Button>
+      </form>
+    </div>
+    {#if importMessage}
+      <Notice tone={imported?.ok ? "success" : "error"} class="mt-5">{importMessage}</Notice>
+    {/if}
+  </Panel>
+{/if}

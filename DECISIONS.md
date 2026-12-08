@@ -59,5 +59,7 @@
 - 2026-12-08: Viewers can hide streaming services for themselves (it doesn't change what others see): a hidden service's badges and group are left out, and so is content only on it.
 - 2026-12-08: Hidden services are saved to the account when signed in, otherwise in a browser cookie.
 - 2026-12-08: A service is hidden from its group heading when the list is grouped by service, and unhidden in settings.
-- 2026-12-08: A panel at the bottom of a list says how much is hidden and why: "This user also has n items which are hidden because you don't like <service>".
+- 2026-12-08: A panel at the bottom of a list says how much is hidden and why: "This user also has n items which are hidden because you don't like <service>". (superseded 2026-12-08)
 - 2026-12-08: Users can export their lists as JSON and import such a file, from a very subtle button in the `/me` footer, so lists can be synced between environments.
+- 2026-12-08: The hidden-content panel says "content", following the copy rule: "This user also has n pieces of content which are hidden because you don't like <service>".
+- 2026-12-08: Recommend-o isn't a link home on the user's own lists (`/me`).

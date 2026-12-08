@@ -34,7 +34,7 @@ const titles = (items: { title: string }[]) => items.map((item) => item.title);
 
 type ActionName = keyof typeof actions;
 
-function submit(name: ActionName, locals: App.Locals, fields: Record<string, string | Blob>) {
+function submit(name: ActionName, locals: App.Locals, fields: Record<string, string>) {
   const body = new FormData();
   for (const [key, value] of Object.entries(fields)) body.set(key, value);
   const request = new Request(`http://localhost/me?/${name}`, { method: "POST", body });
@@ -158,37 +158,5 @@ describe("actions", () => {
 
     expect(isHttpError(error, 404)).toBe(true);
     expect(await listRecommendations(data, "user-b")).toHaveLength(1);
-  });
-});
-
-describe("import", () => {
-  const exportFile = (items: unknown[]) =>
-    new File([JSON.stringify({ format: "recommendo-lists", version: 1, items })], "lists.json");
-
-  it("adds the file's items to the signed-in user's lists", async () => {
-    const result = await submit("import", ada, {
-      file: exportFile([{ title: "Silo" }, { title: "Andor", consumedAt: "2026-02-01T00:00:00Z" }]),
-    });
-
-    expect(result).toEqual({ imported: { ok: true, added: 2, updated: 0 } });
-    expect(titles(await listRecommendations(data, "user-a", { consumed: false }))).toEqual([
-      "Silo",
-    ]);
-    expect(titles(await listRecommendations(data, "user-a", { consumed: true }))).toEqual([
-      "Andor",
-    ]);
-  });
-
-  it("fails without a file", async () => {
-    expect(await submit("import", ada, { file: "not a file" })).toMatchObject({
-      status: 400,
-      data: { imported: { ok: false, reason: "unreadable" } },
-    });
-  });
-
-  it("sends anonymous visitors to the landing page", async () => {
-    expect(
-      await redirectLocation(() => submit("import", {}, { file: exportFile([{ title: "Silo" }]) })),
-    ).toBe("/");
   });
 });

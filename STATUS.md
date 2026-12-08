@@ -6,7 +6,7 @@
 
 <!-- One line per active session: - <what> — branch `<branch>` — started YYYY-MM-DD -->
 
-_Nothing in progress._
+- Installable PWA: icons and manifest, offline reading of own lists, notification opt-in with a test notification — branch `main` — started 2026-12-08
 
 ## Next
 
@@ -16,8 +16,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
-- JSON export/import of both lists from quiet links in the `/me` footer (`/me/export`, `?/import` merges by show), to sync environments — 2026-12-08
+- Hidden-content panel says "pieces of content"; Recommend-o isn't a link on `/me` — 2026-12-08
+- JSON export/import of both lists on `/settings` (`/me/export`, `?/import` merges by show), to sync environments — 2026-12-08
 - Hide streaming services: viewers hide a service from its group heading, which drops its badges, group and content only on it; a bottom panel counts what's hidden; unhide at `/settings`; saved to the account, or a cookie when signed out — 2026-12-08
 - To consume and Recommended lists: `/me` and `/@handle/to-consume` show To consume, `/me/recommended` and `/@handle` show Recommended; consumed checkbox on add, move/"didn't like" card actions, "content" copy, homepage subtitle "Infinite content awaits" — 2026-12-08
 - Find button as tall as its input; Recommend-o fades from 150px of scroll until 75% of the screen height; group counts smaller, in cream body font (Marquee `count`) — 2026-12-08
-- Simpler frontend: page and card colours through `--accent`/`--error`, bulb theme in app.css, one aged-brass utility, Button materials in its styles, one `listHref` for list links, one grouped-list path, readable "Not saved" messages, Marquee `icon`, Panel heading level — 2026-12-08

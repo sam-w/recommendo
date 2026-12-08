@@ -3,6 +3,7 @@ import { isActionFailure } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { data } from "#lib/server/db/index.ts";
 import { getHiddenServices, setServiceHidden } from "#lib/server/preferences.ts";
+import { listRecommendations } from "#lib/server/recommendations.ts";
 import {
   createTestContext,
   fakeCookies,
@@ -30,7 +31,7 @@ function submit(
   name: keyof typeof actions,
   locals: App.Locals,
   cookies: Cookies,
-  fields: Record<string, string>,
+  fields: Record<string, string | Blob>,
 ) {
   const body = new FormData();
   for (const [key, value] of Object.entries(fields)) body.set(key, value);
@@ -113,5 +114,38 @@ describe("hide and unhide", () => {
 
     expect(isActionFailure(result)).toBe(true);
     expect(await getHiddenServices(data, "user-a")).toEqual([]);
+  });
+});
+
+describe("import", () => {
+  const exportFile = (items: unknown[]) =>
+    new File([JSON.stringify({ format: "recommendo-lists", version: 1, items })], "lists.json");
+  const titles = (items: { title: string }[]) => items.map((item) => item.title);
+
+  it("adds the file's items to the signed-in user's lists", async () => {
+    const result = await submit("import", ada, fakeCookies().cookies, {
+      file: exportFile([{ title: "Silo" }, { title: "Andor", consumedAt: "2026-02-01T00:00:00Z" }]),
+    });
+
+    expect(result).toEqual({ imported: { ok: true, added: 2, updated: 0 } });
+    expect(titles(await listRecommendations(data, "user-a", { consumed: false }))).toEqual([
+      "Silo",
+    ]);
+    expect(titles(await listRecommendations(data, "user-a", { consumed: true }))).toEqual([
+      "Andor",
+    ]);
+  });
+
+  it("fails without a file", async () => {
+    expect(
+      await submit("import", ada, fakeCookies().cookies, { file: "not a file" }),
+    ).toMatchObject({ status: 400, data: { imported: { ok: false, reason: "unreadable" } } });
+  });
+
+  it("sends anonymous visitors to the landing page", async () => {
+    const file = exportFile([{ title: "Silo" }]);
+    expect(
+      await redirectLocation(() => submit("import", {}, fakeCookies().cookies, { file })),
+    ).toBe("/");
   });
 });

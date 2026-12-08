@@ -145,7 +145,8 @@
   <Card class="mt-8 text-center text-sm">
     {owner ? "This user also has" : "You also have"}
     {count}
-    {count === 1 ? "item which is" : "items which are"} hidden because you don't like
+    {count === 1 ? "piece of content which is" : "pieces of content which are"} hidden because you don't
+    like
     {either(hidden.services)}.
     <a href="/settings" class="ml-1 whitespace-nowrap">Manage hidden services</a>
   </Card>

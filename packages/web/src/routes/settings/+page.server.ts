@@ -1,5 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
+import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
+import { importLists, type ImportResult } from "#lib/server/list-transfer.ts";
 import {
   isServiceId,
   setViewerServiceHidden,
@@ -39,6 +41,17 @@ async function setHidden(event: RequestEvent, hidden: boolean) {
 export const actions = {
   hide: (event) => setHidden(event, true),
   unhide: (event) => setHidden(event, false),
+
+  /** Merges a file from `/me/export` into the signed-in user's lists. */
+  import: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    const file = (await request.formData()).get("file");
+    const imported: ImportResult =
+      file instanceof File
+        ? await importLists(data, user.id, await file.text())
+        : { ok: false, reason: "unreadable" };
+    return imported.ok ? { imported } : fail(400, { imported });
+  },
 } satisfies Actions;
 
 /** `value` as a path on this site, or null if it's missing or points elsewhere. */

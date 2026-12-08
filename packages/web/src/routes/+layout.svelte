@@ -8,8 +8,7 @@
   import "../app.css";
   import { page } from "$app/state";
   import CardThemeToggle from "#lib/CardThemeToggle.svelte";
-  import ListTransfer from "#lib/ListTransfer.svelte";
-  import favicon from "#lib/assets/favicon.svg";
+  import favicon from "#lib/assets/favicon.png";
   import { cardThemeCookie, setCardTheme, type CardTheme } from "#lib/card-theme.ts";
   import { Recommendo, Stage } from "#lib/ui/index.ts";
   import type { LayoutProps } from "./$types";
@@ -30,8 +29,8 @@
 
   // The home page is a bare stage with Recommend-o at full size.
   const home = $derived(page.route.id === "/");
-  // The import form posts to this page's actions.
-  const myList = $derived(page.route.id === "/me/[[list=recommended]]");
+  // On your own lists he isn't a link home.
+  const linkHome = $derived(!page.route.id?.startsWith("/me"));
 </script>
 
 <svelte:head>
@@ -46,9 +45,13 @@
     <!-- The page's first panel hides the foot of his cabinet. Under the curtains, he also stands
          clear of the pelmet's tassels. -->
     <header class={["tucked flex justify-center", home ? "pt-2" : "pt-6"]}>
-      <a href="/" class="recede block no-underline" aria-label="recommendo home">
-        <Recommendo class={home ? "w-64 sm:w-96" : "w-70 sm:w-104"} />
-      </a>
+      {#if linkHome}
+        <a href="/" class="recede block no-underline" aria-label="recommendo home">
+          <Recommendo class={home ? "w-64 sm:w-96" : "w-70 sm:w-104"} />
+        </a>
+      {:else}
+        <div class="recede"><Recommendo class="w-70 sm:w-104" /></div>
+      {/if}
     </header>
 
     <!-- Above the header, so the page slides over Recommend-o as he recedes. -->
@@ -66,9 +69,6 @@
         <CardThemeToggle />
         <a href="/settings">Settings</a>
       </div>
-      {#if myList}
-        <div class="mt-2"><ListTransfer /></div>
-      {/if}
     </footer>
   </Stage>
 </div>

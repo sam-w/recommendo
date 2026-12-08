@@ -2,7 +2,6 @@ import { error, fail, redirect } from "@sveltejs/kit";
 import { listHref } from "#lib/list-view.ts";
 import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
-import { importLists, type ImportResult } from "#lib/server/list-transfer.ts";
 import {
   createRecommendation,
   deleteRecommendation,
@@ -108,17 +107,6 @@ export const actions = {
     const user = requireUser(locals);
     const id = text(await request.formData(), "id");
     if (!id || !(await deleteRecommendation(data, user.id, id))) error(404);
-  },
-
-  /** Merges a file from `/me/export` into the user's lists. Its form is in the layout's footer. */
-  import: async ({ locals, request }) => {
-    const user = requireUser(locals);
-    const file = (await request.formData()).get("file");
-    const imported: ImportResult =
-      file instanceof File
-        ? await importLists(data, user.id, await file.text())
-        : { ok: false, reason: "unreadable" };
-    return imported.ok ? { imported } : fail(400, { imported });
   },
 } satisfies Actions;
 
