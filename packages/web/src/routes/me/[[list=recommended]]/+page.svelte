@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
+  import { online } from "svelte/reactivity/window";
   import { listHref, myListPath } from "#lib/list-view.ts";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
@@ -15,6 +16,9 @@
   const otherList = $derived(
     listHref({ pathname: myListPath(!data.consumed), search: page.url.search }, { edit: null }),
   );
+  // Undefined while rendering on the server, which is only ever online. Offline, the service
+  // worker serves the list as last loaded, and nothing on it can be changed.
+  const offline = $derived(online.current === false);
   const heading = $derived(data.consumed ? "My recommendations" : "My to-consume list");
 </script>
 
@@ -45,33 +49,42 @@
       class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brass-700/40 pb-4 text-sm"
     >
       <p>Your public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
-      <form method="POST" action="/sign-out">
-        <Button variant="ghost" size="sm">Sign out</Button>
-      </form>
+      {#if !offline}
+        <form method="POST" action="/sign-out">
+          <Button variant="ghost" size="sm">Sign out</Button>
+        </form>
+      {/if}
     </div>
   {/snippet}
-  <form method="POST" action="?/find" use:enhance class="flex flex-wrap items-end gap-3">
-    <Field label="Link or title" class="min-w-60 flex-1">
-      <Input name="show" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
-    </Field>
-    <!-- As tall as the input beside it, so their tops line up as well as their bottoms. -->
-    <Button class="h-11">Find</Button>
-  </form>
-
-  {#if form?.error}
-    <Notice tone="error" class="mt-5">Lookup failed: {form.error}</Notice>
-  {:else if form?.added}
-    {@const list = listName(form.consumed === true)}
-    <Notice tone="success" class="mt-5">
-      Added {form.added} to
-      {#if form.consumed === data.consumed}{list}{:else}<a href={otherList}>{list}</a>{/if}.
+  {#if offline}
+    <Notice>
+      You're offline, so this is your list as it was last loaded. Changes are off until you
+      reconnect.
     </Notice>
-  {:else if form?.lookup}
-    <div class="mt-6">
-      {#key form.lookup}
-        <AddShow lookup={form.lookup} showingRecommended={data.consumed} />
-      {/key}
-    </div>
+  {:else}
+    <form method="POST" action="?/find" use:enhance class="flex flex-wrap items-end gap-3">
+      <Field label="Link or title" class="min-w-60 flex-1">
+        <Input name="show" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
+      </Field>
+      <!-- As tall as the input beside it, so their tops line up as well as their bottoms. -->
+      <Button class="h-11">Find</Button>
+    </form>
+
+    {#if form?.error}
+      <Notice tone="error" class="mt-5">Lookup failed: {form.error}</Notice>
+    {:else if form?.added}
+      {@const list = listName(form.consumed === true)}
+      <Notice tone="success" class="mt-5">
+        Added {form.added} to
+        {#if form.consumed === data.consumed}{list}{:else}<a href={otherList}>{list}</a>{/if}.
+      </Notice>
+    {:else if form?.lookup}
+      <div class="mt-6">
+        {#key form.lookup}
+          <AddShow lookup={form.lookup} showingRecommended={data.consumed} />
+        {/key}
+      </div>
+    {/if}
   {/if}
 </Panel>
 
@@ -90,27 +103,29 @@
       <Marquee>{listName(data.consumed)}</Marquee>
     {/snippet}
     {#snippet actions(item)}
-      {#if item.id === data.editingId && data.descriptions}
-        <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
-      {:else}
-        <!-- Opening the form fetches the show's linked page and TMDB, too much to do on hover. -->
-        <Button
-          href="{listHref(page.url, { edit: item.id })}#{item.id}"
-          size="sm"
-          variant="secondary"
-          data-sveltekit-reset={false}
-          data-sveltekit-preload-data="tap"
-        >
-          Edit
-        </Button>
+      {#if !offline}
+        {#if item.id === data.editingId && data.descriptions}
+          <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
+        {:else}
+          <!-- Opening the form fetches the show's linked page and TMDB, too much to do on hover. -->
+          <Button
+            href="{listHref(page.url, { edit: item.id })}#{item.id}"
+            size="sm"
+            variant="secondary"
+            data-sveltekit-reset={false}
+            data-sveltekit-preload-data="tap"
+          >
+            Edit
+          </Button>
+        {/if}
+        {#if data.consumed}
+          {@render move(item.id, false, "Not consumed yet")}
+        {:else}
+          {@render move(item.id, true, "Consumed and recommended")}
+          {@render remove(item.id, "Consumed and didn't like")}
+        {/if}
+        {@render remove(item.id, "Delete")}
       {/if}
-      {#if data.consumed}
-        {@render move(item.id, false, "Not consumed yet")}
-      {:else}
-        {@render move(item.id, true, "Consumed and recommended")}
-        {@render remove(item.id, "Consumed and didn't like")}
-      {/if}
-      {@render remove(item.id, "Delete")}
     {/snippet}
   </RecommendationList>
 </div>

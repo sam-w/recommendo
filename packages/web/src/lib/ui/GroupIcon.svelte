@@ -1,7 +1,8 @@
 <!--
   @component
   A list group's icon, e.g. a streaming service's logo, toned to old brass and set in a worn brass
-  bezel so brand colours don't fight the theme. Decorative: put the group's name next to it.
+  bezel so brand colours don't fight the theme, or an empty bezel when the logo fails to load.
+  Decorative: put the group's name next to it.
   `size` is a CSS length; the default scales with the surrounding text.
 -->
 <script lang="ts">
@@ -10,10 +11,17 @@
     size = "1.5em",
     class: className,
   }: { src: string; size?: string; class?: string } = $props();
+
+  // Offline, logos that weren't cached fail; a new src gets its own try.
+  let failedSrc = $state<string>();
 </script>
 
 <span class={["bezel", className]} style:--size={size} aria-hidden="true">
-  <img {src} alt="" loading="lazy" decoding="async" />
+  {#if src !== failedSrc}
+    <img {src} alt="" loading="lazy" decoding="async" onerror={() => (failedSrc = src)} />
+  {:else}
+    <span class="blank"></span>
+  {/if}
 </span>
 
 <style>
@@ -32,11 +40,19 @@
     vertical-align: middle;
   }
 
-  img {
+  img,
+  .blank {
     display: block;
     width: var(--size);
     height: var(--size);
     border-radius: 4px;
+  }
+
+  .blank {
+    background: var(--color-night-800);
+  }
+
+  img {
     /* Brand colours drained and warmed to brass; contrast kept so the mark still reads. */
     filter: grayscale(1) sepia(0.85) saturate(1.5) hue-rotate(-8deg) brightness(0.9) contrast(1.15);
   }

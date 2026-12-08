@@ -3,6 +3,7 @@
   import { invalidateAll } from "$app/navigation";
   import { applyAction, enhance, type SubmitFunction } from "$app/forms";
   import { page } from "$app/state";
+  import { online } from "svelte/reactivity/window";
   import {
     GROUPINGS,
     SORTS,
@@ -233,7 +234,8 @@
             <Marquee level={3} size="sm" icon={group.icon} count={group.items.length}>
               {group.label}
             </Marquee>
-            {#if serviceId}
+            <!-- Unknown (undefined) while rendering on the server, which is only ever online. -->
+            {#if serviceId && online.current !== false}
               <form method="POST" action="/settings?/hide" use:enhance={hideService}>
                 <input type="hidden" name="service" value={serviceId} />
                 <input

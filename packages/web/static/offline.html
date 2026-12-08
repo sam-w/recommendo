@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Shown by the service worker for pages that aren't kept offline. Self-contained: the app's
+     styles and fonts have hashed names this page can't know. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080607" />
+    <title>Offline · recommendo</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #080607;
+        color: #fff3cf;
+        font-family: Georgia, "Times New Roman", serif;
+        text-align: center;
+      }
+      main {
+        padding: 2rem;
+        max-width: 28rem;
+      }
+      img {
+        width: 8rem;
+        height: 8rem;
+        border-radius: 50%;
+        border: 3px solid #ad7d1f;
+      }
+      h1 {
+        color: #ecbe55;
+        font-weight: normal;
+      }
+      a {
+        color: #ecbe55;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1>Recommend-o can't see past the fog</h1>
+      <p>You're offline, and this page needs a connection.</p>
+      <p><a href="/me">Your lists</a> still open without one.</p>
+    </main>
+  </body>
+</html>

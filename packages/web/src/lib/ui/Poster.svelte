@@ -1,7 +1,7 @@
 <!--
   @component
-  A show's poster in a thin brass frame, or a blank placeholder when there is no image. Always 2:3,
-  so the card doesn't shift when it loads; other shapes are cropped to fit.
+  A show's poster in a thin brass frame, or a blank placeholder when there is no image or it fails
+  to load. Always 2:3, so the card doesn't shift when it loads; other shapes are cropped to fit.
 -->
 <script lang="ts">
   import { posterSrcset } from "./poster.ts";
@@ -11,6 +11,9 @@
     width = 92,
     class: className,
   }: { src: string | null | undefined; width?: number; class?: string } = $props();
+
+  // Offline, posters that weren't cached fail; a new src gets its own try.
+  let failedSrc = $state<string>();
 </script>
 
 <div
@@ -20,7 +23,7 @@
   ]}
   style:width="{width}px"
 >
-  {#if src}
+  {#if src && src !== failedSrc}
     <img
       {src}
       srcset={posterSrcset(src)}
@@ -30,6 +33,7 @@
       height={Math.round(width * 1.5)}
       loading="lazy"
       referrerpolicy="no-referrer"
+      onerror={() => (failedSrc = src)}
       class="block aspect-2/3 w-full object-cover"
     />
   {:else}

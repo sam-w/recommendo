@@ -54,6 +54,11 @@ export const actions = {
   },
 } satisfies Actions;
 
+function text(form: FormData, name: string): string | undefined {
+  const value = form.get(name);
+  return typeof value === "string" ? value : undefined;
+}
+
 /** `value` as a path on this site, or null if it's missing or points elsewhere. */
 function sameSitePath(value: FormDataEntryValue | null, url: URL): string | null {
   if (typeof value !== "string" || !value.startsWith("/")) return null;
