@@ -22,6 +22,8 @@
     details,
     actions,
     title,
+    nav,
+    empty,
   }: {
     items: Recommendation[];
     /** Where each show streams, by TMDB id. */
@@ -31,6 +33,10 @@
     actions?: Snippet<[Recommendation]>;
     /** The sign across the top of the billboard. */
     title?: Snippet;
+    /** Links shown at the top of the board, e.g. to another list. */
+    nav?: Snippet;
+    /** Shown on the billboard when `items` is empty. */
+    empty: string;
   } = $props();
 
   type Group = ItemGroup<Recommendation>;
@@ -166,8 +172,9 @@
 {/snippet}
 
 <Billboard {title}>
+  {#if nav}<p class="mb-4 text-right text-sm text-brass-200">{@render nav()}</p>{/if}
   {#if items.length === 0}
-    <p class="py-8 text-center font-display text-lg text-brass-200">No recommendations yet.</p>
+    <p class="py-8 text-center font-display text-lg text-brass-200">{empty}</p>
   {:else}
     <div class="mb-6 flex flex-wrap justify-between gap-4">
       <Segmented label="Sort" options={viewOptions("sort", SORTS)} />

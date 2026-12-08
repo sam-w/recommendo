@@ -1,25 +1,43 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import type { SaveResult } from "#lib/server/recommendations.ts";
   import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
-  import { Button, Field, Input, Notice, Poster, Radio, Textarea } from "#lib/ui/index.ts";
+  import {
+    Button,
+    Checkbox,
+    Field,
+    Input,
+    Notice,
+    Poster,
+    Radio,
+    Textarea,
+  } from "#lib/ui/index.ts";
   import DescriptionInput, { sourceChoice } from "./DescriptionInput.svelte";
   import NotSaved from "./NotSaved.svelte";
 
-  let { lookup }: { lookup: Extract<ShowLookup, { ok: true }> } = $props();
+  let {
+    lookup,
+    showingRecommended,
+  }: {
+    lookup: Extract<ShowLookup, { ok: true }>;
+    /** Whether this page shows Recommended, which is where the form adds to unless changed. */
+    showingRecommended: boolean;
+  } = $props();
 
   let chosen = $state(0);
+  let consumed = $state(untrack(() => showingRecommended));
   let failed = $state<Extract<SaveResult, { ok: false }>>();
   const choice = $derived(lookup.choices[chosen]);
 </script>
 
 {#if lookup.choices.length === 0}
-  <Notice>No matching show found.</Notice>
+  <Notice>No matching content found.</Notice>
 {:else}
   {#if lookup.choices.length > 1}
     <!-- A save's error belongs to the show it was for, so picking another clears it. -->
     <fieldset class="mb-6 flex flex-col gap-2" onchange={() => (failed = undefined)}>
-      <legend class="mb-2 text-sm font-semibold tracking-wide">Which show?</legend>
+      <legend class="mb-2 text-sm font-semibold tracking-wide">Which one?</legend>
       {#each lookup.choices as { tmdb, details }, index (index)}
         <Radio bind:group={chosen} value={index}>
           {tmdb?.name ?? details.title}
@@ -43,7 +61,7 @@
             else await update();
           }}
       >
-        <p class="text-parchment-200">Check the details, then add the show.</p>
+        <p class="text-parchment-200">Check the details, then add it.</p>
         <div class="flex flex-col gap-5 sm:flex-row">
           <Poster src={show.imageUrl} width={110} />
           <div class="flex flex-1 flex-col gap-4">
@@ -67,7 +85,9 @@
         <input type="hidden" name="tmdbId" value={show.tmdbId ?? ""} />
         <input type="hidden" name="firstAirDate" value={show.firstAirDate ?? ""} />
 
-        {#if failed}<NotSaved {failed} />{/if}
+        <Checkbox name="consumed" bind:checked={consumed}>I've consumed it</Checkbox>
+
+        {#if failed}<NotSaved {failed} {showingRecommended} addingConsumed={consumed} />{/if}
         <div><Button size="lg">Add to my list</Button></div>
       </form>
     {/key}

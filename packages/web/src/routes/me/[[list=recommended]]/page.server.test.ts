@@ -24,11 +24,12 @@ beforeEach(async () => {
   await insertUser(data, { id: "user-b", name: "Bo", email: "bo@example.com" });
 });
 
-function runLoad(locals: App.Locals) {
-  return load(
-    partialEvent<Parameters<typeof load>[0]>({ locals, url: new URL("http://localhost/me") }),
-  );
+function runLoad(locals: App.Locals, list?: "recommended") {
+  const url = new URL(list ? "http://localhost/me/recommended" : "http://localhost/me");
+  return load(partialEvent<Parameters<typeof load>[0]>({ locals, params: { list }, url }));
 }
+
+const titles = (items: { title: string }[]) => items.map((item) => item.title);
 
 type ActionName = keyof typeof actions;
 
@@ -58,8 +59,21 @@ describe("load", () => {
     expect(await runLoad(ada)).toMatchObject({
       name: "Test",
       handle: "ada",
+      consumed: false,
       editingId: null,
       items: [{ title: "Silo" }],
+    });
+  });
+
+  it("shows To consume at /me and Recommended at /me/recommended", async () => {
+    await setHandle(data, "user-a", "ada");
+    await createRecommendation(data, "user-a", { title: "Silo" });
+    await createRecommendation(data, "user-a", { title: "Severance" }, { consumed: true });
+
+    expect(await runLoad(ada)).toMatchObject({ consumed: false, items: [{ title: "Silo" }] });
+    expect(await runLoad(ada, "recommended")).toMatchObject({
+      consumed: true,
+      items: [{ title: "Severance" }],
     });
   });
 });
@@ -70,18 +84,59 @@ describe("actions", () => {
     ["add", { title: "Silo" }],
     ["update", { id: "id-1", note: "changed" }],
     ["delete", { id: "id-1" }],
+    ["consumed", { id: "id-1", consumed: "true" }],
   ])("%s rejects anonymous requests without writing", async (name, fields) => {
     await createRecommendation(data, "user-a", { title: "Severance", note: "original" });
 
     expect(await redirectLocation(() => submit(name, {}, fields))).toBe("/");
     expect(await listRecommendations(data, "user-a")).toMatchObject([
-      { title: "Severance", note: "original" },
+      { title: "Severance", note: "original", consumedAt: null },
     ]);
   });
 
-  it("adds to the signed-in user's list", async () => {
-    expect(await submit("add", ada, { title: "Silo" })).toEqual({ added: "Silo" });
-    expect((await listRecommendations(data, "user-a")).map((item) => item.title)).toEqual(["Silo"]);
+  it("adds to the signed-in user's To consume list", async () => {
+    expect(await submit("add", ada, { title: "Silo" })).toEqual({ added: "Silo", consumed: false });
+    expect(titles(await listRecommendations(data, "user-a", { consumed: false }))).toEqual([
+      "Silo",
+    ]);
+  });
+
+  it("adds to Recommended when ticked as consumed", async () => {
+    expect(await submit("add", ada, { title: "Silo", consumed: "on" })).toEqual({
+      added: "Silo",
+      consumed: true,
+    });
+    expect(titles(await listRecommendations(data, "user-a", { consumed: true }))).toEqual(["Silo"]);
+  });
+
+  it("moves the user's item to Recommended and back", async () => {
+    await createRecommendation(data, "user-a", { title: "Severance" });
+
+    await submit("consumed", ada, { id: "id-1", consumed: "true" });
+    expect(titles(await listRecommendations(data, "user-a", { consumed: true }))).toEqual([
+      "Severance",
+    ]);
+
+    await submit("consumed", ada, { id: "id-1", consumed: "false" });
+    expect(titles(await listRecommendations(data, "user-a", { consumed: false }))).toEqual([
+      "Severance",
+    ]);
+  });
+
+  it("cannot move another user's item", async () => {
+    const saved = await createRecommendation(data, "user-b", { title: "Severance" });
+    if (!saved.ok) throw new Error("setup failed");
+
+    const error = await submit("consumed", ada, {
+      id: saved.recommendation.id,
+      consumed: "true",
+    }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+
+    expect(isHttpError(error, 404)).toBe(true);
+    expect(await listRecommendations(data, "user-b", { consumed: false })).toHaveLength(1);
   });
 
   it("cannot delete another user's item", async () => {

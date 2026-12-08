@@ -47,3 +47,10 @@
 - 2026-12-08: Marquee bulbs flicker by half the ring: every other bulb (one half of the chase) brightens 15%, dims 15% and settles together, each half about every 10s, in both themes. Preferred over single bulbs once seen.
 - 2026-12-08: Users import their to-watch and watched/rated lists by downloading each streaming service's own data export and uploading it to recommendo; no Trakt or Younify.
 - 2026-12-08: Styling starts in Tailwind; a component's `<style>` block takes over where Tailwind stops being readable, typically for materials (gradients, shadows, textures).
+- 2026-12-08: Each user's shows are on one of two lists: To consume (not yet consumed) and Recommended (consumed and recommended). Everything saved before this is Recommended.
+- 2026-12-08: Each list is its own page: `/me` shows To consume and `/me/recommended` Recommended; `/@handle` shows Recommended and `/@handle/to-consume` To consume.
+- 2026-12-08: The add form has an "I've consumed it" checkbox, unticked by default on `/me`.
+- 2026-12-08: Recommended lists the most recently consumed first; To consume the most recently added first.
+- 2026-12-08: To consume cards have "Consumed and recommended" (moves it to Recommended) and "Consumed and didn't like" (deletes it), as well as Edit and Delete.
+- 2026-12-08: A show is on a user's lists at most once; adding to To consume something already Recommended gets a sassy reminder about the user's memory.
+- 2026-12-08: User-facing copy says "consume"/"consumed"/"to consume" instead of "watch"/"watched"/"to watch", and calls a list item "content"; the code keeps calling it a show, as other content types may come later. "Where to watch" (streaming services) is unchanged.

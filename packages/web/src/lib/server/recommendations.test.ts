@@ -8,12 +8,16 @@ import {
   deleteRecommendation,
   getPublicList,
   listRecommendations,
+  setConsumed,
   updateNoteAndDescription,
   updateRecommendation,
+  type Recommendation,
 } from "./recommendations";
 import { createTestContext, insertUser } from "./testing";
 
 let ctx: DataContext;
+
+const titles = (items: Recommendation[]) => items.map((item) => item.title);
 
 const severance = {
   title: "Severance",
@@ -46,6 +50,7 @@ describe("createRecommendation", () => {
           "Mark leads a team of office workers whose memories have been surgically divided.",
         tmdbId: 95396,
         firstAirDate: "2022-02-17",
+        consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -75,6 +80,7 @@ describe("createRecommendation", () => {
         description: null,
         tmdbId: null,
         firstAirDate: null,
+        consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -106,6 +112,16 @@ describe("createRecommendation", () => {
       },
     });
     expect(await listRecommendations(ctx, "user-a")).toEqual([]);
+  });
+
+  it("adds to To consume unless marked consumed", async () => {
+    const toConsume = await createRecommendation(ctx, "user-a", { title: "Andor" });
+    const consumed = await createRecommendation(ctx, "user-a", severance, { consumed: true });
+
+    expect(toConsume.ok && toConsume.recommendation.consumedAt).toBeNull();
+    expect(consumed.ok && consumed.recommendation.consumedAt).toEqual(
+      new Date("2026-01-01T00:00:01.000Z"),
+    );
   });
 
   it("requires a title", async () => {
@@ -194,6 +210,7 @@ describe("listRecommendations", () => {
         description: null,
         tmdbId: null,
         firstAirDate: null,
+        consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:02.000Z"),
         updatedAt: new Date("2026-01-01T00:00:02.000Z"),
       },
@@ -207,10 +224,64 @@ describe("listRecommendations", () => {
         description: null,
         tmdbId: null,
         firstAirDate: null,
+        consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
     ]);
+  });
+
+  it("returns one list when asked", async () => {
+    await createRecommendation(ctx, "user-a", { title: "The Bear" });
+    await createRecommendation(ctx, "user-a", { title: "Shōgun" }, { consumed: true });
+
+    expect(titles(await listRecommendations(ctx, "user-a", { consumed: false }))).toEqual([
+      "The Bear",
+    ]);
+    expect(titles(await listRecommendations(ctx, "user-a", { consumed: true }))).toEqual([
+      "Shōgun",
+    ]);
+  });
+
+  it("puts the most recently consumed first on Recommended", async () => {
+    await createRecommendation(ctx, "user-a", { title: "The Bear" });
+    await createRecommendation(ctx, "user-a", { title: "Shōgun" }, { consumed: true });
+    await setConsumed(ctx, "user-a", "id-1", true);
+
+    expect(titles(await listRecommendations(ctx, "user-a", { consumed: true }))).toEqual([
+      "The Bear",
+      "Shōgun",
+    ]);
+  });
+});
+
+describe("setConsumed", () => {
+  it("moves the user's item to Recommended and back", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    const consumed = await setConsumed(ctx, "user-a", "id-1", true);
+    expect(consumed && [consumed.consumedAt, consumed.updatedAt]).toEqual([
+      new Date("2026-01-01T00:00:01.000Z"),
+      new Date("2026-01-01T00:00:01.000Z"),
+    ]);
+
+    const unconsumed = await setConsumed(ctx, "user-a", "id-1", false);
+    expect(unconsumed && [unconsumed.consumedAt, unconsumed.updatedAt]).toEqual([
+      null,
+      new Date("2026-01-01T00:00:02.000Z"),
+    ]);
+  });
+
+  it("does not let another user move the item", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(await setConsumed(ctx, "user-b", "id-1", true)).toBeUndefined();
+    const [saved] = await listRecommendations(ctx, "user-a");
+    expect(saved?.consumedAt).toBeNull();
+  });
+
+  it("returns undefined for an unknown id", async () => {
+    expect(await setConsumed(ctx, "user-a", "missing", true)).toBeUndefined();
   });
 });
 
@@ -232,6 +303,7 @@ describe("updateRecommendation", () => {
         description: null,
         tmdbId: null,
         firstAirDate: null,
+        consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:01.000Z"),
       },
@@ -257,6 +329,7 @@ describe("updateRecommendation", () => {
           "Mark leads a team of office workers whose memories have been surgically divided.",
         tmdbId: 95396,
         firstAirDate: "2022-02-17",
+        consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -302,6 +375,7 @@ describe("updateNoteAndDescription", () => {
         description: "My own summary.",
         tmdbId: 95396,
         firstAirDate: "2022-02-17",
+        consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:01.000Z"),
       },
@@ -392,11 +466,24 @@ describe("getPublicList", () => {
             "Mark leads a team of office workers whose memories have been surgically divided.",
           tmdbId: 95396,
           firstAirDate: "2022-02-17",
+          consumedAt: null,
           createdAt: new Date("2026-01-01T00:00:01.000Z"),
           updatedAt: new Date("2026-01-01T00:00:01.000Z"),
         },
       ],
     });
+  });
+
+  it("returns one list when asked", async () => {
+    await setHandle(ctx, "user-a", "ada");
+    await createRecommendation(ctx, "user-a", { title: "The Bear" });
+    await createRecommendation(ctx, "user-a", { title: "Shōgun" }, { consumed: true });
+
+    const recommended = await getPublicList(ctx, "ada", { consumed: true });
+    const toConsume = await getPublicList(ctx, "ada", { consumed: false });
+
+    expect(recommended && titles(recommended.items)).toEqual(["Shōgun"]);
+    expect(toConsume && titles(toConsume.items)).toEqual(["The Bear"]);
   });
 
   it("returns an empty list for a handle with no items", async () => {
@@ -444,8 +531,19 @@ describe("one recommendation per show", () => {
 
     expect(
       await createRecommendation(ctx, "user-a", { title: "Severance again", tmdbId: "95396" }),
-    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1" });
+    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1", existingConsumed: false });
     expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
+  });
+
+  it("reports that the show is already on Recommended", async () => {
+    await createRecommendation(ctx, "user-a", severance, { consumed: true });
+
+    expect(await createRecommendation(ctx, "user-a", severance)).toEqual({
+      ok: false,
+      reason: "duplicate",
+      existingId: "id-1",
+      existingConsumed: true,
+    });
   });
 
   it("reports a duplicate, not an error, when two saves of the same show race", async () => {
@@ -457,7 +555,7 @@ describe("one recommendation per show", () => {
 
     expect(results.map((result) => (result.ok ? result.recommendation.id : result))).toEqual([
       "id-1",
-      { ok: false, reason: "duplicate", existingId: "id-1" },
+      { ok: false, reason: "duplicate", existingId: "id-1", existingConsumed: false },
     ]);
     expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
   });
@@ -483,7 +581,7 @@ describe("one recommendation per show", () => {
 
     expect(
       await updateRecommendation(ctx, "user-a", "id-2", { title: "Severance", tmdbId: 95396 }),
-    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1" });
+    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1", existingConsumed: false });
   });
 
   it("lets an item be re-saved with its own TMDB id", async () => {

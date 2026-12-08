@@ -6,6 +6,7 @@ import {
   createRecommendation,
   deleteRecommendation,
   listRecommendations,
+  setConsumed,
   updateNoteAndDescription,
 } from "#lib/server/recommendations.ts";
 import { showLookupDeps } from "#lib/server/show-lookup.ts";
@@ -15,11 +16,12 @@ import { lookUpDescriptions, lookUpShow } from "#lib/server/tmdb/lookup.ts";
 import { whereToWatch } from "#lib/server/watch/index.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ url, locals }) => {
+export const load: PageServerLoad = async ({ params, url, locals }) => {
   const user = requireUser(locals);
+  const consumed = params.list === "recommended";
   const [profile, items] = await Promise.all([
     getProfile(data, user.id),
-    listRecommendations(data, user.id),
+    listRecommendations(data, user.id, { consumed }),
   ]);
   if (!profile) redirect(303, "/welcome");
   const editing = items.find((item) => item.id === url.searchParams.get("edit"));
@@ -27,6 +29,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
   return {
     name: user.name,
     handle: profile.handle,
+    consumed,
     items,
     editingId: editing?.id ?? null,
     // Not awaited, so the page renders while these are fetched.
@@ -53,16 +56,23 @@ export const actions = {
   add: async ({ locals, request }) => {
     const user = requireUser(locals);
     const form = await request.formData();
-    const result = await createRecommendation(data, user.id, {
-      title: text(form, "title"),
-      note: text(form, "note"),
-      url: text(form, "url"),
-      description: text(form, "description"),
-      imageUrl: text(form, "imageUrl"),
-      tmdbId: text(form, "tmdbId"),
-      firstAirDate: text(form, "firstAirDate"),
-    });
-    if (result.ok) return { added: result.recommendation.title };
+    // A checkbox: "on" when ticked, missing otherwise.
+    const consumed = text(form, "consumed") === "on";
+    const result = await createRecommendation(
+      data,
+      user.id,
+      {
+        title: text(form, "title"),
+        note: text(form, "note"),
+        url: text(form, "url"),
+        description: text(form, "description"),
+        imageUrl: text(form, "imageUrl"),
+        tmdbId: text(form, "tmdbId"),
+        firstAirDate: text(form, "firstAirDate"),
+      },
+      { consumed },
+    );
+    if (result.ok) return { added: result.recommendation.title, consumed };
     return fail(result.reason === "duplicate" ? 409 : 400, { addFailed: result });
   },
 
@@ -78,6 +88,16 @@ export const actions = {
     if (result.ok) redirect(303, `${listHref(url, { edit: null })}#${id}`);
     if (result.reason === "not_found") error(404);
     return fail(400, { updateFailed: result });
+  },
+
+  /** Moves an item to Recommended (`consumed=true`) or back to To consume. */
+  consumed: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    const form = await request.formData();
+    const id = text(form, "id");
+    if (!id || !(await setConsumed(data, user.id, id, text(form, "consumed") === "true"))) {
+      error(404);
+    }
   },
 
   delete: async ({ locals, request }) => {

@@ -35,6 +35,8 @@ export const recommendation = sqliteTable(
     tmdbId: integer("tmdb_id"),
     /** YYYY-MM-DD, from TMDB. */
     firstAirDate: text("first_air_date"),
+    /** When the user marked it consumed, which puts it on Recommended; null while it's To consume. */
+    consumedAt: integer("consumed_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

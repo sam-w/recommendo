@@ -12,10 +12,34 @@ describe("NotSaved", () => {
     expect(body).toContain("Not saved: the title is missing; the note is too long.");
   });
 
-  it("links to the show already on the list", () => {
+  it("links to the show already on this page's list", () => {
     const { body } = render(NotSaved, {
-      props: { failed: { ok: false, reason: "duplicate", existingId: "abc" } },
+      props: {
+        failed: { ok: false, reason: "duplicate", existingId: "abc", existingConsumed: false },
+      },
     });
-    expect(body).toContain('<a href="#abc">see it below</a>');
+    expect(body).toContain('Already on your To consume list: <a href="#abc">see it below</a>.');
+  });
+
+  it("links to the show on the other list", () => {
+    const { body } = render(NotSaved, {
+      props: {
+        failed: { ok: false, reason: "duplicate", existingId: "abc", existingConsumed: false },
+        showingRecommended: true,
+        addingConsumed: true,
+      },
+    });
+    expect(body).toContain('Already on your To consume list: <a href="/me#abc">see it</a>.');
+  });
+
+  it("teases the user for adding to To consume what they already recommend", () => {
+    const { body } = render(NotSaved, {
+      props: {
+        failed: { ok: false, reason: "duplicate", existingId: "abc", existingConsumed: true },
+      },
+    });
+    expect(body).toContain(
+      'Memory like a goldfish? You already consumed this and recommended it: <a href="/me/recommended#abc">see it</a>.',
+    );
   });
 });

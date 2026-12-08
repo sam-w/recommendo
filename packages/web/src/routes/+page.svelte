@@ -27,11 +27,15 @@
       class="text-center transition duration-200 group-hover:-translate-y-0.5 group-hover:rotate-[-0.25deg]"
     >
       <p class="font-display text-3xl leading-snug text-(--accent) sm:text-4xl">Step right up!</p>
+      <p class="mt-1 font-mono text-sm tracking-widest uppercase opacity-80">
+        Infinite content awaits
+      </p>
       <p class="mt-3">
-        Keep a list of the TV shows you recommend, and share it with anyone at your own page.
+        Keep track of what you mean to consume and what you recommend, and share it with anyone at
+        your own page.
       </p>
       <p class="mt-5 text-sm font-semibold tracking-widest text-(--accent) uppercase">
-        {data.signedIn ? "Your list awaits" : "Sign in with Google"} →
+        {data.signedIn ? "Enter" : "Sign in with Google"} →
       </p>
     </Card>
   </Billboard>

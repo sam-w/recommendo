@@ -17,16 +17,21 @@
 
   // Corner radius in px, shared with the bulbs so their channel curves parallel to the frame.
   const RADIUS = 18;
+  // How far the bulb centres sit in from the edges, in px. The title's middle is on this line.
+  const INSET = 14;
 </script>
 
 <section
   class={["billboard relative p-6 sm:p-8", title && "mt-8", className]}
   style:border-radius="{RADIUS}px"
 >
-  <Bulbs inset={14} radius={RADIUS} cornerPull={2} />
+  <Bulbs inset={INSET} radius={RADIUS} cornerPull={2} />
   {#if title}
-    <div class="relative z-10 -mt-14 mb-5 flex justify-center sm:-mt-15">
-      {@render title()}
+    <!-- The row's top sits on the bulb track (14px in, against 24px or 32px of padding), and the
+         title moves up half its height, so its middle is on the track whatever its size. The half
+         it leaves behind is the gap before the boards. -->
+    <div class="relative z-10 -mt-2.5 flex justify-center sm:-mt-4.5">
+      <div class="-translate-y-1/2">{@render title()}</div>
     </div>
   {/if}
   <div class="boards relative rounded-sm p-3 sm:p-6">

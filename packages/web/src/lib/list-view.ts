@@ -31,6 +31,16 @@ export type ShowData = {
   details: Record<number, ShowDetails | null>;
 };
 
+/** The signed-in user's list: To consume, or Recommended when `consumed`. */
+export function myListPath(consumed: boolean): string {
+  return consumed ? "/me/recommended" : "/me";
+}
+
+/** Someone's public list: Recommended when `consumed`, otherwise To consume. */
+export function publicListPath(handle: string, consumed: boolean): string {
+  return consumed ? `/@${handle}` : `/@${handle}/to-consume`;
+}
+
 /** The view chosen in the URL (`?sort=released&group=genre`); unknown values mean the default. */
 export function parseView(params: { get(name: string): string | null }): View {
   const sort = SORTS.find((option) => option.value === params.get("sort"));

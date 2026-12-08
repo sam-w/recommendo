@@ -4,6 +4,7 @@
     Billboard,
     Button,
     Card,
+    Checkbox,
     Field,
     Input,
     Loading,
@@ -19,6 +20,7 @@
   import sadClown from "#lib/assets/sad-clown.svg";
 
   let picked = $state("one");
+  let consumed = $state(false);
 </script>
 
 <svelte:head>
@@ -96,12 +98,12 @@
 <div class="flex flex-col gap-3">
   <Notice>Recommend-o is consulting the spirits.</Notice>
   <Notice tone="success">Added Severance.</Notice>
-  <Notice tone="error">Lookup failed: no matching show.</Notice>
+  <Notice tone="error">Lookup failed: no matching content.</Notice>
   <Loading>Fetching where to watch…</Loading>
 </div>
 
 {@render section("Panel and form fields")}
-<Panel heading="Add a show">
+<Panel heading="Add content">
   <form class="flex flex-col gap-4" onsubmit={(event) => event.preventDefault()}>
     <Field label="Link or title" hint="Paste a Netflix, Stan or iview link, or type a title.">
       <Input placeholder="https://www.netflix.com/title/…" />
@@ -110,13 +112,14 @@
       <Input value="recommendo" />
     </Field>
     <Field label="Note">
-      <Textarea rows={3} placeholder="Why should they watch it?" />
+      <Textarea rows={3} placeholder="Why should they consume it?" />
     </Field>
     <fieldset class="flex flex-col gap-2">
-      <legend class="mb-2 text-sm font-semibold">Which show?</legend>
+      <legend class="mb-2 text-sm font-semibold">Which one?</legend>
       <Radio bind:group={picked} value="one">The Office (2001)</Radio>
       <Radio bind:group={picked} value="two">The Office (2005)</Radio>
     </fieldset>
+    <Checkbox bind:checked={consumed}>I've consumed it</Checkbox>
     <div><Button>Find</Button></div>
   </form>
 </Panel>
@@ -140,7 +143,7 @@
         <Poster src={null} width={72} />
         <div class="flex min-w-0 flex-col gap-2">
           <h3 class="font-display text-xl leading-snug">A Show (2024)</h3>
-          <p class="text-sm">A short description of the show sits here.</p>
+          <p class="text-sm">A short description sits here.</p>
           <div class="flex flex-wrap gap-1.5">
             <Badge tone="free">ABC iview</Badge>
             <Badge tone="subscription">Stan</Badge>

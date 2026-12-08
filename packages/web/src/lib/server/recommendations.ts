@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import type { DataContext } from "./context";
 import { profile, recommendation, user } from "./db/schema";
 import { normalizeHandle } from "./profiles";
@@ -35,8 +35,14 @@ type ValidInput = {
 export type SaveResult =
   | { ok: true; recommendation: Recommendation }
   | { ok: false; reason: "invalid"; errors: FieldErrors }
-  | { ok: false; reason: "duplicate"; existingId: string }
+  | { ok: false; reason: "duplicate"; existingId: string; existingConsumed: boolean }
   | { ok: false; reason: "not_found" };
+
+/** Which list to read: Recommended (`true`), To consume (`false`), or both when left out. */
+export type ListFilter = { consumed?: boolean };
+
+/** Whether a new item starts on Recommended; it goes on To consume unless `consumed` is true. */
+export type CreateOptions = { consumed?: boolean };
 
 export type PublicList = {
   handle: string;
@@ -63,6 +69,7 @@ const columns = {
   imageUrl: recommendation.imageUrl,
   tmdbId: recommendation.tmdbId,
   firstAirDate: recommendation.firstAirDate,
+  consumedAt: recommendation.consumedAt,
   createdAt: recommendation.createdAt,
   updatedAt: recommendation.updatedAt,
 };
@@ -112,34 +119,50 @@ export function validateRecommendation(
   };
 }
 
-/** The user's list, newest first. */
+/** The user's items, newest first: on Recommended, by when each was consumed; otherwise by when added. */
 export async function listRecommendations(
   ctx: DataContext,
   userId: string,
+  { consumed }: ListFilter = {},
 ): Promise<Recommendation[]> {
+  const conditions: SQL[] = [eq(recommendation.userId, userId)];
+  if (consumed === true) conditions.push(isNotNull(recommendation.consumedAt));
+  if (consumed === false) conditions.push(isNull(recommendation.consumedAt));
   return ctx.db
     .select(columns)
     .from(recommendation)
-    .where(eq(recommendation.userId, userId))
-    .orderBy(desc(recommendation.createdAt), desc(recommendation.id));
+    .where(and(...conditions))
+    .orderBy(
+      ...(consumed ? [desc(recommendation.consumedAt)] : []),
+      desc(recommendation.createdAt),
+      desc(recommendation.id),
+    );
 }
 
 export async function createRecommendation(
   ctx: DataContext,
   userId: string,
   input: RecommendationInput,
+  { consumed = false }: CreateOptions = {},
 ): Promise<SaveResult> {
   const valid = validateRecommendation(input);
   if (!valid.ok) return { ok: false, reason: "invalid", errors: valid.errors };
 
-  const existingId = await findSameShow(ctx, userId, valid.value.tmdbId);
-  if (existingId) return { ok: false, reason: "duplicate", existingId };
+  const existing = await findSameShow(ctx, userId, valid.value.tmdbId);
+  if (existing) return duplicate(existing);
 
   const now = ctx.now();
   try {
     const [saved] = await ctx.db
       .insert(recommendation)
-      .values({ ...valid.value, id: ctx.newId(), userId, createdAt: now, updatedAt: now })
+      .values({
+        ...valid.value,
+        id: ctx.newId(),
+        userId,
+        consumedAt: consumed ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      })
       .returning(columns);
     if (!saved) throw new Error("Recommendation insert returned no row");
     return { ok: true, recommendation: saved };
@@ -158,8 +181,8 @@ export async function updateRecommendation(
   const valid = validateRecommendation(input);
   if (!valid.ok) return { ok: false, reason: "invalid", errors: valid.errors };
 
-  const existingId = await findSameShow(ctx, userId, valid.value.tmdbId);
-  if (existingId && existingId !== id) return { ok: false, reason: "duplicate", existingId };
+  const existing = await findSameShow(ctx, userId, valid.value.tmdbId);
+  if (existing && existing.id !== id) return duplicate(existing);
 
   try {
     const [saved] = await ctx.db
@@ -196,6 +219,25 @@ export async function updateNoteAndDescription(
   return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
 }
 
+/**
+ * Moves the item to Recommended (`consumed`) or back to To consume. Returns undefined if the item
+ * doesn't exist or belongs to someone else.
+ */
+export async function setConsumed(
+  ctx: DataContext,
+  userId: string,
+  id: string,
+  consumed: boolean,
+): Promise<Recommendation | undefined> {
+  const now = ctx.now();
+  const [saved] = await ctx.db
+    .update(recommendation)
+    .set({ consumedAt: consumed ? now : null, updatedAt: now })
+    .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
+    .returning(columns);
+  return saved;
+}
+
 /** Returns false if the item doesn't exist or belongs to someone else. */
 export async function deleteRecommendation(
   ctx: DataContext,
@@ -213,6 +255,7 @@ export async function deleteRecommendation(
 export async function getPublicList(
   ctx: DataContext,
   rawHandle: string,
+  filter: ListFilter = {},
 ): Promise<PublicList | undefined> {
   const [owner] = await ctx.db
     .select({ userId: user.id, handle: profile.handle, name: user.name, image: user.image })
@@ -222,21 +265,32 @@ export async function getPublicList(
   if (!owner) return undefined;
 
   const { userId, ...rest } = owner;
-  return { ...rest, items: await listRecommendations(ctx, userId) };
+  return { ...rest, items: await listRecommendations(ctx, userId, filter) };
 }
 
-/** The id of the user's existing recommendation of this TMDB show, if any. */
+type SameShow = { id: string; consumed: boolean };
+
+/** The user's existing item for this TMDB show, if any, and which list it's on. */
 async function findSameShow(
   ctx: DataContext,
   userId: string,
   tmdbId: number | null,
-): Promise<string | undefined> {
+): Promise<SameShow | undefined> {
   if (tmdbId === null) return undefined;
   const [row] = await ctx.db
-    .select({ id: recommendation.id })
+    .select({ id: recommendation.id, consumedAt: recommendation.consumedAt })
     .from(recommendation)
     .where(and(eq(recommendation.userId, userId), eq(recommendation.tmdbId, tmdbId)));
-  return row?.id;
+  return row && { id: row.id, consumed: row.consumedAt !== null };
+}
+
+function duplicate(existing: SameShow): SaveResult {
+  return {
+    ok: false,
+    reason: "duplicate",
+    existingId: existing.id,
+    existingConsumed: existing.consumed,
+  };
 }
 
 /** Another request saved the same show between the duplicate check and this write. */
@@ -246,11 +300,9 @@ async function duplicateAfterRace(
   tmdbId: number | null,
   error: unknown,
 ): Promise<SaveResult> {
-  const existingId = isSameShowViolation(error)
-    ? await findSameShow(ctx, userId, tmdbId)
-    : undefined;
-  if (!existingId) throw error;
-  return { ok: false, reason: "duplicate", existingId };
+  const existing = isSameShowViolation(error) ? await findSameShow(ctx, userId, tmdbId) : undefined;
+  if (!existing) throw error;
+  return duplicate(existing);
 }
 
 function isSameShowViolation(error: unknown): boolean {

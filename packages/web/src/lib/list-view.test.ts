@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import sadClown from "#lib/assets/sad-clown.svg";
-import { groupItems, listHref, parseView, sortItems, type ShowData } from "./list-view";
+import {
+  groupItems,
+  listHref,
+  myListPath,
+  parseView,
+  publicListPath,
+  sortItems,
+  type ShowData,
+} from "./list-view";
 
 type TestItem = { id: string; tmdbId: number | null; firstAirDate: string | null };
 
@@ -68,6 +76,26 @@ describe("listHref", () => {
   it("links to the bare path when every choice is the default", () => {
     expect(listHref(new URL("http://localhost/@test?sort=released"), { sort: "added" })).toBe(
       "/@test",
+    );
+  });
+});
+
+describe("list paths", () => {
+  it("puts To consume at /me and Recommended at /me/recommended", () => {
+    expect(myListPath(false)).toBe("/me");
+    expect(myListPath(true)).toBe("/me/recommended");
+  });
+
+  it("puts Recommended at /@handle and To consume at /@handle/to-consume", () => {
+    expect(publicListPath("ada", true)).toBe("/@ada");
+    expect(publicListPath("ada", false)).toBe("/@ada/to-consume");
+  });
+
+  it("carry the view across to the other list with listHref", () => {
+    const url = new URL("http://localhost/me?group=genre&edit=abc");
+
+    expect(listHref({ pathname: myListPath(true), search: url.search }, { edit: null })).toBe(
+      "/me/recommended?group=genre",
     );
   });
 });

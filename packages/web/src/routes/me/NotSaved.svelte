@@ -3,10 +3,21 @@
   Why a recommendation wasn't saved, in the form's words.
 -->
 <script lang="ts">
+  import { myListPath } from "#lib/list-view.ts";
   import type { FieldError, FieldErrors, SaveResult } from "#lib/server/recommendations.ts";
   import { Notice } from "#lib/ui/index.ts";
 
-  let { failed }: { failed: Extract<SaveResult, { ok: false }> } = $props();
+  let {
+    failed,
+    showingRecommended = false,
+    addingConsumed = showingRecommended,
+  }: {
+    failed: Extract<SaveResult, { ok: false }>;
+    /** Whether this page shows Recommended rather than To consume. */
+    showingRecommended?: boolean;
+    /** Whether the save was for Recommended. */
+    addingConsumed?: boolean;
+  } = $props();
 
   // In the order the form shows them.
   const FIELDS = {
@@ -37,7 +48,14 @@
 
 <Notice tone="error">
   {#if failed.reason === "duplicate"}
-    Already on your list: <a href="#{failed.existingId}">see it below</a>.
+    {@const here = failed.existingConsumed === showingRecommended}
+    {@const href = `${here ? "" : myListPath(failed.existingConsumed)}#${failed.existingId}`}
+    {#if failed.existingConsumed && !addingConsumed}
+      Memory like a goldfish? You already consumed this and recommended it: <a {href}>see it</a>.
+    {:else}
+      Already on your {failed.existingConsumed ? "Recommended" : "To consume"} list:
+      <a {href}>see it{here ? " below" : ""}</a>.
+    {/if}
   {:else if failed.reason === "invalid"}
     Not saved: {explain(failed.errors)}.
   {:else}

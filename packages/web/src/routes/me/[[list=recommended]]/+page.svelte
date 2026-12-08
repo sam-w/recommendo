@@ -1,0 +1,115 @@
+<script lang="ts">
+  import { enhance } from "$app/forms";
+  import { page } from "$app/state";
+  import { listHref, myListPath } from "#lib/list-view.ts";
+  import RecommendationList from "#lib/RecommendationList.svelte";
+  import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
+  import AddShow from "../AddShow.svelte";
+  import EditRecommendation from "../EditRecommendation.svelte";
+  import type { PageProps } from "./$types";
+
+  let { data, form }: PageProps = $props();
+
+  const listName = (consumed: boolean) => (consumed ? "Recommended" : "To consume");
+  // A link to the other list, with the same sort and grouping.
+  const otherList = $derived(
+    listHref({ pathname: myListPath(!data.consumed), search: page.url.search }, { edit: null }),
+  );
+  const heading = $derived(data.consumed ? "My recommendations" : "My to-consume list");
+</script>
+
+<svelte:head>
+  <title>{heading}</title>
+</svelte:head>
+
+<h1 class="sr-only">{heading}</h1>
+
+{#snippet move(id: string, consumed: boolean, label: string)}
+  <form method="POST" action="?/consumed" use:enhance>
+    <input type="hidden" name="id" value={id} />
+    <input type="hidden" name="consumed" value={String(consumed)} />
+    <Button size="sm" variant="secondary">{label}</Button>
+  </form>
+{/snippet}
+
+{#snippet remove(id: string, label: string)}
+  <form method="POST" action="?/delete" use:enhance>
+    <input type="hidden" name="id" value={id} />
+    <Button size="sm" variant="danger">{label}</Button>
+  </form>
+{/snippet}
+
+<Panel heading="Add content">
+  {#snippet above()}
+    <div
+      class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brass-700/40 pb-4 text-sm"
+    >
+      <p>Your public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
+      <form method="POST" action="/sign-out">
+        <Button variant="ghost" size="sm">Sign out</Button>
+      </form>
+    </div>
+  {/snippet}
+  <form method="POST" action="?/find" use:enhance class="flex flex-wrap items-end gap-3">
+    <Field label="Link or title" class="min-w-60 flex-1">
+      <Input name="show" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
+    </Field>
+    <!-- As tall as the input beside it, so their tops line up as well as their bottoms. -->
+    <Button class="h-11">Find</Button>
+  </form>
+
+  {#if form?.error}
+    <Notice tone="error" class="mt-5">Lookup failed: {form.error}</Notice>
+  {:else if form?.added}
+    {@const list = listName(form.consumed === true)}
+    <Notice tone="success" class="mt-5">
+      Added {form.added} to
+      {#if form.consumed === data.consumed}{list}{:else}<a href={otherList}>{list}</a>{/if}.
+    </Notice>
+  {:else if form?.lookup}
+    <div class="mt-6">
+      {#key form.lookup}
+        <AddShow lookup={form.lookup} showingRecommended={data.consumed} />
+      {/key}
+    </div>
+  {/if}
+</Panel>
+
+<div class="mt-10">
+  <p class="mb-2 text-right">
+    <a href={otherList}>{listName(!data.consumed)} →</a>
+  </p>
+  <RecommendationList
+    items={data.items}
+    availability={data.availability}
+    details={data.details}
+    empty={data.consumed ? "No recommendations yet." : "Nothing to consume yet."}
+  >
+    {#snippet title()}
+      <Marquee>{listName(data.consumed)}</Marquee>
+    {/snippet}
+    {#snippet actions(item)}
+      {#if item.id === data.editingId && data.descriptions}
+        <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
+      {:else}
+        <!-- Opening the form fetches the show's linked page and TMDB, too much to do on hover. -->
+        <Button
+          href="{listHref(page.url, { edit: item.id })}#{item.id}"
+          size="sm"
+          variant="secondary"
+          data-sveltekit-reset={false}
+          data-sveltekit-preload-data="tap"
+        >
+          Edit
+        </Button>
+      {/if}
+      {#if data.consumed}
+        {@render move(item.id, false, "Not consumed yet")}
+      {:else}
+        {@render move(item.id, true, "Consumed and recommended")}
+        {@render remove(item.id, "Consumed and didn't like")}
+      {/if}
+      {@render remove(item.id, "Delete")}
+    {/snippet}
+  </RecommendationList>
+</div>
