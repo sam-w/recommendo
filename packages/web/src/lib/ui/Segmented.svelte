@@ -25,7 +25,7 @@
   class="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"
 >
   <span class="text-xs font-semibold tracking-widest text-brass-300 uppercase">{label}</span>
-  <span class="sign" style:--count={options.length} style:--current={current}>
+  <span class="sign aged-brass" style:--count={options.length} style:--current={current}>
     <span class="plate" aria-hidden="true">
       {#each options as option (option.href)}
         <span class="enamel">{option.label}</span>
@@ -43,8 +43,8 @@
         <span class="stencil">{option.label}</span>
       </a>
     {/each}
-    <span class="rail start" aria-hidden="true"></span>
-    <span class="rail end" aria-hidden="true"></span>
+    <span class="rail start aged-brass" aria-hidden="true"></span>
+    <span class="rail end aged-brass" aria-hidden="true"></span>
   </span>
 </nav>
 
@@ -64,19 +64,11 @@
     grid-auto-columns: 1fr;
     padding: var(--rim);
     border-radius: 3px;
-    /* Aged brass, as on the primary Button. */
-    background:
-      linear-gradient(var(--sign-dim), var(--sign-dim)),
-      url("./aged-brass.svg") 0 0 / 400px 400px,
-      linear-gradient(
-        180deg,
-        var(--color-aged-brass-300),
-        var(--color-aged-brass-500) 55%,
-        var(--color-aged-brass-700)
-      );
+    /* Its brass rim, shaded by --sign-dim in dark mode. */
     box-shadow:
       inset 0 0 0 1px rgb(50 32 8 / 0.7),
       inset 0 1px 0 1px rgb(255 240 200 / 0.18),
+      inset 0 0 0 var(--rim) var(--sign-dim),
       0 4px 8px -2px rgb(0 0 0 / 0.7);
   }
 
@@ -152,9 +144,6 @@
     left: var(--rim);
     right: var(--rim);
     height: 3px;
-    background:
-      url("./aged-brass.svg") 0 0 / 400px 400px,
-      linear-gradient(180deg, var(--color-aged-brass-300), var(--color-aged-brass-900));
     pointer-events: none;
   }
 
@@ -213,12 +202,6 @@
 
     .option {
       min-height: 1.75rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .shutter {
-      transition: none;
     }
   }
 </style>

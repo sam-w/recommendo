@@ -77,7 +77,26 @@
   }
 }
 
+/* Desaturated, splotchy aged brass: the aged-brass.svg texture over a light-to-dark gradient. */
+@utility aged-brass {
+  background:
+    url("./lib/ui/aged-brass.svg") 0 0 / 400px 400px,
+    linear-gradient(
+      180deg,
+      var(--color-aged-brass-300),
+      var(--color-aged-brass-500) 55%,
+      var(--color-aged-brass-700)
+    );
+}
+
 @layer base {
+  /* Colours that follow the surface beneath: the dark page's here, a card's below. */
+  :root {
+    --accent: var(--color-brass-300);
+    --accent-hover: var(--color-brass-200);
+    --error: var(--color-red-400);
+  }
+
   /* Card colours. Elements inside a card use these, so they follow its theme. */
   .card {
     --card-bg: var(--color-parchment-100);
@@ -85,10 +104,9 @@
     --card-stain: rgb(160 110 50 / 0.22);
     --card-edge: rgb(90 60 30 / 0.35);
     --card-ink: var(--color-ink);
-    --card-accent: var(--color-burgundy-700);
-    --card-error: #991b1b;
-    --link-color: var(--color-burgundy-700);
-    --link-hover-color: var(--color-burgundy-500);
+    --accent: var(--color-burgundy-700);
+    --accent-hover: var(--color-burgundy-500);
+    --error: #991b1b;
 
     @variant card-dark {
       --card-bg: #1d1513;
@@ -96,10 +114,9 @@
       --card-stain: rgb(0 0 0 / 0.35);
       --card-edge: rgb(236 190 85 / 0.3);
       --card-ink: var(--color-parchment-100);
-      --card-accent: var(--color-brass-300);
-      --card-error: #fca5a5;
-      --link-color: var(--color-brass-300);
-      --link-hover-color: var(--color-brass-200);
+      --accent: var(--color-brass-300);
+      --accent-hover: var(--color-brass-200);
+      --error: #fca5a5;
     }
   }
 
@@ -126,6 +143,21 @@
       --sign-lip: var(--color-burgundy-700);
       --sign-bare-metal: rgb(205 185 170 / 0.6);
       --sign-dim: rgb(0 0 0 / 0.25);
+    }
+  }
+
+  /* Marquee bulbs (Bulbs), following the card theme: lit steadily at full brightness, or dimmer
+     with alternate bulbs chasing. `--bulb-dim` scales their glow and the light they throw; the
+     chase keyframes are in Bulbs.svelte. */
+  .bulbs {
+    --bulb-dim: 1;
+    --bulb-chase-hot: none;
+    --bulb-chase-ember: none;
+
+    @variant card-dark {
+      --bulb-dim: 0.7;
+      --bulb-chase-hot: bulbs-chase-hot;
+      --bulb-chase-ember: bulbs-chase-ember;
     }
   }
 
@@ -164,16 +196,15 @@
       var(--color-night-950);
   }
 
-  /* Cards set --link-color so links stay readable on them. */
   a {
-    color: var(--link-color, var(--color-brass-300));
+    color: var(--accent);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
   }
 
   a:hover {
-    color: var(--link-hover-color, var(--color-brass-200));
+    color: var(--accent-hover);
   }
 
   :focus-visible {

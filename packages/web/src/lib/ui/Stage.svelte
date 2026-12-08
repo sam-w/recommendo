@@ -7,21 +7,33 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { Attachment } from "svelte/attachments";
-  import pelmet from "#lib/assets/pelmet.webp";
+  import pelmetAvif from "#lib/assets/pelmet.avif";
   import type { Painted } from "./curtain.ts";
   import type { CurtainRequest } from "./curtain.worker.ts";
 
   let { curtains = true, children }: { curtains?: boolean; children: Snippet } = $props();
 
+  // Whether the curtains' canvases hold a paint; new canvases start blank.
   let painted = $state(false);
+  // The latest paint and the size it was for. The stage stays while its curtains come and go (the
+  // home page has none), so coming back at the same size shows them at once, without a repaint.
+  let last: (CurtainRequest & { image: ImageData }) | undefined;
 
   // The cloth is painted to fit, in a worker, and repainted when the curtain changes size. One
   // paint runs at a time; sizes that arrive meanwhile collapse into one more paint after it.
   const paint: Attachment<HTMLCanvasElement> = (left) => {
     const right = left.nextElementSibling as HTMLCanvasElement;
-    const worker = new Worker(new URL("./curtain.worker.ts", import.meta.url), { type: "module" });
+    let worker: Worker | undefined;
     let sent: CurtainRequest | undefined;
     let stale = false;
+
+    function show(image: ImageData) {
+      left.width = right.width = image.width;
+      left.height = right.height = image.height;
+      left.getContext("2d")!.putImageData(image, 0, 0);
+      right.getContext("2d")!.drawImage(left, 0, 0);
+      painted = true;
+    }
 
     function request() {
       if (sent) {
@@ -30,36 +42,51 @@
       }
       const { clientWidth: width, clientHeight: height } = left;
       if (!width || !height) return;
-      sent = { scale: Math.min(devicePixelRatio, 2), width, height };
+      const scale = Math.min(devicePixelRatio, 2);
+      if (last?.width === width && last.height === height && last.scale === scale) {
+        if (!painted) show(last.image);
+        return;
+      }
+      sent = { scale, width, height };
+      worker ??= startWorker();
       worker.postMessage(sent);
     }
 
-    worker.addEventListener("message", ({ data }: MessageEvent<Painted>) => {
-      sent = undefined;
-      left.width = right.width = data.width;
-      left.height = right.height = data.height;
-      left.getContext("2d")!.putImageData(new ImageData(data.data, data.width, data.height), 0, 0);
-      right.getContext("2d")!.drawImage(left, 0, 0);
-      painted = true;
-      if (stale) {
-        stale = false;
-        request();
-      }
-    });
+    function startWorker() {
+      const painter = new Worker(new URL("./curtain.worker.ts", import.meta.url), {
+        type: "module",
+      });
+      painter.addEventListener("message", ({ data }: MessageEvent<Painted>) => {
+        last = { ...sent!, image: new ImageData(data.data, data.width, data.height) };
+        sent = undefined;
+        show(last.image);
+        if (stale) {
+          stale = false;
+          request();
+        }
+      });
+      return painter;
+    }
 
     const observer = new ResizeObserver(request);
     observer.observe(left);
     return () => {
       observer.disconnect();
-      worker.terminate();
+      worker?.terminate();
+      painted = false;
     };
   };
 </script>
 
+<svelte:head>
+  <!-- A CSS background, which the browser would otherwise only find once the styles apply. -->
+  {#if curtains}<link rel="preload" as="image" href={pelmetAvif} type="image/avif" />{/if}
+</svelte:head>
+
 <div class={["stage relative min-h-dvh overflow-x-clip", !curtains && "bare"]}>
   {#if curtains}
     <div class="curtains" aria-hidden="true">
-      <div class="pelmet" style:background-image="url({pelmet})"></div>
+      <div class="pelmet"></div>
       <canvas class={["curtain left", painted && "painted"]} {@attach paint}></canvas>
       <canvas class={["curtain right", painted && "painted"]}></canvas>
     </div>
@@ -129,9 +156,21 @@
     inset: 0 0 auto;
     height: var(--pelmet-height);
     z-index: 1;
+    background-image: url("../assets/pelmet.webp");
     background-repeat: repeat-x;
     background-position: center top;
     background-size: auto 100%;
     filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.6));
+  }
+
+  /* AVIF where supported. Behind @supports because the CSS minifier drops a plain fallback declared
+     before image-set(). */
+  @supports (background-image: image-set(url("x.avif") type("image/avif"))) {
+    .pelmet {
+      background-image: image-set(
+        url("../assets/pelmet.avif") type("image/avif"),
+        url("../assets/pelmet.webp") type("image/webp")
+      );
+    }
   }
 </style>

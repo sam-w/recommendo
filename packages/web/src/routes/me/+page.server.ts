@@ -1,4 +1,5 @@
 import { error, fail, redirect } from "@sveltejs/kit";
+import { listHref } from "#lib/list-view.ts";
 import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
 import {
@@ -16,9 +17,11 @@ import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, locals }) => {
   const user = requireUser(locals);
-  const profile = await getProfile(data, user.id);
+  const [profile, items] = await Promise.all([
+    getProfile(data, user.id),
+    listRecommendations(data, user.id),
+  ]);
   if (!profile) redirect(303, "/welcome");
-  const items = await listRecommendations(data, user.id);
   const editing = items.find((item) => item.id === url.searchParams.get("edit"));
   const tmdbIds = items.map((item) => item.tmdbId);
   return {
@@ -71,7 +74,8 @@ export const actions = {
       note: text(form, "note"),
       description: text(form, "description"),
     });
-    if (result.ok) redirect(303, `${listHref(url)}#${id}`);
+    // The form posts the page's query along, so the list comes back as it was.
+    if (result.ok) redirect(303, `${listHref(url, { edit: null })}#${id}`);
     if (result.reason === "not_found") error(404);
     return fail(400, { updateFailed: result });
   },
@@ -82,16 +86,6 @@ export const actions = {
     if (!id || !(await deleteRecommendation(data, user.id, id))) error(404);
   },
 } satisfies Actions;
-
-/** `/me` with the list's sort and grouping from `url`, and nothing else. */
-function listHref(url: URL): string {
-  const view = new URLSearchParams();
-  for (const key of ["sort", "group"]) {
-    const value = url.searchParams.get(key);
-    if (value) view.set(key, value);
-  }
-  return view.size > 0 ? `/me?${view}` : "/me";
-}
 
 function text(form: FormData, name: string): string | undefined {
   const value = form.get(name);

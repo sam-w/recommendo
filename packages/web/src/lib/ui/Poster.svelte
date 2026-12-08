@@ -1,8 +1,11 @@
 <!--
   @component
-  A show's poster in a thin brass frame, or a blank placeholder when there is no image.
+  A show's poster in a thin brass frame, or a blank placeholder when there is no image. Always 2:3,
+  so the card doesn't shift when it loads; other shapes are cropped to fit.
 -->
 <script lang="ts">
+  import { posterSrcset } from "./poster.ts";
+
   let {
     src,
     width = 92,
@@ -20,11 +23,14 @@
   {#if src}
     <img
       {src}
+      srcset={posterSrcset(src)}
+      sizes="{width}px"
       alt=""
       {width}
+      height={Math.round(width * 1.5)}
       loading="lazy"
       referrerpolicy="no-referrer"
-      class="block h-auto w-full"
+      class="block aspect-2/3 w-full object-cover"
     />
   {:else}
     <div

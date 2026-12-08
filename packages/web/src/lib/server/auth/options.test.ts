@@ -18,6 +18,19 @@ describe("sessions against the migrated schema", () => {
     expect(session?.user).toMatchObject({ id: user.id, email: "ada@example.com", name: "Ada" });
   });
 
+  it("reads a recent session from its cookie rather than the database", async () => {
+    const context = await auth.$context;
+    const user = await context.test.saveUser(context.test.createUser({ email: "ada@example.com" }));
+    const headers = await context.test.getAuthHeaders({ userId: user.id });
+    const first = await auth.api.getSession({ headers, returnHeaders: true });
+    const cached = first.headers.getSetCookie().map((cookie) => cookie.split(";")[0]);
+    const withCache = new Headers({ cookie: [headers.get("cookie"), ...cached].join("; ") });
+
+    await context.internalAdapter.deleteUserSessions(user.id);
+
+    expect((await auth.api.getSession({ headers: withCache }))?.user.id).toBe(user.id);
+  });
+
   it("returns no session without a cookie", async () => {
     expect(await auth.api.getSession({ headers: new Headers() })).toBeNull();
   });

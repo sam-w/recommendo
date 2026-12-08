@@ -2,11 +2,13 @@
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
+  import { listHref } from "#lib/list-view.ts";
   import type { Recommendation, SaveResult } from "#lib/server/recommendations.ts";
   import type { DescriptionLookup } from "#lib/server/tmdb/lookup.ts";
   import { keepScroll } from "#lib/forms.ts";
   import { Button, Field, Loading, Notice, Textarea } from "#lib/ui/index.ts";
   import DescriptionInput, { sourceChoice, type Choice } from "./DescriptionInput.svelte";
+  import NotSaved from "./NotSaved.svelte";
 
   let {
     item,
@@ -21,20 +23,15 @@
   // The starting text. Held here rather than in DescriptionInput so typing while the choices load
   // survives the swap below.
   let description = $state(untrack(() => item.description ?? ""));
-  // The page's query is passed on so saving and cancelling keep the list's sort and grouping.
-  const otherParams = $derived.by(() => {
-    const params = new URLSearchParams(page.url.search);
-    params.delete("edit");
-    return params;
-  });
   const saved: Choice[] = $derived(
     item.description ? [{ label: "Saved", text: item.description }] : [],
   );
 </script>
 
+<!-- The page's query goes along with the form, so saving keeps the list's sort and grouping. -->
 <form
   method="POST"
-  action="?/update{otherParams.size > 0 ? `&${otherParams}` : ''}"
+  action="?/update&{page.url.searchParams}"
   use:enhance={keepScroll}
   class="flex w-full flex-col gap-4"
 >
@@ -57,15 +54,11 @@
     <Textarea name="note" rows={3} value={item.note ?? ""} />
   </Field>
 
-  {#if failed?.reason === "invalid"}
-    <Notice tone="error">Not saved: {JSON.stringify(failed.errors)}</Notice>
-  {:else if failed}
-    <Notice tone="error">Not saved: {failed.reason}</Notice>
-  {/if}
+  {#if failed}<NotSaved {failed} />{/if}
   <div class="flex gap-2">
     <Button size="sm">Save</Button>
     <Button
-      href="/me{otherParams.size > 0 ? `?${otherParams}` : ''}#{item.id}"
+      href="{listHref(page.url, { edit: null })}#{item.id}"
       size="sm"
       variant="ghost"
       data-sveltekit-reset={false}

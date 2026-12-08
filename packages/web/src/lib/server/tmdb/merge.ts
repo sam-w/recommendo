@@ -6,7 +6,7 @@ import type { PrimarySource } from "./sources";
 type Origin = "page" | "tmdb";
 
 /** A show's details combined from the linked page and the TMDB match the user chose. */
-export type ShowDetails = {
+export type MergedShow = {
   title: string;
   overview: string | null;
   /** Every distinct description found, `overview` first, for the user to choose from. */
@@ -27,7 +27,7 @@ export function mergeShow(
   tmdb: TmdbShow | undefined,
   page: UnfurlMetadata | null,
   primarySource: PrimarySource | null,
-): ShowDetails | undefined {
+): MergedShow | undefined {
   const preferPage = primarySource !== null;
   const title = pick(preferPage, titleFromPage(page?.title ?? null), tmdb?.name);
   if (!title) return undefined;

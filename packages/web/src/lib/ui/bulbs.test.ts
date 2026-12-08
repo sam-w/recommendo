@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { bulbPositions, outward, pickFlickers, pullCorners, roundedRectPath } from "./bulbs.ts";
+import {
+  bulbPositions,
+  bulbsIn,
+  lightBands,
+  outward,
+  pullCorners,
+  randomWait,
+  roundedRectPath,
+} from "./bulbs.ts";
 
 describe("bulbPositions", () => {
   it("puts one bulb on each corner and spaces the rest evenly, clockwise", () => {
@@ -43,24 +51,44 @@ describe("outward", () => {
   });
 });
 
-describe("pickFlickers", () => {
-  /** A stand-in for Math.random that returns `values` in turn. */
-  const sequence = (...values: number[]) => {
-    let next = 0;
-    return () => values[next++];
-  };
+describe("randomWait", () => {
+  it("waits longer for higher draws, with the mean at 1 - 1/e", () => {
+    expect(randomWait(5000, () => 0.5)).toBeCloseTo(3465.74, 2); // 5000ms x ln 2
+    expect(randomWait(5000, () => 0.6321205588285577)).toBeCloseTo(5000, 6); // 1 - 1/e
+  });
+});
 
-  it("picks the expected number per tick, rounding by chance, and which bulbs at random", () => {
-    // 100 bulbs x 100ms / 10000ms = 1 expected; 1 + 0.5 rounds down to 1.
-    expect(pickFlickers(100, 100, 10_000, sequence(0.5, 0.25))).toEqual([25]);
-    // 250 bulbs x 100ms / 10000ms = 2.5 expected; 2.5 + 0.6 rounds down to 3.
-    expect(pickFlickers(250, 100, 10_000, sequence(0.6, 0, 0.5, 0.999))).toEqual([0, 125, 249]);
-    // 2.5 + 0.4 rounds down to 2.
-    expect(pickFlickers(250, 100, 10_000, sequence(0.4, 0.1, 0.2))).toEqual([25, 50]);
+describe("lightBands", () => {
+  it("covers each edge out to `reach` either side, leaving the middle out", () => {
+    expect(lightBands(200, 100, 30)).toEqual([
+      { x: -30, y: -30, width: 260, height: 60 },
+      { x: -30, y: 70, width: 260, height: 60 },
+      { x: -30, y: 30, width: 60, height: 40 },
+      { x: 170, y: 30, width: 60, height: 40 },
+    ]);
   });
 
-  it("picks none when there are no bulbs", () => {
-    expect(pickFlickers(0, 100, 10_000, sequence(0.99))).toEqual([]);
+  it("splits a short rectangle into top and bottom bands that meet halfway", () => {
+    expect(lightBands(200, 40, 30)).toEqual([
+      { x: -30, y: -30, width: 260, height: 50 },
+      { x: -30, y: 20, width: 260, height: 50 },
+    ]);
+  });
+});
+
+describe("bulbsIn", () => {
+  it("keeps the bulbs whose light overlaps the band", () => {
+    const band = { x: -30, y: 30, width: 60, height: 40 };
+    const bulbs = [
+      { x: 0, y: 0 }, // its light ends at the band's top edge
+      { x: 0, y: 10 },
+      { x: 0, y: 50 },
+      { x: 100, y: 50 }, // its light starts 40px right of the band
+    ];
+    expect(bulbsIn(bulbs, band, 30)).toEqual([
+      { x: 0, y: 10 },
+      { x: 0, y: 50 },
+    ]);
   });
 });
 

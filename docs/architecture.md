@@ -18,7 +18,7 @@ The user decisions behind this design are in [DECISIONS.md](../DECISIONS.md). Mi
 ```
 packages/
   web/                       SvelteKit app (Vercel rootDirectory)
-    src/hooks.server.ts      session → locals, then svelteKitHandler
+    src/hooks.server.ts      session → locals (from a 5-minute signed cookie cache, else the DB), then svelteKitHandler
     src/lib/server/db/       schema.ts, auth-schema.ts (generated), client.ts, index.ts
     src/lib/server/auth/     options.ts (no $app imports, so the Better Auth CLI and tests can load it), auth.ts, guard.ts (`requireUser`)
     src/lib/server/          recommendations.ts, profiles.ts: plain functions that take a `DataContext` (db, clock, id generator)

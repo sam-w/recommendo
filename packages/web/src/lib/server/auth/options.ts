@@ -24,5 +24,9 @@ export function authOptions({ db, baseURL, secret, google }: AuthConfig) {
     socialProviders: {
       google: { ...google, prompt: "select_account" },
     },
+    // Every request checks the session, so for 5 minutes after each check it comes from a signed
+    // cookie rather than a database query. A session ended elsewhere (signed out on another device)
+    // can last that long here.
+    session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
   } satisfies BetterAuthOptions;
 }

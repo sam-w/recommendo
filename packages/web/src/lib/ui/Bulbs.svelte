@@ -4,15 +4,20 @@
   bulb centres sit `inset` px in from its edges and their light spills over the whole box and
   onto whatever lies just outside it.
   Following the card theme, they burn steadily in light mode; in dark mode they run dimmer and
-  alternate bulbs chase, cooling to an orange glow as they go out.
+  alternate bulbs chase, cooling to an orange glow as they go out. Their theme is the `--bulb-*`
+  variables in app.css.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import {
     bulbPositions,
+    bulbsIn,
+    lightBands,
     outward,
-    pickFlickers,
     pullCorners,
+    randomWait,
     roundedRectPath,
+    type Band,
     type Bulb,
   } from "./bulbs.ts";
 
@@ -54,30 +59,54 @@
 
   let root: HTMLDivElement | undefined = $state();
 
-  // Now and then a lit bulb's supply wavers: it flares 15% brighter, sags 15% dimmer and settles.
-  // Started a few at a time from a timer, so only the bulbs mid-flicker are ever animating. It
-  // scales only the lit glass and its glare, so an unlit bulb shows nothing.
+  // Now and then the supply to one half of the chase wavers: every other bulb flares 15% brighter,
+  // sags 15% dimmer and settles, each half about every 10s. Started from a timer, so nothing
+  // animates between flickers. It scales only the lit glass and its glare, so an unlit bulb shows
+  // nothing.
   const FLICKER: Keyframe[] = [
     { filter: "brightness(1)" },
     { filter: "brightness(1.15)", offset: 0.2 },
     { filter: "brightness(0.85)", offset: 0.53 },
     { filter: "brightness(1)" },
   ];
-  const FLICKER_TICK_MS = 100;
   const FLICKER_EVERY_MS = 10_000;
 
   $effect(() => {
     if (!animated || !root) return;
     const lights = root;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    const timer = setInterval(() => {
-      if (reducedMotion.matches || document.hidden) return;
-      const hot = lights.querySelectorAll<HTMLElement>(".hot");
-      for (const i of pickFlickers(hot.length, FLICKER_TICK_MS, FLICKER_EVERY_MS)) {
-        hot[i].animate(FLICKER, { duration: 300, easing: "ease-in-out" });
+    let timer: ReturnType<typeof setTimeout>;
+    // Two halves, so one or other flickers twice as often as each.
+    const schedule = () => (timer = setTimeout(flicker, randomWait(FLICKER_EVERY_MS / 2)));
+    function flicker() {
+      if (!reducedMotion.matches && !document.hidden) {
+        // A half's glass is split across the light bands; all of it flickers together.
+        const half = Math.random() < 0.5 ? ".hot:not(.odd)" : ".hot.odd";
+        for (const layer of lights.querySelectorAll<HTMLElement>(half)) {
+          layer.animate(FLICKER, { duration: 300, easing: "ease-in-out" });
+        }
       }
-    }, FLICKER_TICK_MS);
-    return () => clearInterval(timer);
+      schedule();
+    }
+    schedule();
+    return () => clearTimeout(timer);
+  });
+
+  // A chase layer's animation runs from when the layer appears, and they appear at different times:
+  // the server renders some bands, the rest come once the box's size is known. Starting them all
+  // at the page's time zero keeps them in step, so a bulb's light doesn't fade at different moments
+  // either side of a band's edge. Layers that appear later, or start chasing when the theme turns
+  // dark, are caught as they start.
+  function keepInStep(animations: Animation[]) {
+    for (const animation of animations) {
+      if (animation instanceof CSSAnimation && animation.animationName.startsWith("bulbs-chase")) {
+        animation.startTime = 0;
+      }
+    }
+  }
+
+  $effect(() => {
+    if (root) keepInStep(root.getAnimations({ subtree: true }));
   });
 
   type LightLayer = { image: string; position: string; size: string };
@@ -109,15 +138,7 @@
   // over the backdrop instead of stopping at the box's square bounds.
   const bloom = $derived(Math.max(0, spillRadius - inset));
 
-  // The spill layers cover the host box plus `bloom`, so bulb positions move out by both.
-  const spill = $derived(
-    halves.map((half) =>
-      lightLayer(half, spillRadius, "--spill", ({ x, y }) => ({
-        x: x + inset + bloom,
-        y: y + inset + bloom,
-      })),
-    ),
-  );
+  const reflectionRadius = $derived(Math.round(spacing * 1.2));
 
   /**
    * A mask for a layer of `layerWidth` × `layerHeight` px whose channel's outer edge sits `outset`
@@ -148,20 +169,98 @@
     ),
   );
 
-  // The mirror layers sit half a channel further out than the bulbs. Each reflection is centred
-  // behind its bulb: with the bulb millimetres from the glass, parallax shifts it by under a pixel.
-  const reflection = $derived(
-    halves.map((half) =>
-      lightLayer(half, Math.round(spacing * 1.2), "--reflection", ({ x, y }) => ({
-        x: x + channelWidth / 2,
-        y: y + channelWidth / 2,
-      })),
-    ),
+  // The layers that fade in the chase (reflections, glass, spill) are clipped to bands around the
+  // ring, so each step of the chase redraws only the ring, not the whole box. A band holds only
+  // the bulbs whose light reaches it; inside it, a `rig` the size of the host lays out its layers
+  // exactly as they would be unclipped.
+  type BandLights = Band & {
+    halves: Bulb[][];
+    reflection: LightLayer[];
+    spill: LightLayer[];
+  };
+  const bands: BandLights[] = $derived(
+    lightBands(width, height, inset + bloom).map((band) => {
+      const lit = halves.map((half) => bulbsIn(half, band, spillRadius));
+      return {
+        ...band,
+        halves: lit,
+        // The mirror layers sit half a channel further out than the bulbs. Each reflection is
+        // centred behind its bulb: with the bulb millimetres from the glass, parallax shifts it
+        // by under a pixel.
+        reflection: lit.map((half) =>
+          lightLayer(half, reflectionRadius, "--reflection", ({ x, y }) => ({
+            x: x + channelWidth / 2,
+            y: y + channelWidth / 2,
+          })),
+        ),
+        // The spill layers cover the host box plus `bloom`, so bulb positions move out by both.
+        spill: lit.map((half) =>
+          lightLayer(half, spillRadius, "--spill", ({ x, y }) => ({
+            x: x + inset + bloom,
+            y: y + inset + bloom,
+          })),
+        ),
+      };
+    }),
   );
 </script>
 
+{#snippet clipped(band: BandLights, layers: Snippet<[BandLights]>)}
+  <div
+    class="band"
+    style:left="{band.x}px"
+    style:top="{band.y}px"
+    style:width="{band.width}px"
+    style:height="{band.height}px"
+  >
+    <div
+      class="rig"
+      style:left="{-band.x}px"
+      style:top="{-band.y}px"
+      style:width="{width}px"
+      style:height="{height}px"
+    >
+      {@render layers(band)}
+    </div>
+  </div>
+{/snippet}
+
+{#snippet mirror(band: BandLights)}
+  <div class="mirror" style:mask-image={mirrorMask}>
+    {#each band.reflection as layer, parity (parity)}
+      <div
+        class={["reflection chase", parity && "odd"]}
+        style:background-image={layer.image}
+        style:background-position={layer.position}
+        style:background-size={layer.size}
+      ></div>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet light(band: BandLights)}
+  {#each ["ember", "hot"] as glow (glow)}
+    {#each band.halves as half, parity (parity)}
+      <div class={["glow chase", glow, parity && "odd"]}>
+        {#each half as bulb, index (index)}
+          <span class="glass" style:left="{bulb.x}px" style:top="{bulb.y}px"></span>
+        {/each}
+      </div>
+    {/each}
+  {/each}
+  {#each band.spill as layer, parity (parity)}
+    <div
+      class={["spill chase", parity && "odd"]}
+      style:mask-image={spillMask}
+      style:background-image={layer.image}
+      style:background-position={layer.position}
+      style:background-size={layer.size}
+    ></div>
+  {/each}
+{/snippet}
+
 <div
-  class={["lights", animated && "animated"]}
+  class={["bulbs", animated && "animated"]}
   style:inset="{inset}px"
   style:--inset="{inset}px"
   style:--bloom="{bloom}px"
@@ -171,18 +270,10 @@
   style:--inner-radius="{INNER_RADIUS}px"
   bind:contentRect={rect}
   bind:this={root}
+  onanimationstart={(event) => keepInStep((event.target as Element).getAnimations())}
   aria-hidden="true"
 >
-  <div class="mirror" style:mask-image={mirrorMask}>
-    {#each reflection as layer, parity (parity)}
-      <div
-        class={["reflection chase", parity && "odd"]}
-        style:background-image={layer.image}
-        style:background-position={layer.position}
-        style:background-size={layer.size}
-      ></div>
-    {/each}
-  </div>
+  {#each bands as band, index (index)}{@render clipped(band, mirror)}{/each}
   <div class="lips"></div>
   {#each bulbs as bulb, index (index)}
     {@const out = outward(bulb, width, height)}
@@ -192,34 +283,13 @@
       style:top="{bulb.y}px"
     ></span>
   {/each}
-  {#each ["ember", "hot"] as glow (glow)}
-    {#each halves as half, parity (parity)}
-      <div class={["glow chase", glow, parity && "odd"]}>
-        {#each half as bulb, index (index)}
-          <span class="glass" style:left="{bulb.x}px" style:top="{bulb.y}px"></span>
-        {/each}
-      </div>
-    {/each}
-  {/each}
-  {#each spill as layer, parity (parity)}
-    <div
-      class={["spill chase", parity && "odd"]}
-      style:mask-image={spillMask}
-      style:background-image={layer.image}
-      style:background-position={layer.position}
-      style:background-size={layer.size}
-    ></div>
-  {/each}
+  {#each bands as band, index (index)}{@render clipped(band, light)}{/each}
 </div>
 
 <style>
   /* sRGB colours here; the @supports block below swaps in wide-gamut ones for the glass and
      reflections. */
-  .lights {
-    /* How bright the bulbs run, scaling their glow and the light they throw. */
-    --dim: 1;
-    --chase-hot: none;
-    --chase-ember: none;
+  .bulbs {
     --spill:
       rgb(255 214 150 / 0.75) 0, rgb(255 196 120 / 0.6) calc(var(--size) * 0.8),
       rgb(255 170 90 / 0.32) 24%, rgb(238 136 52 / 0.12) 48%, transparent 80%;
@@ -232,40 +302,22 @@
     pointer-events: none;
   }
 
-  /* Light theme: always lit at full brightness. Dark theme (picked, or following the device on
-     Auto): dimmed, and chasing unless the device asks for reduced motion. */
-  :global([data-card-theme="dark"]) .lights {
-    --dim: 0.7;
-    --chase-hot: bulbs-chase-hot;
-    --chase-ember: bulbs-chase-ember;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global([data-card-theme="system"]) .lights {
-      --dim: 0.7;
-      --chase-hot: bulbs-chase-hot;
-      --chase-ember: bulbs-chase-ember;
-    }
-  }
-
   /* Each half of the chase is a handful of layers (glass, mirror reflections, spilled light)
      whose opacity alone animates, so the browser's compositor runs the chase without restyling or
-     repainting anything. */
-  @media (prefers-reduced-motion: no-preference) {
-    .animated .chase {
-      animation-name: var(--chase-hot);
-      animation-duration: 2.4s;
-      animation-timing-function: linear;
-      animation-iteration-count: infinite;
-    }
+     repainting anything. The card theme turns it on, through the --bulb-chase-* names in app.css. */
+  .animated .chase {
+    animation-name: var(--bulb-chase-hot);
+    animation-duration: 2.4s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
 
-    .animated .chase.ember {
-      animation-name: var(--chase-ember);
-    }
+  .animated .chase.ember {
+    animation-name: var(--bulb-chase-ember);
+  }
 
-    .animated .chase.odd {
-      animation-delay: -1.2s;
-    }
+  .animated .chase.odd {
+    animation-delay: -1.2s;
   }
 
   /* The chase keyframes have global names: the theme picks them through a custom property,
@@ -312,6 +364,15 @@
     }
   }
 
+  .band {
+    position: absolute;
+    overflow: clip;
+  }
+
+  .rig {
+    position: absolute;
+  }
+
   /* The channel's backing: old silvered glass, dark where it reflects the room, cut to the
      channel's shape by a mask. Without mask support it is a plain dark band. */
   .mirror {
@@ -348,7 +409,7 @@
       inset: 0;
       mix-blend-mode: screen;
       mix-blend-mode: plus-lighter;
-      opacity: var(--dim);
+      opacity: var(--bulb-dim);
     }
   }
 
@@ -444,12 +505,8 @@
     background-repeat: no-repeat;
   }
 
-  .hot .glass {
-    will-change: filter;
-  }
-
   .hot {
-    opacity: var(--dim);
+    opacity: var(--bulb-dim);
   }
 
   .ember .glass {
@@ -487,7 +544,7 @@
     inset: calc((var(--inset) + var(--bloom)) * -1);
     z-index: 1;
     mix-blend-mode: color-dodge;
-    opacity: var(--dim);
+    opacity: var(--bulb-dim);
     mask-size: 100% 100%;
     mask-repeat: no-repeat;
   }
@@ -497,7 +554,7 @@
      mapped back on others. */
   @supports (color: color-mix(in oklab, red, blue)) and
     (background-image: radial-gradient(in oklab, red, blue)) {
-    .lights {
+    .bulbs {
       --interp: in oklab;
       --hot: oklch(98% 0.03 90);
       --warm: oklch(88% 0.15 78);

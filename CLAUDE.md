@@ -35,6 +35,10 @@ Never reference the state of code before a change (e.g. "previously this was X",
 
 Most comments go stale. Review what you've written to ensure a good balance between brevity and future usefulness.
 
+## Styling
+
+Start with Tailwind. Leave it for the component's `<style>` block when it stops being readable, typically for materials such as layered gradients, shadows and textures. Layout and spacing usually stay in Tailwind.
+
 ## Implementation tasks
 
 For any implementation task, always create a TODO list. Always include these as the final steps:

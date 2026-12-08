@@ -1,9 +1,9 @@
 import type { TmdbShow } from "./client";
-import { mergeShow, type ShowDetails } from "./merge";
+import { mergeShow, type MergedShow } from "./merge";
 import { resolveShow, type ResolveDeps, type ResolveResult } from "./resolve";
 import { primarySourceFor } from "./sources";
 
-export type ShowChoice = { tmdb: TmdbShow | null; details: ShowDetails };
+export type ShowChoice = { tmdb: TmdbShow | null; details: MergedShow };
 
 export type ShowLookup =
   | { ok: true; url: string | null; choices: ShowChoice[] }
@@ -27,7 +27,7 @@ export async function lookUpShow(input: string, deps: ResolveDeps): Promise<Show
 }
 
 export type DescriptionLookup =
-  | { ok: true; choices: ShowDetails["overviewChoices"] }
+  | { ok: true; choices: MergedShow["overviewChoices"] }
   | { ok: false; error: "tmdb_unavailable" };
 
 /**

@@ -5,7 +5,6 @@
     Button,
     Card,
     Field,
-    GroupIcon,
     Input,
     Loading,
     Marquee,
@@ -81,23 +80,15 @@
   />
 </div>
 
-{@render section("Group headings with GroupIcon")}
+{@render section("Group headings: Marquee with an icon")}
 <div class="flex flex-wrap items-center gap-4">
   {#each [["Netflix", "/rK1KljqmbvO9HQa1PBFLILWah72.png"], ["ABC iview", "/wy6HfNZHCKX2q9gTGk0Rgutd0VA.png"], ["Stan", "/6dOWQKIRIxDmX5FD4g5dPsHxFn3.png"], ["SBS On Demand", "/o337eBcyEUYm1kcFkgkaOLLjnEz.png"], ["Disney+", "/5eZ872CghnHFLB1j8grszbrx0dx.png"]] as [name, path] (name)}
-    <Marquee level={3} size="sm">
-      <span class="inline-flex items-center gap-2.5 align-top">
-        <GroupIcon src="https://image.tmdb.org/t/p/w92{path}" class="-ml-3" />
-        {name} (3)
-      </span>
+    <Marquee level={3} size="sm" icon="https://image.tmdb.org/t/p/w92{path}" count={3}>
+      {name}
     </Marquee>
   {/each}
   {#each ["Not streaming in Australia", "Cancelled"] as name (name)}
-    <Marquee level={3} size="sm">
-      <span class="inline-flex items-center gap-2.5 align-top">
-        <GroupIcon src={sadClown} class="-ml-3" />
-        {name} (2)
-      </span>
-    </Marquee>
+    <Marquee level={3} size="sm" icon={sadClown} count={2}>{name}</Marquee>
   {/each}
 </div>
 

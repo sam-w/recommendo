@@ -4,7 +4,9 @@
   backdrop and the floor. Size it with `class` (e.g. `w-56`); the height follows.
 -->
 <script lang="ts">
-  import recommendo from "#lib/assets/recommendo-himself.webp";
+  import small from "#lib/assets/recommendo-himself-440.avif";
+  import large from "#lib/assets/recommendo-himself-878.avif";
+  import fallback from "#lib/assets/recommendo-himself.webp";
 
   let { class: className }: { class?: string } = $props();
 </script>
@@ -12,13 +14,24 @@
 <span class={["relative inline-block", className]}>
   <span class="spotlight" aria-hidden="true"></span>
   <span class="floor" aria-hidden="true"></span>
-  <img
-    src={recommendo}
-    alt="The Amazing Recommend-o, a fortune-telling machine"
-    width="640"
-    height="947"
-    class="machine relative block h-auto w-full"
-  />
+  <!-- At the top of every page, so he loads first. `sizes` is his largest width, from the layout;
+       the 878px image is the source's full resolution, for 2-3x screens. The WebP, at 640px, is
+       for browsers without AVIF. -->
+  <picture class="contents">
+    <source
+      srcset="{small} 440w, {large} 878w"
+      sizes="(min-width: 40rem) 416px, 280px"
+      type="image/avif"
+    />
+    <img
+      src={fallback}
+      alt="The Amazing Recommend-o, a fortune-telling machine"
+      width="878"
+      height="1296"
+      fetchpriority="high"
+      class="machine relative block h-auto w-full"
+    />
+  </picture>
 </span>
 
 <style>

@@ -43,18 +43,48 @@ export function outward(bulb: Bulb, width: number, height: number): Bulb {
 }
 
 /**
- * Which of `count` bulbs start a flicker this tick, when ticking every `tickMs`, so that each
- * flickers about once every `everyMs`. `random` (from 0 up to 1) decides how many and which.
+ * A random wait before the next of a run of events that each come at random, `meanMs` apart on
+ * average. `random` returns from 0 up to 1.
  */
-export function pickFlickers(
-  count: number,
-  tickMs: number,
-  everyMs: number,
-  random: () => number = Math.random,
-): number[] {
-  const expected = (count * tickMs) / everyMs;
-  const howMany = Math.floor(expected + random());
-  return Array.from({ length: howMany }, () => Math.floor(random() * count));
+export function randomWait(meanMs: number, random: () => number = Math.random): number {
+  return -Math.log(1 - random()) * meanMs;
+}
+
+export type Band = { x: number; y: number; width: number; height: number };
+
+/**
+ * Where the light of a ring of bulbs around a `width` × `height` rectangle can fall: four bands,
+ * reaching `reach` px either side of the edges, that cover that area without overlapping. If the
+ * rectangle is too small to have a middle, the top and bottom bands meet and there are only two.
+ */
+export function lightBands(width: number, height: number, reach: number): Band[] {
+  const top = Math.min(reach, height / 2);
+  const bottom = Math.max(height - reach, height / 2);
+  const left = Math.min(reach, width / 2);
+  const right = Math.max(width - reach, width / 2);
+  const across = width + 2 * reach;
+  const bands = [
+    { x: -reach, y: -reach, width: across, height: top + reach },
+    { x: -reach, y: bottom, width: across, height: height + reach - bottom },
+  ];
+  if (bottom > top) {
+    bands.push(
+      { x: -reach, y: top, width: left + reach, height: bottom - top },
+      { x: right, y: top, width: width + reach - right, height: bottom - top },
+    );
+  }
+  return bands;
+}
+
+/** The `bulbs` whose light, reaching `radius` px around each, falls in `band`. */
+export function bulbsIn(bulbs: Bulb[], band: Band, radius: number): Bulb[] {
+  return bulbs.filter(
+    ({ x, y }) =>
+      x + radius > band.x &&
+      x - radius < band.x + band.width &&
+      y + radius > band.y &&
+      y - radius < band.y + band.height,
+  );
 }
 
 /**

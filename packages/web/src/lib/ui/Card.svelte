@@ -1,7 +1,7 @@
 <!--
   @component
   A card pinned to the billboard: parchment, or charred dark paper in dark mode. Its colours are
-  the `--card-*` variables in app.css, which elements inside it use too.
+  the `--card-*` variables in app.css, and it sets `--accent` and `--error` for elements inside it.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";

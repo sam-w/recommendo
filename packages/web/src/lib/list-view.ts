@@ -38,16 +38,24 @@ export function parseView(params: { get(name: string): string | null }): View {
   return { sort: sort?.value ?? DEFAULT_VIEW.sort, group: group?.value ?? DEFAULT_VIEW.group };
 }
 
-/** A link to `url` with `change` applied, keeping its other parameters and leaving out defaults. */
-export function viewHref(url: Pick<URL, "pathname" | "search">, change: Partial<View>): string {
-  const params = new URLSearchParams(url.search);
-  const view = { ...parseView(params), ...change };
+/**
+ * A link to the list at `url`, keeping its sort, grouping and open edit form (`?edit=<id>`) except
+ * where `change` sets them; `edit: null` closes the form. Defaults and other parameters are left
+ * out.
+ */
+export function listHref(
+  url: Pick<URL, "pathname" | "search">,
+  change: Partial<View> & { edit?: string | null } = {},
+): string {
+  const current = new URLSearchParams(url.search);
+  const view = { ...parseView(current), ...change };
+  const edit = change.edit === undefined ? current.get("edit") : change.edit;
+  const params = new URLSearchParams();
   for (const key of ["sort", "group"] as const) {
-    if (view[key] === DEFAULT_VIEW[key]) params.delete(key);
-    else params.set(key, view[key]);
+    if (view[key] !== DEFAULT_VIEW[key]) params.set(key, view[key]);
   }
-  const query = params.toString();
-  return query ? `?${query}` : url.pathname;
+  if (edit) params.set("edit", edit);
+  return params.size > 0 ? `${url.pathname}?${params}` : url.pathname;
 }
 
 /**

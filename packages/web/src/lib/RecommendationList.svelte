@@ -5,25 +5,16 @@
     GROUPINGS,
     SORTS,
     groupItems,
+    listHref,
     parseView,
     sortItems,
-    viewHref,
     type ItemGroup,
-    type ShowData,
+    type View,
   } from "#lib/list-view.ts";
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ShowDetails } from "#lib/server/shows/details.ts";
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
-  import {
-    Badge,
-    Billboard,
-    Card,
-    GroupIcon,
-    Loading,
-    Marquee,
-    Poster,
-    Segmented,
-  } from "#lib/ui/index.ts";
+  import { Badge, Billboard, Card, Loading, Marquee, Poster, Segmented } from "#lib/ui/index.ts";
 
   let {
     items,
@@ -34,25 +25,40 @@
   }: {
     items: Recommendation[];
     /** Where each show streams, by TMDB id. */
-    availability?: Promise<Record<number, Availability | null>>;
+    availability: Promise<Record<number, Availability | null>>;
     /** Each show's genres and status, by TMDB id. */
-    details?: Promise<Record<number, ShowDetails | null>>;
+    details: Promise<Record<number, ShowDetails | null>>;
     actions?: Snippet<[Recommendation]>;
     /** The sign across the top of the billboard. */
     title?: Snippet;
   } = $props();
 
+  type Group = ItemGroup<Recommendation>;
+
   const view = $derived(parseView(page.url.searchParams));
   const sorted = $derived(sortItems(items, view.sort));
-  const showData: Promise<ShowData> = $derived(
-    Promise.all([availability ?? {}, details ?? {}]).then(([byShow, detailsByShow]) => ({
-      availability: byShow,
-      details: detailsByShow,
-    })),
-  );
+  // Every item in one group with no label: the list without grouping, or while the data to group
+  // it by loads, or if that fails.
+  const ungrouped: Group[] = $derived([{ key: "all", label: "", icon: null, items: sorted }]);
+  const grouped: Group[] | Promise<Group[]> = $derived.by(() => {
+    const grouping = view.group;
+    if (grouping === "none") return ungrouped;
+    return Promise.all([availability, details]).then(([byShow, detailsByShow]) =>
+      groupItems(sorted, grouping, { availability: byShow, details: detailsByShow }),
+    );
+  });
+
+  /** Links to each of `choices` for the view's `key`, for a Segmented control. */
+  function viewOptions<K extends keyof View>(key: K, choices: { value: View[K]; label: string }[]) {
+    return choices.map(({ value, label }) => ({
+      label,
+      href: listHref(page.url, { ...view, [key]: value }),
+      current: value === view[key],
+    }));
+  }
 
   /** The group each item first appears in, which carries its `id` for links to it. */
-  function firstGroups(groups: ItemGroup<Recommendation>[]): Map<string, string> {
+  function firstGroups(groups: Group[]): Map<string, string> {
     const first = new Map<string, string>();
     for (const group of groups) {
       for (const item of group.items) if (!first.has(item.id)) first.set(item.id, group.key);
@@ -101,18 +107,20 @@
             {/if}
           </h3>
           {#if item.note}
-            <blockquote class="border-l-2 border-(--card-accent) pl-3 text-sm italic">
+            <blockquote class="border-l-2 border-(--accent) pl-3 text-sm italic">
               “{item.note}”
             </blockquote>
           {/if}
           {#if item.description}
             <p class="text-sm leading-relaxed opacity-85">{item.description}</p>
           {/if}
-          {#if availability && item.tmdbId !== null}
+          {#if item.tmdbId !== null}
             {@const tmdbId = item.tmdbId}
-            <div class="flex flex-wrap items-center gap-1.5 text-sm">
+            <!-- At least as tall as the loading bulb or a row of badges, so the card keeps its height
+                 when the services arrive, and the billboard's bulbs needn't be rebuilt. -->
+            <div class="flex min-h-6 flex-wrap items-center gap-1.5 text-sm">
               {#await availability}
-                <Loading>Finding where to watch…</Loading>
+                <Loading delay={300}>Finding where to watch…</Loading>
               {:then byShow}
                 {@render whereToWatch(tmdbId, byShow)}
               {:catch}
@@ -135,12 +143,26 @@
   </li>
 {/snippet}
 
-{#snippet cards(list: Recommendation[], anchorOf: (item: Recommendation) => boolean)}
-  <ul class="flex flex-col gap-5">
-    {#each list as item (item.id)}
-      {@render entry(item, anchorOf(item))}
+{#snippet list(groups: Group[])}
+  {@const first = firstGroups(groups)}
+  <div class="flex flex-col gap-10">
+    {#each groups as group (group.key)}
+      <section>
+        {#if group.label}
+          <div class="mb-4">
+            <Marquee level={3} size="sm" icon={group.icon} count={group.items.length}>
+              {group.label}
+            </Marquee>
+          </div>
+        {/if}
+        <ul class="flex flex-col gap-5">
+          {#each group.items as item (item.id)}
+            {@render entry(item, first.get(item.id) === group.key)}
+          {/each}
+        </ul>
+      </section>
     {/each}
-  </ul>
+  </div>
 {/snippet}
 
 <Billboard {title}>
@@ -148,57 +170,22 @@
     <p class="py-8 text-center font-display text-lg text-brass-200">No recommendations yet.</p>
   {:else}
     <div class="mb-6 flex flex-wrap justify-between gap-4">
-      <Segmented
-        label="Sort"
-        options={SORTS.map((option) => ({
-          label: option.label,
-          href: viewHref(page.url, { sort: option.value }),
-          current: option.value === view.sort,
-        }))}
-      />
-      <Segmented
-        label="Group"
-        options={GROUPINGS.map((option) => ({
-          label: option.label,
-          href: viewHref(page.url, { group: option.value }),
-          current: option.value === view.group,
-        }))}
-      />
+      <Segmented label="Sort" options={viewOptions("sort", SORTS)} />
+      <Segmented label="Group" options={viewOptions("group", GROUPINGS)} />
     </div>
 
-    {#if view.group === "none"}
-      {@render cards(sorted, () => true)}
-    {:else}
-      {@const grouping = view.group}
-      {#await showData}
-        <p class="mb-4 text-brass-200"><Loading>Grouping…</Loading></p>
-        {@render cards(sorted, () => true)}
-      {:then data}
-        {@const groups = groupItems(sorted, grouping, data)}
-        {@const first = firstGroups(groups)}
-        <div class="flex flex-col gap-10">
-          {#each groups as group (group.key)}
-            <section>
-              <div class="mb-4">
-                <Marquee level={3} size="sm">
-                  <span class="inline-flex items-center gap-2.5 align-top">
-                    {#if group.icon}<GroupIcon src={group.icon} class="-ml-3" />{/if}
-                    {group.label} ({group.items.length})
-                  </span>
-                </Marquee>
-              </div>
-              {@render cards(group.items, (item) => first.get(item.id) === group.key)}
-            </section>
-          {/each}
-        </div>
-      {:catch}
-        <p class="mb-4 text-brass-200">Could not group the list.</p>
-        {@render cards(sorted, () => true)}
-      {/await}
-    {/if}
+    {#await grouped}
+      <p class="mb-4 text-brass-200"><Loading>Grouping…</Loading></p>
+      {@render list(ungrouped)}
+    {:then groups}
+      {@render list(groups)}
+    {:catch}
+      <p class="mb-4 text-brass-200">Could not group the list.</p>
+      {@render list(ungrouped)}
+    {/await}
   {/if}
 
-  {#if availability && items.length > 0}
+  {#if items.length > 0}
     <p class="mt-8 text-center text-xs text-parchment-200/80">
       Where-to-watch data provided by <a href="https://www.justwatch.com/au">JustWatch</a> and by
       <a href="https://www.movieofthenight.com/about/api"

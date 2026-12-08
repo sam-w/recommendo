@@ -22,17 +22,12 @@
 
   let { variant = "primary", size = "md", class: className, children, ...rest }: Props = $props();
 
-  /* Raised variants sit flush in the surface, ringed by a dark seam. Pressed, they sink below it:
-     shaded from the top edge, and the lettering drops a pixel. */
-  const pressed =
-    "not-disabled:active:shadow-[inset_0_3px_8px_rgb(0_0_0/0.75),inset_0_0_0_1px_rgb(0_0_0/0.25),0_0_0_1px_rgb(0_0_0/0.55)]";
-
   const variants = {
-    primary: `aged-brass border-aged-brass-900 text-ink shadow-[inset_0_1px_0_rgb(255_245_215/0.35),inset_0_-1px_1px_rgb(0_0_0/0.25),0_0_0_1px_rgb(0_0_0/0.55)] brightness-110 ${pressed}`,
-    secondary: `border-brass-600 bg-linear-to-b from-burgundy-600 to-burgundy-800 text-brass-200 shadow-[inset_0_1px_0_rgb(255_255_255/0.15),inset_0_-1px_1px_rgb(0_0_0/0.25),0_0_0_1px_rgb(0_0_0/0.55)] ${pressed}`,
-    ghost:
-      "border-transparent bg-transparent text-brass-300 hover:bg-brass-300/10 hover:text-brass-200 in-[.card]:text-(--card-accent) in-[.card]:hover:bg-(--card-accent)/10 in-[.card]:hover:text-(--card-accent)",
-    danger: `border-red-900/80 bg-linear-to-b from-red-950 to-[#1a0303] text-red-200 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),inset_0_-1px_1px_rgb(0_0_0/0.25),0_0_0_1px_rgb(0_0_0/0.55)] ${pressed}`,
+    primary: "raised aged-brass border-aged-brass-900 text-ink brightness-110",
+    secondary:
+      "raised border-brass-600 bg-linear-to-b from-burgundy-600 to-burgundy-800 text-brass-200",
+    ghost: "border-transparent bg-transparent text-(--accent) hover:bg-(--accent)/10",
+    danger: "raised border-red-900/80 bg-linear-to-b from-red-950 to-[#1a0303] text-red-200",
   };
   const sizes = {
     sm: "gap-1.5 px-3 py-1 text-xs",
@@ -41,6 +36,7 @@
   };
   const classes = $derived([
     "group inline-flex cursor-pointer items-center justify-center rounded-md border font-mono tracking-widest uppercase no-underline transition select-none disabled:cursor-not-allowed disabled:opacity-50",
+    variant,
     variants[variant],
     sizes[size],
     className,
@@ -63,18 +59,35 @@
 {/if}
 
 <style>
-  /* Desaturated, splotchy brass; the texture is in aged-brass.svg. Lettering stamped in. */
-  .aged-brass {
-    background:
-      url("./aged-brass.svg") 0 0 / 400px 400px,
-      linear-gradient(
-        180deg,
-        var(--color-aged-brass-300),
-        var(--color-aged-brass-500) 55%,
-        var(--color-aged-brass-700)
-      );
+  /* Raised variants sit flush in the surface, ringed by a dark seam, their top edge catching the
+     light. Pressed, they sink below it: shaded from the top edge, and the lettering drops a pixel. */
+  .raised {
+    box-shadow:
+      inset 0 1px 0 var(--highlight),
+      inset 0 -1px 1px rgb(0 0 0 / 0.25),
+      0 0 0 1px rgb(0 0 0 / 0.55);
+  }
+
+  .raised:not(:disabled):active {
+    box-shadow:
+      inset 0 3px 8px rgb(0 0 0 / 0.75),
+      inset 0 0 0 1px rgb(0 0 0 / 0.25),
+      0 0 0 1px rgb(0 0 0 / 0.55);
+  }
+
+  .primary {
+    --highlight: rgb(255 245 215 / 0.35);
+    /* Lettering stamped into the brass. */
     text-shadow:
       0 1px 0 rgb(255 245 215 / 0.4),
       0 -0.5px 0 rgb(0 0 0 / 0.25);
+  }
+
+  .secondary {
+    --highlight: rgb(255 255 255 / 0.15);
+  }
+
+  .danger {
+    --highlight: rgb(255 255 255 / 0.08);
   }
 </style>

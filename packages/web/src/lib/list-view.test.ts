@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sadClown from "#lib/assets/sad-clown.svg";
-import { groupItems, parseView, sortItems, viewHref, type ShowData } from "./list-view";
+import { groupItems, listHref, parseView, sortItems, type ShowData } from "./list-view";
 
 type TestItem = { id: string; tmdbId: number | null; firstAirDate: string | null };
 
@@ -43,17 +43,30 @@ describe("parseView", () => {
   });
 });
 
-describe("viewHref", () => {
-  it("keeps other parameters and leaves defaults out", () => {
+describe("listHref", () => {
+  it("keeps the view and open edit form, applies the change and leaves defaults out", () => {
     const url = new URL("http://localhost/me?edit=abc&group=genre");
 
-    expect(viewHref(url, { sort: "released" })).toBe("?edit=abc&group=genre&sort=released");
-    expect(viewHref(url, { group: "service" })).toBe("?edit=abc");
-    expect(viewHref(url, { group: "none" })).toBe("?edit=abc&group=none");
+    expect(listHref(url, { sort: "released" })).toBe("/me?sort=released&group=genre&edit=abc");
+    expect(listHref(url, { group: "service" })).toBe("/me?edit=abc");
+    expect(listHref(url, { group: "none" })).toBe("/me?group=none&edit=abc");
+  });
+
+  it("opens and closes the edit form", () => {
+    const url = new URL("http://localhost/me?group=genre&edit=abc");
+
+    expect(listHref(url, { edit: "xyz" })).toBe("/me?group=genre&edit=xyz");
+    expect(listHref(url, { edit: null })).toBe("/me?group=genre");
+  });
+
+  it("leaves out other parameters, such as a form action's", () => {
+    expect(
+      listHref(new URL("http://localhost/me?/update&sort=released&edit=abc"), { edit: null }),
+    ).toBe("/me?sort=released");
   });
 
   it("links to the bare path when every choice is the default", () => {
-    expect(viewHref(new URL("http://localhost/@test?sort=released"), { sort: "added" })).toBe(
+    expect(listHref(new URL("http://localhost/@test?sort=released"), { sort: "added" })).toBe(
       "/@test",
     );
   });

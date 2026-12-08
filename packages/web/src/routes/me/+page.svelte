@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
+  import { listHref } from "#lib/list-view.ts";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Notice, Panel } from "#lib/ui/index.ts";
   import AddShow from "./AddShow.svelte";
@@ -8,13 +9,6 @@
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
-
-  /** This page, keeping the list's sort and grouping, with `id`'s edit form open. */
-  function editHref(id: string): string {
-    const params = new URLSearchParams(page.url.search);
-    params.set("edit", id);
-    return `?${params}#${id}`;
-  }
 </script>
 
 <svelte:head>
@@ -38,7 +32,8 @@
     <Field label="Link or title" class="min-w-60 flex-1">
       <Input name="show" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
     </Field>
-    <Button>Find</Button>
+    <!-- As tall as the input beside it, so their tops line up as well as their bottoms. -->
+    <Button class="h-11">Find</Button>
   </form>
 
   {#if form?.error}
@@ -60,7 +55,14 @@
       {#if item.id === data.editingId && data.descriptions}
         <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
       {:else}
-        <Button href={editHref(item.id)} size="sm" variant="secondary" data-sveltekit-reset={false}>
+        <!-- Opening the form fetches the show's linked page and TMDB, too much to do on hover. -->
+        <Button
+          href="{listHref(page.url, { edit: item.id })}#{item.id}"
+          size="sm"
+          variant="secondary"
+          data-sveltekit-reset={false}
+          data-sveltekit-preload-data="tap"
+        >
           Edit
         </Button>
       {/if}

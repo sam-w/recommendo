@@ -36,10 +36,14 @@
 - 2026-12-07: Service group headers show each service's official logo (from TMDB), tinted to the theme.
 - 2026-12-08: Marquee bulbs follow the card light/dark theme: always lit in light mode; in dark mode they chase, dimmed by 30%.
 - 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 10%, dims 10%, then settles. (superseded 2026-12-08)
-- 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 15%, dims 15%, then settles.
+- 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 15%, dims 15%, then settles. (superseded 2026-12-08)
 - 2026-12-08: The billboard keeps its plain wood frame; to stop it looking washed out, bulb light multiplies with the surface it falls on and fades out within 80% of its earlier reach.
 - 2026-12-08: Curtains should look like real velvet, not flat vector art. They scroll with the page and are one screen tall, so they scroll fully out of view.
 - 2026-12-08: Curtains look aged (grain and patina), and below the tieback they sweep off the side of the screen rather than ending in a hem. They do not animate.
 - 2026-12-08: The top pelmet is a supplied swagged-velvet image rather than painted.
 - 2026-12-08: Page panels run most of the screen width (capped at 1152px) and pass behind the side curtains.
 - 2026-12-08: Side curtains match the pelmet: same crimson, and the tieback uses the pelmet's own rope and tassel.
+- 2026-12-08: Form fields follow the card light/dark theme.
+- 2026-12-08: Marquee bulbs flicker by half the ring: every other bulb (one half of the chase) brightens 15%, dims 15% and settles together, each half about every 10s, in both themes. Preferred over single bulbs once seen.
+- 2026-12-08: Users import their to-watch and watched/rated lists by downloading each streaming service's own data export and uploading it to recommendo; no Trakt or Younify.
+- 2026-12-08: Styling starts in Tailwind; a component's `<style>` block takes over where Tailwind stops being readable, typically for materials (gradients, shadows, textures).

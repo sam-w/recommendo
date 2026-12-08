@@ -1,22 +1,29 @@
 <!--
   @component
   A carnival sign: brass lettering on a burgundy board. Use for page titles and section headings;
-  `level` picks the heading element, `size` the look. `lit` rings it with bulbs.
+  `level` picks the heading element, `size` the look. `lit` rings it with bulbs. `icon` is an image
+  set before the lettering, e.g. a streaming service's logo on a group heading, and `count` follows
+  it in the body font, e.g. the number of shows in the group.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Bulbs from "./Bulbs.svelte";
+  import GroupIcon from "./GroupIcon.svelte";
 
   let {
     level = 2,
     size = "md",
     lit = false,
+    icon,
+    count,
     children,
     class: className,
   }: {
     level?: 1 | 2 | 3 | 4;
     size?: "sm" | "md" | "lg";
     lit?: boolean;
+    icon?: string | null;
+    count?: number;
     children: Snippet;
     class?: string;
   } = $props();
@@ -35,7 +42,7 @@
 <svelte:element
   this={tag}
   class={[
-    "sign relative inline-block text-center font-display leading-tight font-normal tracking-wide text-brass-300",
+    "marquee relative inline-block text-center font-display leading-tight font-normal tracking-wide text-brass-300",
     sizes[size],
     lit ? "lit" : "rounded-md",
     className,
@@ -43,11 +50,18 @@
   style:border-radius={lit ? `${LIT_RADIUS}px` : undefined}
 >
   {#if lit}<Bulbs inset={8} spacing={22} size={7} radius={LIT_RADIUS} cornerPull={2} />{/if}
-  <span class="relative">{@render children()}</span>
+  <span class={["relative", icon && "inline-flex items-center gap-2.5 align-top"]}>
+    {#if icon}<GroupIcon src={icon} class="-ml-3" />{/if}
+    <span>
+      {@render children()}{#if count !== undefined}<span
+          class="font-serif text-[0.85em] text-parchment-200">&nbsp;({count})</span
+        >{/if}
+    </span>
+  </span>
 </svelte:element>
 
 <style>
-  .sign {
+  .marquee {
     background:
       radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.12), transparent 60%),
       linear-gradient(180deg, var(--color-burgundy-700), var(--color-burgundy-900));

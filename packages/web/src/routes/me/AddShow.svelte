@@ -4,6 +4,7 @@
   import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
   import { Button, Field, Input, Notice, Poster, Radio, Textarea } from "#lib/ui/index.ts";
   import DescriptionInput, { sourceChoice } from "./DescriptionInput.svelte";
+  import NotSaved from "./NotSaved.svelte";
 
   let { lookup }: { lookup: Extract<ShowLookup, { ok: true }> } = $props();
 
@@ -16,7 +17,8 @@
   <Notice>No matching show found.</Notice>
 {:else}
   {#if lookup.choices.length > 1}
-    <fieldset class="mb-6 flex flex-col gap-2">
+    <!-- A save's error belongs to the show it was for, so picking another clears it. -->
+    <fieldset class="mb-6 flex flex-col gap-2" onchange={() => (failed = undefined)}>
       <legend class="mb-2 text-sm font-semibold tracking-wide">Which show?</legend>
       {#each lookup.choices as { tmdb, details }, index (index)}
         <Radio bind:group={chosen} value={index}>
@@ -65,15 +67,7 @@
         <input type="hidden" name="tmdbId" value={show.tmdbId ?? ""} />
         <input type="hidden" name="firstAirDate" value={show.firstAirDate ?? ""} />
 
-        {#if failed?.reason === "duplicate"}
-          <Notice tone="error">
-            Already on your list: <a href="#{failed.existingId}">see it below</a>.
-          </Notice>
-        {:else if failed?.reason === "invalid"}
-          <Notice tone="error">Not saved: {JSON.stringify(failed.errors)}</Notice>
-        {:else if failed}
-          <Notice tone="error">Not saved: {failed.reason}</Notice>
-        {/if}
+        {#if failed}<NotSaved {failed} />{/if}
         <div><Button size="lg">Add to my list</Button></div>
       </form>
     {/key}

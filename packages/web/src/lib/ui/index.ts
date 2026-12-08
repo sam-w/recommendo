@@ -1,10 +1,8 @@
 export { default as Badge } from "./Badge.svelte";
 export { default as Billboard } from "./Billboard.svelte";
-export { default as Bulbs } from "./Bulbs.svelte";
 export { default as Button } from "./Button.svelte";
 export { default as Card } from "./Card.svelte";
 export { default as Field } from "./Field.svelte";
-export { default as GroupIcon } from "./GroupIcon.svelte";
 export { default as Input } from "./Input.svelte";
 export { default as Loading } from "./Loading.svelte";
 export { default as Marquee } from "./Marquee.svelte";
@@ -14,6 +12,5 @@ export { default as Poster } from "./Poster.svelte";
 export { default as Radio } from "./Radio.svelte";
 export { default as Recommendo } from "./Recommendo.svelte";
 export { default as Segmented } from "./Segmented.svelte";
-export { default as SkullIcon } from "./SkullIcon.svelte";
 export { default as Stage } from "./Stage.svelte";
 export { default as Textarea } from "./Textarea.svelte";

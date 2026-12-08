@@ -3,6 +3,8 @@
   import "@fontsource/share-tech-mono/index.css";
   import "@fontsource-variable/fraunces/opsz.css";
   import "@fontsource-variable/fraunces/opsz-italic.css";
+  import frauncesUrl from "@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2?url";
+  import ryeUrl from "@fontsource/rye/files/rye-latin-400-normal.woff2?url";
   import "../app.css";
   import { page } from "$app/state";
   import CardThemeToggle from "#lib/CardThemeToggle.svelte";
@@ -31,6 +33,9 @@
 
 <svelte:head>
   <link rel="icon" href={favicon} />
+  <!-- Titles and body text, fetched with the page rather than once the styles show they're needed. -->
+  <link rel="preload" as="font" type="font/woff2" href={ryeUrl} crossorigin="anonymous" />
+  <link rel="preload" as="font" type="font/woff2" href={frauncesUrl} crossorigin="anonymous" />
 </svelte:head>
 
 <div data-card-theme={cardTheme}>
@@ -60,12 +65,17 @@
 </div>
 
 <style>
-  /* Parallax: Recommend-o drifts down at half the scroll speed, then fades once he's mostly covered. */
+  /* Parallax: as the page slides over Recommend-o, he drifts down at half the scroll speed and
+     fades out, gone once the page has scrolled three quarters of the screen's height. */
   @supports (animation-timeline: scroll()) {
     .recede {
-      animation: recede linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 0 500px;
+      animation:
+        drift linear both,
+        fade linear both;
+      animation-timeline: scroll(root block), scroll(root block);
+      animation-range:
+        0 75vh,
+        150px 75vh;
     }
   }
 
@@ -77,12 +87,14 @@
     margin-top: 0;
   }
 
-  @keyframes recede {
-    60% {
-      opacity: 1;
-    }
+  @keyframes drift {
     to {
-      translate: 0 250px;
+      translate: 0 37.5vh;
+    }
+  }
+
+  @keyframes fade {
+    to {
       opacity: 0;
     }
   }

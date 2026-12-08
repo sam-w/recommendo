@@ -4,7 +4,8 @@
 
   let { data }: PageProps = $props();
 
-  const coverClass = "absolute inset-0 z-20 cursor-pointer rounded-lg";
+  // Rounded like the board, so its focus ring follows the frame.
+  const coverClass = "absolute inset-0 z-20 cursor-pointer rounded-[inherit]";
 </script>
 
 <svelte:head>
@@ -25,13 +26,11 @@
     <Card
       class="text-center transition duration-200 group-hover:-translate-y-0.5 group-hover:rotate-[-0.25deg]"
     >
-      <p class="font-display text-3xl leading-snug text-(--card-accent) sm:text-4xl">
-        Step right up!
-      </p>
+      <p class="font-display text-3xl leading-snug text-(--accent) sm:text-4xl">Step right up!</p>
       <p class="mt-3">
         Keep a list of the TV shows you recommend, and share it with anyone at your own page.
       </p>
-      <p class="mt-5 text-sm font-semibold tracking-widest text-(--card-accent) uppercase">
+      <p class="mt-5 text-sm font-semibold tracking-widest text-(--accent) uppercase">
         {data.signedIn ? "Your list awaits" : "Sign in with Google"} →
       </p>
     </Card>

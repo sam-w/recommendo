@@ -16,9 +16,8 @@
   <title>Pick a handle</title>
 </svelte:head>
 
-<Panel class="mx-auto max-w-xl">
-  <h1 class="font-display text-2xl text-brass-300 sm:text-3xl">Pick a handle</h1>
-  <p class="mt-2 mb-5 text-parchment-200">Your list will be public at /@handle.</p>
+<Panel heading="Pick a handle" level={1} class="mx-auto max-w-xl">
+  <p class="mb-5 text-parchment-200">Your list will be public at /@handle.</p>
 
   <form method="POST" class="flex flex-col gap-4">
     <Field label="Handle" error={form?.error ? messages[form.error] : undefined}>
