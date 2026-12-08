@@ -35,9 +35,9 @@
 
 <div data-card-theme={cardTheme}>
   <Stage curtains={!home}>
-    <!-- Under the curtains, he stands clear of the pelmet's tassels and the page's first panel
-         hides the foot of his cabinet. -->
-    <header class={["flex justify-center", home ? "pt-2 pb-6" : "tucked pt-6"]}>
+    <!-- The page's first panel hides the foot of his cabinet. Under the curtains, he also stands
+         clear of the pelmet's tassels. -->
+    <header class={["tucked flex justify-center", home ? "pt-2" : "pt-6"]}>
       <a href="/" class="recede block no-underline" aria-label="recommendo home">
         <Recommendo class={home ? "w-64 sm:w-96" : "w-70 sm:w-104"} />
       </a>

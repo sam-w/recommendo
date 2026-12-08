@@ -23,7 +23,7 @@
       {/if}
     {/snippet}
     <Card
-      class="text-center transition duration-200 group-hover:-translate-y-1 group-hover:rotate-[-0.5deg]"
+      class="text-center transition duration-200 group-hover:-translate-y-0.5 group-hover:rotate-[-0.25deg]"
     >
       <p class="font-display text-3xl leading-snug text-(--card-accent) sm:text-4xl">
         Step right up!

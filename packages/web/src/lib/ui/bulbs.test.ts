@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulbPositions, outward, pickFlickers } from "./bulbs.ts";
+import { bulbPositions, outward, pickFlickers, pullCorners, roundedRectPath } from "./bulbs.ts";
 
 describe("bulbPositions", () => {
   it("puts one bulb on each corner and spaces the rest evenly, clockwise", () => {
@@ -61,5 +61,33 @@ describe("pickFlickers", () => {
 
   it("picks none when there are no bulbs", () => {
     expect(pickFlickers(0, 100, 10_000, sequence(0.99))).toEqual([]);
+  });
+});
+
+describe("roundedRectPath", () => {
+  it("rounds each corner with a quarter arc", () => {
+    expect(roundedRectPath(10, 20, 100, 50, 5)).toBe(
+      "M15 20H105A5 5 0 0 1 110 25V65A5 5 0 0 1 105 70H15A5 5 0 0 1 10 65V25A5 5 0 0 1 15 20Z",
+    );
+  });
+
+  it("shrinks the radius to fit a small rectangle", () => {
+    // 20 tall allows a radius of at most 10.
+    expect(roundedRectPath(0, 0, 40, 20, 15)).toBe(
+      "M10 0H30A10 10 0 0 1 40 10V10A10 10 0 0 1 30 20H10A10 10 0 0 1 0 10V10A10 10 0 0 1 10 0Z",
+    );
+  });
+});
+
+describe("pullCorners", () => {
+  it("moves only the corner bulbs inward, on both axes", () => {
+    expect(pullCorners(bulbPositions(100, 50, 50), 100, 50, 3)).toEqual([
+      { x: 3, y: 3 },
+      { x: 50, y: 0 },
+      { x: 97, y: 3 },
+      { x: 97, y: 47 },
+      { x: 50, y: 50 },
+      { x: 3, y: 47 },
+    ]);
   });
 });

@@ -14,10 +14,16 @@
     children,
     class: className,
   }: { title?: Snippet; cover?: Snippet; children: Snippet; class?: string } = $props();
+
+  // Corner radius in px, shared with the bulbs so their channel curves parallel to the frame.
+  const RADIUS = 18;
 </script>
 
-<section class={["billboard relative rounded-lg p-6 sm:p-8", title && "mt-8", className]}>
-  <Bulbs inset={14} />
+<section
+  class={["billboard relative p-6 sm:p-8", title && "mt-8", className]}
+  style:border-radius="{RADIUS}px"
+>
+  <Bulbs inset={14} radius={RADIUS} cornerPull={2} />
   {#if title}
     <div class="relative z-10 -mt-14 mb-5 flex justify-center sm:-mt-15">
       {@render title()}

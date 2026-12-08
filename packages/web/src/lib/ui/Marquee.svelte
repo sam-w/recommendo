@@ -27,18 +27,22 @@
     lg: "px-8 py-4 text-2xl sm:text-4xl",
   };
   const tag = $derived(`h${level}`);
+  // Corner radius of a lit sign in px, shared with the bulbs so their channel curves parallel to
+  // the sign's edge.
+  const LIT_RADIUS = 11.5;
 </script>
 
 <svelte:element
   this={tag}
   class={[
-    "sign relative inline-block rounded-md text-center font-display leading-tight font-normal tracking-wide text-brass-300",
+    "sign relative inline-block text-center font-display leading-tight font-normal tracking-wide text-brass-300",
     sizes[size],
-    lit && "lit",
+    lit ? "lit" : "rounded-md",
     className,
   ]}
+  style:border-radius={lit ? `${LIT_RADIUS}px` : undefined}
 >
-  {#if lit}<Bulbs inset={8} spacing={22} size={7} />{/if}
+  {#if lit}<Bulbs inset={8} spacing={22} size={7} radius={LIT_RADIUS} cornerPull={2} />{/if}
   <span class="relative">{@render children()}</span>
 </svelte:element>
 

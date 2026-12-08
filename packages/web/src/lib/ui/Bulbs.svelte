@@ -1,18 +1,28 @@
 <!--
   @component
   A ring of marquee lightbulbs set in a mirror-backed channel. Place inside a `relative` box; the
-  bulb centres sit `inset` px in from its edges and their light spills over the whole box.
+  bulb centres sit `inset` px in from its edges and their light spills over the whole box and
+  onto whatever lies just outside it.
   Following the card theme, they burn steadily in light mode; in dark mode they run dimmer and
   alternate bulbs chase, cooling to an orange glow as they go out.
 -->
 <script lang="ts">
-  import { bulbPositions, outward, pickFlickers, type Bulb } from "./bulbs.ts";
+  import {
+    bulbPositions,
+    outward,
+    pickFlickers,
+    pullCorners,
+    roundedRectPath,
+    type Bulb,
+  } from "./bulbs.ts";
 
   let {
     inset = 8,
     spacing = 28,
     size = 10,
     channel,
+    radius = 0,
+    cornerPull = 0,
     animated = true,
   }: {
     inset?: number;
@@ -20,6 +30,10 @@
     size?: number;
     /** Width of the mirrored channel. Defaults to a little wider than the bulbs. */
     channel?: number;
+    /** Corner radius of the host box, in px. The channel's outer edge curves parallel to it. */
+    radius?: number;
+    /** How far the corner bulbs move inward on each axis, in px, to sit clear of the curve. */
+    cornerPull?: number;
     animated?: boolean;
   } = $props();
 
@@ -28,8 +42,13 @@
   let rect: DOMRectReadOnly | undefined = $state();
   const width = $derived(rect?.width ?? 0);
   const height = $derived(rect?.height ?? 0);
-  const bulbs = $derived(bulbPositions(width, height, spacing));
+  const bulbs = $derived(
+    pullCorners(bulbPositions(width, height, spacing), width, height, cornerPull),
+  );
   const channelWidth = $derived(channel ?? Math.round(size * 1.8));
+  // Corner radii of the channel's outer and inner edges, in px.
+  const outerRadius = $derived(Math.max(0, radius - inset + channelWidth / 2));
+  const INNER_RADIUS = 4;
   // The chase alternates bulbs, so each half shares its light layers and fades them as one.
   const halves = $derived([0, 1].map((parity) => bulbs.filter((_, i) => i % 2 === parity)));
 
@@ -85,13 +104,47 @@
     };
   }
 
-  // The spill layers cover the host box, so bulb positions move out by `inset`.
+  const spillRadius = $derived(Math.round(spacing * 1.9));
+  // How far the spill layers reach past the host box, so light from bulbs near its edge fades out
+  // over the backdrop instead of stopping at the box's square bounds.
+  const bloom = $derived(Math.max(0, spillRadius - inset));
+
+  // The spill layers cover the host box plus `bloom`, so bulb positions move out by both.
   const spill = $derived(
     halves.map((half) =>
-      lightLayer(half, Math.round(spacing * 1.9), "--spill", ({ x, y }) => ({
-        x: x + inset,
-        y: y + inset,
+      lightLayer(half, spillRadius, "--spill", ({ x, y }) => ({
+        x: x + inset + bloom,
+        y: y + inset + bloom,
       })),
+    ),
+  );
+
+  /**
+   * A mask for a layer of `layerWidth` × `layerHeight` px whose channel's outer edge sits `outset`
+   * px in from the layer's edges. It shows the channel, or with `outside` everything but it.
+   */
+  function channelMask(layerWidth: number, layerHeight: number, outset: number, outside = false) {
+    const edge = (offset: number, r: number) =>
+      roundedRectPath(offset, offset, layerWidth - 2 * offset, layerHeight - 2 * offset, r);
+    const path = [
+      outside ? `M0 0H${layerWidth}V${layerHeight}H0Z` : "",
+      edge(outset, outerRadius),
+      edge(outset + channelWidth, INNER_RADIUS),
+    ].join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${layerWidth}" height="${layerHeight}"><path fill-rule="evenodd" d="${path}"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  // The mirror's backing fills the channel, which overhangs the bulb centres by half its width.
+  const mirrorMask = $derived(channelMask(width + channelWidth, height + channelWidth, 0));
+
+  // A mirror reflects rather than scatters, so the spill skips the channel.
+  const spillMask = $derived(
+    channelMask(
+      width + 2 * (inset + bloom),
+      height + 2 * (inset + bloom),
+      bloom + inset - channelWidth / 2,
+      true,
     ),
   );
 
@@ -111,13 +164,16 @@
   class={["lights", animated && "animated"]}
   style:inset="{inset}px"
   style:--inset="{inset}px"
+  style:--bloom="{bloom}px"
   style:--size="{size}px"
   style:--channel="{channelWidth}px"
+  style:--outer-radius="{outerRadius}px"
+  style:--inner-radius="{INNER_RADIUS}px"
   bind:contentRect={rect}
   bind:this={root}
   aria-hidden="true"
 >
-  <div class="mirror">
+  <div class="mirror" style:mask-image={mirrorMask}>
     {#each reflection as layer, parity (parity)}
       <div
         class={["reflection chase", parity && "odd"]}
@@ -148,6 +204,7 @@
   {#each spill as layer, parity (parity)}
     <div
       class={["spill chase", parity && "odd"]}
+      style:mask-image={spillMask}
       style:background-image={layer.image}
       style:background-position={layer.position}
       style:background-size={layer.size}
@@ -255,23 +312,24 @@
     }
   }
 
-  /* The channel's backing: old silvered glass, dark where it reflects the room. Without
-     mask-composite it is a plain dark band. */
+  /* The channel's backing: old silvered glass, dark where it reflects the room, cut to the
+     channel's shape by a mask. Without mask support it is a plain dark band. */
   .mirror {
     position: absolute;
     inset: calc(var(--channel) / -2);
     border: var(--channel) solid #1d1916;
-    border-radius: 3px;
+    border-radius: var(--outer-radius);
   }
 
   .reflection {
     display: none;
   }
 
-  @supports (mask-composite: exclude) {
+  @supports (mask-image: none) {
     .mirror {
       border: none;
-      padding: var(--channel);
+      mask-size: 100% 100%;
+      mask-repeat: no-repeat;
       background:
         linear-gradient(
           100deg,
@@ -282,10 +340,6 @@
           transparent 80%
         ),
         linear-gradient(160deg, #47423d, #1c1917 35%, #322d29 60%, #12100e);
-      mask:
-        linear-gradient(#000 0 0) content-box,
-        linear-gradient(#000 0 0);
-      mask-composite: exclude;
     }
 
     .reflection {
@@ -302,7 +356,7 @@
   .lips,
   .lips::after {
     position: absolute;
-    border-radius: 3px;
+    border-radius: var(--outer-radius);
   }
 
   .lips {
@@ -316,7 +370,7 @@
   .lips::after {
     content: "";
     inset: var(--channel);
-    border-radius: 2px;
+    border-radius: var(--inner-radius);
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 0.6),
       0 -1px 2px rgb(0 0 0 / 0.55),
@@ -426,32 +480,16 @@
 
   /* Light thrown onto everything around. color-dodge scales what is beneath rather than adding
      to it, as light does to a surface: dark grain stays dark and pale wood glows. Above the
-     host's content (z-index 1) so it falls on that too. */
+     host's content (z-index 1) so it falls on that too, and past the host's edges onto the
+     backdrop. */
   .spill {
     position: absolute;
-    inset: calc(var(--inset) * -1);
+    inset: calc((var(--inset) + var(--bloom)) * -1);
     z-index: 1;
-    border-radius: inherit;
     mix-blend-mode: color-dodge;
     opacity: var(--dim);
-  }
-
-  /* A mirror reflects rather than scatters, so the spill skips the channel: the box, less the
-     channel's outer edge, plus its inner edge. */
-  @supports (mask-composite: exclude) {
-    .spill {
-      --outer: calc(100% - 2 * (var(--inset) - var(--channel) / 2));
-      --inner: calc(100% - 2 * (var(--inset) + var(--channel) / 2));
-
-      mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
-      mask-size:
-        100% 100%,
-        var(--outer) var(--outer),
-        var(--inner) var(--inner);
-      mask-position: center;
-      mask-repeat: no-repeat;
-      mask-composite: exclude;
-    }
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
   }
 
   /* Wide-gamut warm light, blended in a perceptual colour space so the falloff from white-hot to

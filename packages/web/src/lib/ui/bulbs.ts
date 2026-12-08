@@ -21,6 +21,18 @@ export function bulbPositions(width: number, height: number, spacing: number): B
 }
 
 /**
+ * `bulbs` with the four corner bulbs of a `width` × `height` rectangle moved `pull` px inward on
+ * each axis, away from a rounded corner's outer edge.
+ */
+export function pullCorners(bulbs: Bulb[], width: number, height: number, pull: number): Bulb[] {
+  return bulbs.map((bulb) => {
+    const out = outward(bulb, width, height);
+    if (out.x === 0 || out.y === 0) return bulb;
+    return { x: bulb.x - out.x * pull, y: bulb.y - out.y * pull };
+  });
+}
+
+/**
  * The outward direction of a bulb on the edge of a `width` × `height` rectangle: -1, 0 or 1 on
  * each axis. Corner bulbs point out diagonally.
  */
@@ -43,4 +55,31 @@ export function pickFlickers(
   const expected = (count * tickMs) / everyMs;
   const howMany = Math.floor(expected + random());
   return Array.from({ length: howMany }, () => Math.floor(random() * count));
+}
+
+/**
+ * An SVG path outlining a rectangle with corners rounded to `radius`, clockwise from the top-left.
+ * The radius shrinks to fit a rectangle too small for it.
+ */
+export function roundedRectPath(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+) {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  const arc = (toX: number, toY: number) => `A${r} ${r} 0 0 1 ${toX} ${toY}`;
+  return [
+    `M${x + r} ${y}`,
+    `H${x + width - r}`,
+    arc(x + width, y + r),
+    `V${y + height - r}`,
+    arc(x + width - r, y + height),
+    `H${x + r}`,
+    arc(x, y + height - r),
+    `V${y + r}`,
+    arc(x + r, y),
+    "Z",
+  ].join("");
 }

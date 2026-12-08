@@ -129,6 +129,27 @@
     }
   }
 
+  /* Text input and textarea colours, following the card theme: ivory paper, or charred dark paper
+     sunk a little below the card or panel around it. `color-scheme` matches native parts such as
+     the caret, autofill and the resize grip. */
+  .field {
+    --field-bg: var(--color-parchment-50);
+    --field-ink: var(--color-ink);
+    --field-rim: var(--color-wood-600);
+    --field-placeholder: rgb(139 90 51 / 0.7);
+    --field-inset: inset 0 2px 4px rgb(0 0 0 / 0.15);
+    color-scheme: light;
+
+    @variant card-dark {
+      --field-bg: #120d0c;
+      --field-ink: var(--color-parchment-100);
+      --field-rim: var(--color-wood-700);
+      --field-placeholder: rgb(235 216 173 / 0.4);
+      --field-inset: inset 0 2px 5px rgb(0 0 0 / 0.6);
+      color-scheme: dark;
+    }
+  }
+
   html {
     color-scheme: dark;
     background: var(--color-night-950);
