@@ -9,7 +9,7 @@ recommendo is a small web app where each signed-in user keeps a list of TV show 
 - `packages/dev-tools`: repo scripts such as `pnpm worktree:new` and `pnpm worktree:delete`.
 - [docs/architecture.md](docs/architecture.md): data model, routes, environments, migrations and infra design. Read it before changing any of those.
 
-Use Node 24 (`.nvmrc`). Infrastructure commands (`pulumi`, `turso`, `vercel`) and migrations against Turso are run by humans.
+Use Node 24 (`.nvmrc`). `pnpm` scripts and `pnpm exec` run on Node 24 even when the shell's `node` is older (`devEngines.runtime` in `package.json`); plain `node` does not. Infrastructure commands (`pulumi`, `turso`, `vercel`) and migrations against Turso are run by humans.
 
 ## STATUS.md and DECISIONS.md
 

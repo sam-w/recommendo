@@ -19,8 +19,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- pnpm runs scripts on Node 24 whatever the shell's Node (`devEngines.runtime`) — 2026-12-09
 - `pnpm lint` clean: four warnings in `lib/ui` (Stage, Bulbs, bulbs, curtain) fixed — 2026-12-09
 - Installable PWA: Recommend-o icon and manifest; service worker keeps own lists readable offline (write controls hidden, cleared on sign-out); notification opt-in on `/settings` with a test notification — 2026-12-08
 - Hidden-content panel says "pieces of content"; Recommend-o isn't a link on `/me` — 2026-12-08
 - JSON export/import of both lists on `/settings` (`/me/export`, `?/import` merges by show), to sync environments — 2026-12-08
-- Hide streaming services: viewers hide a service from its group heading, which drops its badges, group and content only on it; a bottom panel counts what's hidden; unhide at `/settings`; saved to the account, or a cookie when signed out — 2026-12-08
