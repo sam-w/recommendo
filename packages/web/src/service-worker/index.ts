@@ -1,7 +1,9 @@
+// Keeps the app and the user's own lists readable offline, and shows push notifications.
 // Caching rules are in docs/architecture.md (PWA).
 import { version } from "$app/env";
 import { assets, immutable } from "$app/manifest";
 import { self } from "$app/service-worker";
+import { parsePushPayload, sitePath } from "../lib/push-payload.ts";
 import {
   cacheKey,
   dataType,
@@ -192,9 +194,31 @@ async function clearPersonalCaches(): Promise<void> {
 
 /** On sign-out: nothing of theirs stays readable, and this device stops getting their pushes. */
 async function forgetUser(): Promise<void> {
+  const subscription = await self.registration.pushManager.getSubscription();
   await Promise.all([clearPersonalCaches(), subscription?.unsubscribe()]);
 }
 
+self.addEventListener("push", (event) => {
+  const payload = parsePushPayload(event.data?.json());
+  if (!payload) return;
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icons/icon-192.png",
+      data: { url: payload.url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data: unknown = event.notification.data;
+  const path = data && typeof data === "object" && "url" in data ? data.url : undefined;
+  const url = new URL(sitePath(path), self.location.origin);
+  event.waitUntil(openOrFocus(url));
+});
+
+/** Brings an open window of the app to the notification's page, or opens one. */
 async function openOrFocus(url: URL): Promise<void> {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const open = windows.find((client) => new URL(client.url).origin === url.origin);

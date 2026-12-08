@@ -112,24 +112,24 @@
   type LightLayer = { image: string; position: string; size: string };
 
   /**
-   * One radial gradient of `radius` px per bulb in a half of the chase, centred on the bulb moved
+   * One radial gradient of `glowRadius` px per bulb in a half of the chase, centred on the bulb moved
    * by `shift`. Each gradient is sized to its own square rather than the whole layer, so painting
    * a tile draws only the few that reach it.
    */
   function lightLayer(
     half: Bulb[],
-    radius: number,
+    glowRadius: number,
     stops: string,
     shift: (bulb: Bulb) => Bulb,
   ): LightLayer {
-    const gradient = `radial-gradient(circle ${radius}px var(--interp,), var(${stops}))`;
+    const gradient = `radial-gradient(circle ${glowRadius}px var(--interp,), var(${stops}))`;
     return {
       image: half.map(() => gradient).join(", ") || "none",
       position: half
         .map(shift)
-        .map(({ x, y }) => `${x - radius}px ${y - radius}px`)
+        .map(({ x, y }) => `${x - glowRadius}px ${y - glowRadius}px`)
         .join(", "),
-      size: `${radius * 2}px ${radius * 2}px`,
+      size: `${glowRadius * 2}px ${glowRadius * 2}px`,
     };
   }
 

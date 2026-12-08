@@ -52,6 +52,11 @@ const shared = {
   MOTN_API_KEY: config.requireSecret("motnApiKey"),
   GOOGLE_CLIENT_ID: config.require("googleClientId"),
   GOOGLE_CLIENT_SECRET: config.requireSecret("googleClientSecret"),
+  // One key pair for both targets: subscriptions are tied to it, and each target has its own
+  // database of them.
+  VAPID_PUBLIC_KEY: config.require("vapidPublicKey"),
+  VAPID_PRIVATE_KEY: config.requireSecret("vapidPrivateKey"),
+  VAPID_SUBJECT: config.require("vapidSubject"),
 };
 
 function envFor(target: Target): Record<string, pulumi.Input<string>> {

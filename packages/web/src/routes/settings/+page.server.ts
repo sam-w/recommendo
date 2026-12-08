@@ -3,6 +3,13 @@ import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
 import { importLists, type ImportResult } from "#lib/server/list-transfer.ts";
 import {
+  deleteSubscription,
+  parseSubscription,
+  push,
+  saveSubscription,
+  sendToUser,
+} from "#lib/server/push/index.ts";
+import {
   isServiceId,
   setViewerServiceHidden,
   viewerHiddenServices,
@@ -14,6 +21,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   const ids = await viewerHiddenServices(data, { locals, cookies });
   return {
     signedIn: Boolean(locals.user),
+    /** Null when notifications aren't set up on this server, or nobody is signed in. */
+    pushPublicKey: (locals.user && push?.publicKey) ?? null,
     hiddenServices: ids.map((id) => ({
       id,
       // Providers missing from services.ts have no name stored, so they show by id.
@@ -51,6 +60,42 @@ export const actions = {
         ? await importLists(data, user.id, await file.text())
         : { ok: false, reason: "unreadable" };
     return imported.ok ? { imported } : fail(400, { imported });
+  },
+
+  // The notification actions are posted from script: the subscription comes from the browser's
+  // push manager, not a form field the user fills in.
+
+  /** Saves this device's push subscription for the signed-in user. */
+  subscribe: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    if (!push) return fail(503, { push: "not_configured" as const });
+    const form = await request.formData();
+    const subscription = parseSubscription({
+      endpoint: text(form, "endpoint"),
+      p256dh: text(form, "p256dh"),
+      auth: text(form, "auth"),
+    });
+    if (!subscription) return fail(400, { push: "invalid_subscription" as const });
+    await saveSubscription(data, user.id, subscription);
+    return { push: "subscribed" as const };
+  },
+
+  unsubscribe: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    await deleteSubscription(data, user.id, text(await request.formData(), "endpoint") ?? "");
+    return { push: "unsubscribed" as const };
+  },
+
+  /** The placeholder until recommendo has something to notify about. */
+  testPush: async ({ locals }) => {
+    const user = requireUser(locals);
+    if (!push) return fail(503, { push: "not_configured" as const });
+    const result = await sendToUser(data, push.send, user.id, {
+      title: "Recommend-o",
+      body: "Notifications work on this device. What they'll tell you about is coming soon.",
+      url: "/me",
+    });
+    return { push: "tested" as const, ...result };
   },
 } satisfies Actions;
 

@@ -10,12 +10,12 @@ export interface CurtainRequest {
 }
 
 const bitmap = async (url: string) => createImageBitmap(await (await fetch(url)).blob());
-const art: Promise<TiebackArt> = Promise.all([bitmap(cordUrl), bitmap(tasselUrl)]).then(
+const artPromise: Promise<TiebackArt> = Promise.all([bitmap(cordUrl), bitmap(tasselUrl)]).then(
   ([cord, tassel]) => ({ cord, tassel }),
 );
 
 addEventListener("message", async ({ data }: MessageEvent<CurtainRequest>) => {
-  const curtain = tiedBack(data.width, data.height, data.scale, await art);
+  const curtain = tiedBack(data.width, data.height, data.scale, await artPromise);
   weather(curtain, data.scale, 3);
   postMessage(curtain, { transfer: [curtain.data.buffer] });
 });

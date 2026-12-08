@@ -63,3 +63,19 @@ export const preferences = sqliteTable("preferences", {
     .default(sql`'[]'`),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/** A device that accepted push notifications. Push services give each device its own endpoint. */
+export const pushSubscription = sqliteTable(
+  "push_subscription",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The device's encryption keys, base64url, as the browser gives them. */
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("push_subscription_user_idx").on(table.userId)],
+);

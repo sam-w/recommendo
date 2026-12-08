@@ -47,6 +47,7 @@ Worktrees go in `../recommendo-worktrees/<branch>`. `worktree:new` copies the gi
 - `profile`: `user_id` PK → `user` (cascade), `handle` unique, lowercase, `^[a-z0-9-]{3,30}$`, reserved words blocked (`me`, `api`, `welcome`, …), `created_at`.
 - `recommendation`: `id` uuid, `user_id` → `user` (cascade), `title`, `note` (the recommender's words), `url` (the pasted link, http(s) only), `service` (primary source id, derived on the server from the link), `description` (the one the user chose), `image_url` (http(s) only), `tmdb_id`, `first_air_date` (from TMDB), `consumed_at` (when the user marked it consumed; null while it's on To consume), `created_at`, `updated_at`. Index on (`user_id`, `created_at`); unique (`user_id`, `tmdb_id`) so a user can't recommend the same show twice (rows without a TMDB id are not constrained). TV shows only, so no content-type column. A show is on exactly one of the user's two lists: To consume (`consumed_at` null) or Recommended. The UI calls a list item "content"; the code calls it a show.
 - `preferences`: `user_id` PK → `user` (cascade), `hidden_services` (JSON array of service ids, `[]` by default), `updated_at`. One row per user, created on their first change; new preferences are new columns. Signed-out visitors keep hidden services in the `hidden-services` cookie (comma-separated ids) instead; once signed in, the account is used and the cookie ignored.
+- `push_subscription`: `endpoint` PK (the push service's URL for one device), `user_id` → `user` (cascade), `p256dh` and `auth` (the device's encryption keys), `created_at`. Index on `user_id`. A device that saves its subscription under another account moves to it.
 - libSQL enforces foreign keys by default (stock SQLite does not); an integration test covers the cascade.
 - Multiple lists later: add a `list` table and backfill one default list per user; `/@handle` keeps pointing at the default list.
 
@@ -157,9 +158,22 @@ recommendo installs as an app (`static/manifest.webmanifest`, `display: standalo
 - Caches are per build (`version`); a new worker deletes the old ones, since old pages point at old assets. It takes over once every tab of the old one has closed.
 - Only the signed-in user's own lists are kept, and only successful responses. Data is keyed by list whatever its query, except `?edit=`. Page HTML is only stored when requested without a query, because it is rendered for its sort and grouping.
 - Loading either list also refreshes the other in the background (at most every 10 minutes), so both open offline.
+- On activation the worker claims open pages and fetches both lists (5-second timeout, since fetches wait for activation). Otherwise a first visit, and the first visit after each deploy, would leave nothing to open offline: the page that installs the worker loads without it. Posters are cached from the next visit on.
+- Cache lookups for `assets` and `images` ignore `Vary`: servers can send `Vary: Origin`, and scripts and fonts are requested with an Origin header the precache requests lack.
 - `pages` and `images` are cleared on `POST /sign-out` (the worker sees the request, so no page script is needed) and whenever an own list answers with a redirect (signed out; `__data.json` sends that as a `type: "redirect"` body). Signing out also unsubscribes the device from push.
 - Other pages offline get `static/offline.html`.
 - Offline, the own-list pages hide everything that writes (find and add, edit, move, delete, hide a service, sign out) and say so (`online` from `svelte/reactivity/window`).
+
+### Notifications
+
+Web push with VAPID keys. Without `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, push is off and `/settings` doesn't show the panel.
+
+1. On `/settings`, `src/lib/push.ts` asks permission from a click, subscribes through the service worker's push manager with the public key, and posts the subscription to `?/subscribe`. iPhone and iPad offer push only to apps added to the Home Screen, so there it asks for that first.
+2. `parseSubscription` accepts only endpoints on known push services (FCM, Mozilla, Apple, Windows), because the server posts to whatever is saved.
+3. `sendToUser` sends a `PushPayload` (title, body, path to open) to each of the user's devices, and deletes a device the push service answers 404 or 410 for.
+4. The service worker shows it; clicking it focuses an open window on that path, or opens one.
+
+What notifications are sent for comes later. For now `?/testPush` sends a placeholder to the user's own devices.
 
 ## Environments
 
@@ -170,7 +184,7 @@ recommendo installs as an app (`static/manifest.webmanifest`, `display: standalo
 | Preview    | Turso `recommendo-dev`                  | Turso `recommendo-cache-dev`   | None (parked)                  |
 | Production | Turso `recommendo-prod`                 | Turso `recommendo-cache-prod`  | Prod OAuth client              |
 
-One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `CACHE_DATABASE_URL`, `CACHE_DATABASE_AUTH_TOKEN`, `TMDB_API_TOKEN`, `MOTN_API_KEY`, `BETTER_AUTH_URL` (the production origin for both), `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Preview sign-in would add `OAUTH_PROXY_SECRET`.
+One Pulumi stack (`prod`) owns the single Vercel project and sets env vars per target (`production` / `preview`, all `sensitive`): `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `CACHE_DATABASE_URL`, `CACHE_DATABASE_AUTH_TOKEN`, `TMDB_API_TOKEN`, `MOTN_API_KEY`, `BETTER_AUTH_URL` (the production origin for both), `BETTER_AUTH_SECRET` (different per target), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (one key pair for both targets). Preview sign-in would add `OAUTH_PROXY_SECRET`.
 
 ## Migrations
 
@@ -223,7 +237,12 @@ Google OAuth clients can't be created by IaC; their credentials go into Pulumi c
    pulumi config set --secret googleClientSecret
    pulumi config set --secret tmdbApiToken
    pulumi config set --secret motnApiKey
+   pulumi config set vapidPublicKey <public key>
+   pulumi config set --secret vapidPrivateKey
+   pulumi config set vapidSubject mailto:<address>
    ```
+
+   Generate the VAPID pair with `pnpm --filter web exec web-push generate-vapid-keys`. Put the same three values in `packages/web/.env` to try notifications locally.
 
 7. **Create everything:** run `pulumi up`, then run the migrations against dev and prod (see Migrations).
 8. **Deploy:** push `main`, and Vercel builds and deploys it. If `recommend-o.vercel.app` was taken, Vercel assigns another domain; change `PRODUCTION_ORIGIN` in `index.ts` and the Google client to match.

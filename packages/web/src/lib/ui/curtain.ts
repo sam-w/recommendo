@@ -39,8 +39,10 @@ export interface Painted {
 
 type Rgb = [number, number, number];
 
-const linear = (hex: string): Rgb =>
-  [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as Rgb;
+function linear(hex: string): Rgb {
+  const channel = (i: number) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2;
+  return [channel(1), channel(3), channel(5)];
+}
 
 // Tuned by eye and by comparing tone percentiles against the pelmet image's velvet.
 const VELVET = linear("#6a0e10");

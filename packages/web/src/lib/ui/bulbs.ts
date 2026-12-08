@@ -37,10 +37,11 @@ export function pullCorners(bulbs: Bulb[], width: number, height: number, pull: 
  * each axis. Corner bulbs point out diagonally.
  */
 export function outward(bulb: Bulb, width: number, height: number): Bulb {
-  // Positions come from float division, so allow for rounding on the far edges.
-  const edge = (value: number, size: number) => (value < 0.5 ? -1 : value > size - 0.5 ? 1 : 0);
   return { x: edge(bulb.x, width), y: edge(bulb.y, height) };
 }
+
+// Positions come from float division, so allow for rounding on the far edges.
+const edge = (value: number, size: number) => (value < 0.5 ? -1 : value > size - 0.5 ? 1 : 0);
 
 /**
  * A random wait before the next of a run of events that each come at random, `meanMs` apart on

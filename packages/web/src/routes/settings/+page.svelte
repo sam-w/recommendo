@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { Button, Notice, Panel } from "#lib/ui/index.ts";
+  import Notifications from "./Notifications.svelte";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
@@ -96,4 +97,8 @@
       <Notice tone={imported?.ok ? "success" : "error"} class="mt-5">{importMessage}</Notice>
     {/if}
   </Panel>
+{/if}
+
+{#if data.pushPublicKey}
+  <Notifications publicKey={data.pushPublicKey} />
 {/if}

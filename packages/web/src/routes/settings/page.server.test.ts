@@ -3,6 +3,7 @@ import { isActionFailure } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { data } from "#lib/server/db/index.ts";
 import { getHiddenServices, setServiceHidden } from "#lib/server/preferences.ts";
+import { subscriptionsFor } from "#lib/server/push/subscriptions.ts";
 import { listRecommendations } from "#lib/server/recommendations.ts";
 import {
   createTestContext,
@@ -15,6 +16,15 @@ import {
 import { actions, load } from "./+page.server";
 
 vi.mock("#lib/server/db/index.ts", () => ({ data: {} }));
+vi.mock("$app/env/private", () => ({
+  VAPID_PUBLIC_KEY: "vapid-public-key",
+  VAPID_PRIVATE_KEY: "vapid-private-key",
+  VAPID_SUBJECT: "mailto:test@example.com",
+}));
+const { sendNotification } = vi.hoisted(() => ({
+  sendNotification: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock("web-push", () => ({ sendNotification }));
 
 const ada = signedInLocals("user-a", "ada@example.com");
 
@@ -49,6 +59,7 @@ describe("load", () => {
 
     expect(await runLoad(ada, fakeCookies().cookies)).toEqual({
       signedIn: true,
+      pushPublicKey: "vapid-public-key",
       hiddenServices: [
         { id: "binge", name: "Binge" },
         { id: "tmdb-2285", name: "tmdb-2285" },
@@ -61,6 +72,7 @@ describe("load", () => {
 
     expect(await runLoad({}, cookies)).toEqual({
       signedIn: false,
+      pushPublicKey: null,
       hiddenServices: [{ id: "stan", name: "Stan" }],
     });
   });
@@ -117,11 +129,11 @@ describe("hide and unhide", () => {
   });
 });
 
-describe("import", () => {
-  const exportFile = (items: unknown[]) =>
-    new File([JSON.stringify({ format: "recommendo-lists", version: 1, items })], "lists.json");
-  const titles = (items: { title: string }[]) => items.map((item) => item.title);
+const exportFile = (items: unknown[]) =>
+  new File([JSON.stringify({ format: "recommendo-lists", version: 1, items })], "lists.json");
+const titles = (items: { title: string }[]) => items.map((item) => item.title);
 
+describe("import", () => {
   it("adds the file's items to the signed-in user's lists", async () => {
     const result = await submit("import", ada, fakeCookies().cookies, {
       file: exportFile([{ title: "Silo" }, { title: "Andor", consumedAt: "2026-02-01T00:00:00Z" }]),
@@ -147,5 +159,59 @@ describe("import", () => {
     expect(
       await redirectLocation(() => submit("import", {}, fakeCookies().cookies, { file })),
     ).toBe("/");
+  });
+});
+
+describe("notifications", () => {
+  const PHONE = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/phone",
+    p256dh:
+      "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+    auth: "tBHItJI5svbpez7KI4CCXg",
+  };
+  const savedPhone = { endpoint: PHONE.endpoint, keys: { p256dh: PHONE.p256dh, auth: PHONE.auth } };
+
+  it("saves, tests and removes this device", async () => {
+    const { cookies } = fakeCookies();
+
+    expect(await submit("subscribe", ada, cookies, PHONE)).toEqual({ push: "subscribed" });
+    expect(await subscriptionsFor(data, "user-a")).toEqual([savedPhone]);
+
+    expect(await submit("testPush", ada, cookies, {})).toEqual({
+      push: "tested",
+      sent: 1,
+      failed: 0,
+    });
+    expect(sendNotification).toHaveBeenCalledWith(savedPhone, expect.any(String), {
+      TTL: 86400, // 24 hours
+      vapidDetails: {
+        subject: "mailto:test@example.com",
+        publicKey: "vapid-public-key",
+        privateKey: "vapid-private-key",
+      },
+    });
+
+    expect(await submit("unsubscribe", ada, cookies, { endpoint: PHONE.endpoint })).toEqual({
+      push: "unsubscribed",
+    });
+    expect(await subscriptionsFor(data, "user-a")).toEqual([]);
+  });
+
+  it("rejects a subscription that isn't from a push service", async () => {
+    const result = await submit("subscribe", ada, fakeCookies().cookies, {
+      ...PHONE,
+      endpoint: "https://10.0.0.1/push",
+    });
+
+    expect(isActionFailure(result) && result.status).toBe(400);
+    expect(await subscriptionsFor(data, "user-a")).toEqual([]);
+  });
+
+  it("sends anonymous visitors to the landing page", async () => {
+    for (const name of ["subscribe", "unsubscribe", "testPush"] as const) {
+      expect(await redirectLocation(() => submit(name, {}, fakeCookies().cookies, PHONE))).toBe(
+        "/",
+      );
+    }
   });
 });

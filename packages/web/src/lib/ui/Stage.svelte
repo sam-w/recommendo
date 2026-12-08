@@ -49,6 +49,7 @@
       }
       sent = { scale, width, height };
       worker ??= startWorker();
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a Worker takes no target origin
       worker.postMessage(sent);
     }
 
