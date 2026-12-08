@@ -2,8 +2,8 @@
   @component
   A set of linked options with one current, e.g. sort or grouping, built like an old sliding
   "open/closed" sign: every option is stamped into an enamel plate, and two tin shutters cover all
-  but the current one, sliding across when it changes. On narrow screens the sign stands upright
-  and the shutters slide vertically. Each option is a plain link, so it works without JavaScript,
+  but the current one, sliding across when it changes. On narrow screens the lettering and padding
+  shrink so it still fits on one line. Each option is a plain link, so it works without JavaScript,
   and picking one keeps the scroll position. Its colours are the `--sign-*` variables in app.css.
 -->
 <script lang="ts">
@@ -49,17 +49,19 @@
 </nav>
 
 <style>
-  /* Every option gets an equal slot, so the shutters can be placed from the current index alone.
-     Slots run along the main axis: left to right, or top to bottom when upright. */
+  /* Every option gets an equal slot, so the shutters can be placed from the current index alone. */
   .sign {
     --rim: 4px;
     --cell: calc((100% - 2 * var(--rim)) / var(--count));
     --slide: 380ms cubic-bezier(0.5, 0, 0.2, 1);
+    --type: 0.85rem;
+    --tracking: 0.1em;
+    --pad: 0.75rem;
 
     position: relative;
     display: inline-grid;
-    grid-auto-flow: row;
-    grid-auto-rows: 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     padding: var(--rim);
     border-radius: 3px;
     /* Aged brass, as on the primary Button. */
@@ -83,7 +85,6 @@
     inset: var(--rim);
     display: grid;
     grid-auto-flow: inherit;
-    grid-auto-rows: inherit;
     grid-auto-columns: inherit;
     border-radius: 1px;
     background:
@@ -97,8 +98,8 @@
   .enamel,
   .stencil {
     font-family: var(--font-mono);
-    font-size: 0.85rem;
-    letter-spacing: 0.1em;
+    font-size: var(--type);
+    letter-spacing: var(--tracking);
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -108,7 +109,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0 0.75rem;
+    padding: 0 var(--pad);
     color: var(--sign-ink);
     text-shadow: var(--sign-ink-dent);
   }
@@ -172,7 +173,7 @@
     display: grid;
     place-items: center;
     min-height: 2rem;
-    padding: 0 0.75rem;
+    padding: 0 var(--pad);
     text-decoration: none;
   }
 
@@ -202,73 +203,16 @@
     outline-offset: -2px;
   }
 
-  @media (width >= 40rem) {
-    .sign {
-      grid-auto-flow: column;
-      grid-auto-columns: 1fr;
-    }
-  }
-
-  /* Upright: the shutters slide top to bottom and the rails run down the sides. */
   @media (width < 40rem) {
+    .sign {
+      --rim: 3px;
+      --type: 0.7rem;
+      --tracking: 0.06em;
+      --pad: 0.45rem;
+    }
+
     .option {
-      min-height: 2.5rem;
-    }
-
-    .shutter {
-      left: var(--rim);
-      right: var(--rim);
-      background:
-        repeating-linear-gradient(180deg, transparent 0 3px, rgb(0 0 0 / 0.06) 3px 4px),
-        linear-gradient(90deg, rgb(255 255 255 / 0.14), transparent 45%, rgb(0 0 0 / 0.3)),
-        var(--sign-tin);
-      transition:
-        height var(--slide),
-        top var(--slide);
-    }
-
-    .shutter.before {
-      top: var(--rim);
-      bottom: auto;
-      width: auto;
-      height: calc(var(--cell) * var(--current));
-      box-shadow:
-        inset 0 -3px 0 var(--sign-lip),
-        inset 0 -4px 0 rgb(0 0 0 / 0.4),
-        0 4px 5px -1px rgb(0 0 0 / 0.5);
-    }
-
-    .shutter.after {
-      top: calc(var(--rim) + var(--cell) * (var(--current) + 1));
-      left: var(--rim);
-      box-shadow:
-        inset 0 3px 0 var(--sign-lip),
-        inset 0 4px 0 rgb(0 0 0 / 0.4),
-        0 -4px 5px -1px rgb(0 0 0 / 0.5);
-    }
-
-    .rail {
-      top: var(--rim);
-      bottom: var(--rim);
-      width: 3px;
-      height: auto;
-      background:
-        url("./aged-brass.svg") 0 0 / 400px 400px,
-        linear-gradient(90deg, var(--color-aged-brass-300), var(--color-aged-brass-900));
-    }
-
-    .rail.start {
-      top: var(--rim);
-      left: calc(var(--rim) - 1px);
-      right: auto;
-      box-shadow: 1px 0 2px rgb(0 0 0 / 0.55);
-    }
-
-    .rail.end {
-      left: auto;
-      right: calc(var(--rim) - 1px);
-      bottom: var(--rim);
-      box-shadow: -1px 0 1px rgb(0 0 0 / 0.3);
+      min-height: 1.75rem;
     }
   }
 

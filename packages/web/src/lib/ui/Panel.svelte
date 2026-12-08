@@ -1,15 +1,17 @@
 <!--
   @component
-  A velvet-lined box for forms and messages on the dark stage, with an optional heading.
+  A velvet-lined box for forms and messages on the dark stage, with an optional heading. `above`
+  renders over the heading, for things that belong to the page rather than the panel's contents.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
 
   let {
     heading,
+    above,
     children,
     class: className,
-  }: { heading?: string; children: Snippet; class?: string } = $props();
+  }: { heading?: string; above?: Snippet; children: Snippet; class?: string } = $props();
 </script>
 
 <section
@@ -18,6 +20,7 @@
     className,
   ]}
 >
+  {@render above?.()}
   {#if heading}
     <h2 class="mb-4 font-display text-xl tracking-wide text-brass-300 sm:text-2xl">{heading}</h2>
   {/if}

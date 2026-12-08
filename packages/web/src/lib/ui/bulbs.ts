@@ -30,23 +30,17 @@ export function outward(bulb: Bulb, width: number, height: number): Bulb {
   return { x: edge(bulb.x, width), y: edge(bulb.y, height) };
 }
 
-export type Flicker = { period: number; phase: number };
-
 /**
- * When bulb `index` flickers: once every `period` seconds (8–12), starting `phase` seconds into
- * that period. Pseudo-random but fixed for a given `seed` and `index`, so bulbs keep their
- * timing across re-renders while differing from each other and between rings.
+ * Which of `count` bulbs start a flicker this tick, when ticking every `tickMs`, so that each
+ * flickers about once every `everyMs`. `random` (from 0 up to 1) decides how many and which.
  */
-export function flickerTiming(seed: number, index: number): Flicker {
-  const period = 8 + 4 * unitHash(seed, index * 2);
-  const phase = period * unitHash(seed, index * 2 + 1);
-  return { period, phase };
-}
-
-/** A well-mixed integer hash of `seed` and `n`, scaled to [0, 1). */
-function unitHash(seed: number, n: number): number {
-  let h = (seed ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0;
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296; // 2^32
+export function pickFlickers(
+  count: number,
+  tickMs: number,
+  everyMs: number,
+  random: () => number = Math.random,
+): number[] {
+  const expected = (count * tickMs) / everyMs;
+  const howMany = Math.floor(expected + random());
+  return Array.from({ length: howMany }, () => Math.floor(random() * count));
 }

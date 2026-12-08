@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulbPositions, flickerTiming, outward } from "./bulbs.ts";
+import { bulbPositions, outward, pickFlickers } from "./bulbs.ts";
 
 describe("bulbPositions", () => {
   it("puts one bulb on each corner and spaces the rest evenly, clockwise", () => {
@@ -43,26 +43,23 @@ describe("outward", () => {
   });
 });
 
-describe("flickerTiming", () => {
-  it("flickers every 8 to 12 seconds, starting somewhere within the period", () => {
-    for (let index = 0; index < 200; index++) {
-      const { period, phase } = flickerTiming(42, index);
-      expect(period).toBeGreaterThanOrEqual(8);
-      expect(period).toBeLessThan(12);
-      expect(phase).toBeGreaterThanOrEqual(0);
-      expect(phase).toBeLessThan(period);
-    }
+describe("pickFlickers", () => {
+  /** A stand-in for Math.random that returns `values` in turn. */
+  const sequence = (...values: number[]) => {
+    let next = 0;
+    return () => values[next++];
+  };
+
+  it("picks the expected number per tick, rounding by chance, and which bulbs at random", () => {
+    // 100 bulbs x 100ms / 10000ms = 1 expected; 1 + 0.5 rounds down to 1.
+    expect(pickFlickers(100, 100, 10_000, sequence(0.5, 0.25))).toEqual([25]);
+    // 250 bulbs x 100ms / 10000ms = 2.5 expected; 2.5 + 0.6 rounds down to 3.
+    expect(pickFlickers(250, 100, 10_000, sequence(0.6, 0, 0.5, 0.999))).toEqual([0, 125, 249]);
+    // 2.5 + 0.4 rounds down to 2.
+    expect(pickFlickers(250, 100, 10_000, sequence(0.4, 0.1, 0.2))).toEqual([25, 50]);
   });
 
-  it("gives the same timing for the same seed and bulb", () => {
-    expect(flickerTiming(7, 3)).toEqual(flickerTiming(7, 3));
-  });
-
-  it("varies between bulbs and between seeds", () => {
-    const periods = new Set(
-      Array.from({ length: 20 }, (_, index) => flickerTiming(7, index).period),
-    );
-    expect(periods.size).toBe(20);
-    expect(flickerTiming(7, 3)).not.toEqual(flickerTiming(8, 3));
+  it("picks none when there are no bulbs", () => {
+    expect(pickFlickers(0, 100, 10_000, sequence(0.99))).toEqual([]);
   });
 });

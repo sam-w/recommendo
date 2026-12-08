@@ -35,19 +35,21 @@
 
 <div data-card-theme={cardTheme}>
   <Stage curtains={!home}>
-    <header class="flex justify-center pt-2 pb-6">
+    <!-- Under the curtains, he stands clear of the pelmet's tassels and the page's first panel
+         hides the foot of his cabinet. -->
+    <header class={["flex justify-center", home ? "pt-2 pb-6" : "tucked pt-6"]}>
       <a href="/" class="recede block no-underline" aria-label="recommendo home">
-        <Recommendo class={home ? "w-64 sm:w-96" : "w-44 sm:w-60"} />
+        <Recommendo class={home ? "w-64 sm:w-96" : "w-70 sm:w-104"} />
       </a>
     </header>
 
     <!-- Above the header, so the page slides over Recommend-o as he recedes. -->
-    <main class="relative z-10 mx-auto max-w-4xl pb-16">
+    <main class="relative z-10 mx-auto max-w-6xl pb-16">
       {@render children()}
     </main>
 
     <footer
-      class="mx-auto max-w-4xl border-t border-brass-700/40 py-6 text-center text-xs text-parchment-200/70"
+      class="mx-auto max-w-6xl border-t border-brass-700/40 py-6 text-center text-xs text-parchment-200/70"
     >
       <a href="/">recommendo</a>. Show details from
       <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not
@@ -65,6 +67,14 @@
       animation-timeline: scroll(root block);
       animation-range: 0 500px;
     }
+  }
+
+  .tucked {
+    margin-bottom: -12px;
+  }
+
+  .tucked + main > :global(:first-child) {
+    margin-top: 0;
   }
 
   @keyframes recede {

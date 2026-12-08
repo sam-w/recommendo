@@ -6,7 +6,7 @@
   alternate bulbs chase, cooling to an orange glow as they go out.
 -->
 <script lang="ts">
-  import { bulbPositions, flickerTiming, outward, type Bulb } from "./bulbs.ts";
+  import { bulbPositions, outward, pickFlickers, type Bulb } from "./bulbs.ts";
 
   let {
     inset = 8,
@@ -30,36 +30,81 @@
   const height = $derived(rect?.height ?? 0);
   const bulbs = $derived(bulbPositions(width, height, spacing));
   const channelWidth = $derived(channel ?? Math.round(size * 1.8));
-  // Different for each ring, so two rings on a page don't flicker in step.
-  const seed = Math.floor(Math.random() * 2 ** 31);
+  // The chase alternates bulbs, so each half shares its light layers and fades them as one.
+  const halves = $derived([0, 1].map((parity) => bulbs.filter((_, i) => i % 2 === parity)));
 
-  /** One radial gradient per bulb of the given parity, each `x`, `y` moved by `shift`. */
+  let root: HTMLDivElement | undefined = $state();
+
+  // Now and then a lit bulb's supply wavers: it flares 15% brighter, sags 15% dimmer and settles.
+  // Started a few at a time from a timer, so only the bulbs mid-flicker are ever animating. It
+  // scales only the lit glass and its glare, so an unlit bulb shows nothing.
+  const FLICKER: Keyframe[] = [
+    { filter: "brightness(1)" },
+    { filter: "brightness(1.15)", offset: 0.2 },
+    { filter: "brightness(0.85)", offset: 0.53 },
+    { filter: "brightness(1)" },
+  ];
+  const FLICKER_TICK_MS = 100;
+  const FLICKER_EVERY_MS = 10_000;
+
+  $effect(() => {
+    if (!animated || !root) return;
+    const lights = root;
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const timer = setInterval(() => {
+      if (reducedMotion.matches || document.hidden) return;
+      const hot = lights.querySelectorAll<HTMLElement>(".hot");
+      for (const i of pickFlickers(hot.length, FLICKER_TICK_MS, FLICKER_EVERY_MS)) {
+        hot[i].animate(FLICKER, { duration: 300, easing: "ease-in-out" });
+      }
+    }, FLICKER_TICK_MS);
+    return () => clearInterval(timer);
+  });
+
+  type LightLayer = { image: string; position: string; size: string };
+
+  /**
+   * One radial gradient of `radius` px per bulb in a half of the chase, centred on the bulb moved
+   * by `shift`. Each gradient is sized to its own square rather than the whole layer, so painting
+   * a tile draws only the few that reach it.
+   */
   function lightLayer(
-    parity: number,
-    radius: string,
+    half: Bulb[],
+    radius: number,
     stops: string,
     shift: (bulb: Bulb) => Bulb,
-  ): string {
-    const layers = bulbs
-      .filter((_, index) => index % 2 === parity)
-      .map((bulb) => {
-        const { x, y } = shift(bulb);
-        return `radial-gradient(circle ${radius} at ${x}px ${y}px var(--interp,), var(${stops}))`;
-      });
-    return layers.join(", ") || "none";
+  ): LightLayer {
+    const gradient = `radial-gradient(circle ${radius}px var(--interp,), var(${stops}))`;
+    return {
+      image: half.map(() => gradient).join(", ") || "none",
+      position: half
+        .map(shift)
+        .map(({ x, y }) => `${x - radius}px ${y - radius}px`)
+        .join(", "),
+      size: `${radius * 2}px ${radius * 2}px`,
+    };
   }
 
   // The spill layers cover the host box, so bulb positions move out by `inset`.
-  const spill = (parity: number) =>
-    lightLayer(parity, "var(--reach)", "--spill", ({ x, y }) => ({ x: x + inset, y: y + inset }));
+  const spill = $derived(
+    halves.map((half) =>
+      lightLayer(half, Math.round(spacing * 1.9), "--spill", ({ x, y }) => ({
+        x: x + inset,
+        y: y + inset,
+      })),
+    ),
+  );
 
   // The mirror layers sit half a channel further out than the bulbs. Each reflection is centred
   // behind its bulb: with the bulb millimetres from the glass, parallax shifts it by under a pixel.
-  const reflection = (parity: number) =>
-    lightLayer(parity, `${Math.round(spacing * 1.2)}px`, "--reflection", ({ x, y }) => ({
-      x: x + channelWidth / 2,
-      y: y + channelWidth / 2,
-    }));
+  const reflection = $derived(
+    halves.map((half) =>
+      lightLayer(half, Math.round(spacing * 1.2), "--reflection", ({ x, y }) => ({
+        x: x + channelWidth / 2,
+        y: y + channelWidth / 2,
+      })),
+    ),
+  );
 </script>
 
 <div
@@ -68,52 +113,56 @@
   style:--inset="{inset}px"
   style:--size="{size}px"
   style:--channel="{channelWidth}px"
-  style:--reach="{Math.round(spacing * 1.9)}px"
   bind:contentRect={rect}
+  bind:this={root}
   aria-hidden="true"
 >
   <div class="mirror">
-    <div class="reflection" style:background-image={reflection(0)}></div>
-    <div class="reflection odd" style:background-image={reflection(1)}></div>
+    {#each reflection as layer, parity (parity)}
+      <div
+        class={["reflection chase", parity && "odd"]}
+        style:background-image={layer.image}
+        style:background-position={layer.position}
+        style:background-size={layer.size}
+      ></div>
+    {/each}
   </div>
   <div class="lips"></div>
   {#each bulbs as bulb, index (index)}
     {@const out = outward(bulb, width, height)}
-    {@const flicker = flickerTiming(seed, index)}
     <span
-      class={["bulb", index % 2 && "odd", out.x !== 0 && out.y === 0 && "upright"]}
+      class={["bulb", out.x !== 0 && out.y === 0 && "upright"]}
       style:left="{bulb.x}px"
       style:top="{bulb.y}px"
-      style:--flicker-period="{flicker.period.toFixed(2)}s"
-      style:--flicker-phase="{(-flicker.phase).toFixed(2)}s"
     ></span>
   {/each}
-  <div class="spill" style:background-image={spill(0)}></div>
-  <div class="spill odd" style:background-image={spill(1)}></div>
+  {#each ["ember", "hot"] as glow (glow)}
+    {#each halves as half, parity (parity)}
+      <div class={["glow chase", glow, parity && "odd"]}>
+        {#each half as bulb, index (index)}
+          <span class="glass" style:left="{bulb.x}px" style:top="{bulb.y}px"></span>
+        {/each}
+      </div>
+    {/each}
+  {/each}
+  {#each spill as layer, parity (parity)}
+    <div
+      class={["spill chase", parity && "odd"]}
+      style:background-image={layer.image}
+      style:background-position={layer.position}
+      style:background-size={layer.size}
+    ></div>
+  {/each}
 </div>
 
 <style>
-  /* How lit each half of the chase is, from 0 (cold) to 1 (full). Registering them lets the
-     chase animation fade them; browsers without @property switch them on and off instead. */
-  @property --lit-a {
-    syntax: "<number>";
-    inherits: true;
-    initial-value: 1;
-  }
-
-  @property --lit-b {
-    syntax: "<number>";
-    inherits: true;
-    initial-value: 1;
-  }
-
   /* sRGB colours here; the @supports block below swaps in wide-gamut ones for the glass and
      reflections. */
   .lights {
-    --lit-a: 1;
-    --lit-b: 1;
     /* How bright the bulbs run, scaling their glow and the light they throw. */
     --dim: 1;
+    --chase-hot: none;
+    --chase-ember: none;
     --spill:
       rgb(255 214 150 / 0.75) 0, rgb(255 196 120 / 0.6) calc(var(--size) * 0.8),
       rgb(255 170 90 / 0.32) 24%, rgb(238 136 52 / 0.12) 48%, transparent 80%;
@@ -130,87 +179,79 @@
      Auto): dimmed, and chasing unless the device asks for reduced motion. */
   :global([data-card-theme="dark"]) .lights {
     --dim: 0.7;
+    --chase-hot: bulbs-chase-hot;
+    --chase-ember: bulbs-chase-ember;
   }
 
   @media (prefers-color-scheme: dark) {
     :global([data-card-theme="system"]) .lights {
       --dim: 0.7;
+      --chase-hot: bulbs-chase-hot;
+      --chase-ember: bulbs-chase-ember;
     }
   }
 
-  .animated {
-    animation-duration: 2.4s;
-    animation-timing-function: linear;
-    animation-delay:
-      0s,
-      -1.2s;
-    animation-iteration-count: infinite;
-  }
-
+  /* Each half of the chase is a handful of layers (glass, mirror reflections, spilled light)
+     whose opacity alone animates, so the browser's compositor runs the chase without restyling or
+     repainting anything. */
   @media (prefers-reduced-motion: no-preference) {
-    :global([data-card-theme="dark"]) .animated {
-      animation-name: chase-a, chase-b;
+    .animated .chase {
+      animation-name: var(--chase-hot);
+      animation-duration: 2.4s;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    .animated .chase.ember {
+      animation-name: var(--chase-ember);
+    }
+
+    .animated .chase.odd {
+      animation-delay: -1.2s;
     }
   }
 
-  @media (prefers-reduced-motion: no-preference) and (prefers-color-scheme: dark) {
-    :global([data-card-theme="system"]) .animated {
-      animation-name: chase-a, chase-b;
-    }
-  }
+  /* The chase keyframes have global names: the theme picks them through a custom property,
+     where Svelte can't rename them to match scoped ones.
 
-  /* Incandescent bulbs don't snap: the filament takes ~70ms to heat and ~120ms to fade. */
-  @keyframes chase-a {
+     Opacity of the white-hot glass, its reflections and the light it throws over one chase
+     cycle. It follows the filament's heat h (1 lit, 0.05 cold) as h², at the dark theme's 0.7.
+     The filament takes ~70ms to heat and ~120ms to cool. */
+  @keyframes -global-bulbs-chase-hot {
     0%,
     46% {
-      --lit-a: 1;
+      opacity: 0.7;
       animation-timing-function: ease-out;
-      animation-timing-function: linear(
-        0,
-        0.3 5%,
-        0.52 12%,
-        0.7 22%,
-        0.83 35%,
-        0.92 52%,
-        0.97 72%,
-        1
-      );
+      animation-timing-function: linear(0, 0.49 5%, 0.75 12%, 0.89 22%, 0.96 35%, 0.99 52%, 1);
     }
     51%,
     97% {
-      --lit-a: 0.05;
-      animation-timing-function: ease-out;
-      animation-timing-function: linear(0, 0.45 10%, 0.75 25%, 0.9 45%, 0.97 70%, 1);
+      opacity: 0;
+      animation-timing-function: ease-in;
+      animation-timing-function: linear(0, 0.23 10%, 0.58 25%, 0.82 45%, 0.94 70%, 1);
     }
     100% {
-      --lit-a: 1;
+      opacity: 0.7;
     }
   }
 
-  @keyframes chase-b {
+  /* The cooling filament's orange, as min(1, 2h): it holds while the white fades, so a bulb going
+     out reddens before it darkens. */
+  @keyframes -global-bulbs-chase-ember {
     0%,
     46% {
-      --lit-b: 1;
-      animation-timing-function: ease-out;
-      animation-timing-function: linear(
-        0,
-        0.3 5%,
-        0.52 12%,
-        0.7 22%,
-        0.83 35%,
-        0.92 52%,
-        0.97 72%,
-        1
-      );
+      opacity: 1;
+      animation-timing-function: ease-in;
+      animation-timing-function: linear(0, 0 12%, 0.37 22%, 0.64 35%, 0.83 52%, 0.94 72%, 1);
     }
     51%,
     97% {
-      --lit-b: 0.05;
+      opacity: 0.1;
       animation-timing-function: ease-out;
-      animation-timing-function: linear(0, 0.45 10%, 0.75 25%, 0.9 45%, 0.97 70%, 1);
+      animation-timing-function: linear(0, 0.95 10%, 1 25%, 1);
     }
     100% {
-      --lit-b: 1;
+      opacity: 1;
     }
   }
 
@@ -253,11 +294,7 @@
       inset: 0;
       mix-blend-mode: screen;
       mix-blend-mode: plus-lighter;
-      opacity: calc(var(--lit-a) * var(--lit-a) * var(--dim));
-    }
-
-    .reflection.odd {
-      opacity: calc(var(--lit-b) * var(--lit-b) * var(--dim));
+      opacity: var(--dim);
     }
   }
 
@@ -286,17 +323,18 @@
       inset 0 1px 0 rgb(255 225 170 / 0.08);
   }
 
-  /* A clear glass globe. The bulb itself is the cold glass, ::before the orange glow of a
-     cooling filament and ::after the white heat of a lit one. As --lit falls, the white fades
-     faster than the orange, so a bulb going out reddens before it darkens. */
-  .bulb {
-    --lit: var(--lit-a);
-
+  /* A clear glass globe. The bulb itself is the cold glass; over it, in the glow layers, sit the
+     orange of a cooling filament (.ember) and the white heat of a lit one (.hot). */
+  .bulb,
+  .glass {
     position: absolute;
     width: var(--size);
     height: var(--size);
     translate: -50% -50%;
     border-radius: 50%;
+  }
+
+  .bulb {
     /* An unlit bulb's neighbours are lit, so it catches them as soft warm glints on the sides
        facing them: left and right along the top and bottom, above and below up the sides. */
     --glint-size: 13% 26%;
@@ -334,20 +372,33 @@
     --glint-b: 47% 84%;
   }
 
-  .bulb.odd {
-    --lit: var(--lit-b);
-  }
-
-  .bulb::before,
-  .bulb::after {
-    content: "";
+  .glow {
     position: absolute;
     inset: 0;
-    border-radius: inherit;
   }
 
-  .bulb::before {
-    opacity: min(1, var(--lit) * 2);
+  /* Every layer that fades or flickers is kept on its own compositor layer, even when still (as in
+     the light theme), so changing it never repaints the large, gradient-heavy layers around it. */
+  .glow,
+  .spill,
+  .reflection {
+    will-change: opacity;
+  }
+
+  .spill,
+  .reflection {
+    background-repeat: no-repeat;
+  }
+
+  .hot .glass {
+    will-change: filter;
+  }
+
+  .hot {
+    opacity: var(--dim);
+  }
+
+  .ember .glass {
     background: radial-gradient(
       circle at 50% 54%,
       #ffd27a 0 15%,
@@ -358,8 +409,7 @@
   }
 
   /* Lit, the glass is overexposed: its edge melts into the glare spilling past it. */
-  .bulb::after {
-    opacity: calc(var(--lit) * var(--lit) * var(--dim));
+  .hot .glass {
     background: radial-gradient(
       circle at 50% 52%,
       #fffef8 0 18%,
@@ -374,35 +424,6 @@
       0 0 calc(var(--size) * 1.2) calc(var(--size) * 0.2) rgb(255 170 70 / 0.35);
   }
 
-  /* Now and then a lit bulb's supply wavers: it flares 15% brighter, sags 15% dimmer and
-     settles, over about 300ms. It scales only the lit glass and its glare, so an unlit bulb
-     shows nothing. Each bulb has its own period and phase (set inline), so they flicker apart. */
-  @media (prefers-reduced-motion: no-preference) {
-    .animated .bulb::after {
-      animation-name: flicker;
-      animation-duration: var(--flicker-period, 10s);
-      animation-delay: var(--flicker-phase, 0s);
-      animation-timing-function: ease-in-out;
-      animation-iteration-count: infinite;
-    }
-  }
-
-  @keyframes flicker {
-    0%,
-    97% {
-      filter: brightness(1);
-    }
-    97.6% {
-      filter: brightness(1.15);
-    }
-    98.6% {
-      filter: brightness(0.85);
-    }
-    100% {
-      filter: brightness(1);
-    }
-  }
-
   /* Light thrown onto everything around. color-dodge scales what is beneath rather than adding
      to it, as light does to a surface: dark grain stays dark and pale wood glows. Above the
      host's content (z-index 1) so it falls on that too. */
@@ -412,13 +433,7 @@
     z-index: 1;
     border-radius: inherit;
     mix-blend-mode: color-dodge;
-    opacity: calc(var(--lit-a) * var(--lit-a) * var(--dim));
-    /* Its own layer, so fading it recomposites rather than repainting every gradient. */
-    will-change: opacity;
-  }
-
-  .spill.odd {
-    opacity: calc(var(--lit-b) * var(--lit-b) * var(--dim));
+    opacity: var(--dim);
   }
 
   /* A mirror reflects rather than scatters, so the spill skips the channel: the box, less the
@@ -458,7 +473,7 @@
         color-mix(in oklab, var(--ember) 6%, transparent) 80%, transparent;
     }
 
-    .bulb::before {
+    .ember .glass {
       background: radial-gradient(
         circle at 50% 54% in oklab,
         var(--warm) 0 15%,

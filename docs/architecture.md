@@ -47,7 +47,7 @@ Worktrees go in `../recommendo-worktrees/<branch>`. `worktree:new` copies the gi
 
 ## Routes
 
-Pages are built from `src/lib/ui` in a dark carnival theme: the layout's `Stage` draws the curtains and Recommend-o, and lists hang on a `Billboard` as parchment `Card`s. Theme tokens live in `src/app.css` under `@theme static`, so component `<style>` blocks can use them as CSS variables (`var(--color-brass-400)`). `/dev/ui` returns 404 outside dev.
+Pages are built from `src/lib/ui` in a dark carnival theme: the layout's `Stage` draws the curtains (side curtains are velvet painted per pixel in a Web Worker, `src/lib/ui/curtain.ts`; the pelmet is a repeating image) and Recommend-o, and lists hang on a `Billboard` as parchment `Card`s. Theme tokens live in `src/app.css` under `@theme static`, so component `<style>` blocks can use them as CSS variables (`var(--color-brass-400)`). `/dev/ui` returns 404 outside dev.
 
 Cards have a dark mode. The `card-theme` cookie holds `light` or `dark` (no cookie means follow the device); the root layout's server load reads it so the first paint is right, and puts it on a `data-card-theme` wrapper that the `card-dark` Tailwind variant in `src/app.css` keys off. Anything inside a card uses the `--card-*` colour variables so it follows the card.
 

@@ -1,25 +1,67 @@
 <!--
   @component
-  The page frame: burgundy curtains drawn back on either side, held by brass tiebacks, with a
-  scalloped valance across the top. Content is padded clear of the curtains. With `curtains` off, it
-  is a bare dark stage.
+  The page frame: velvet curtains drawn back on either side, held by brass tiebacks, under a
+  swagged pelmet. They are one screen tall and scroll away with the page. Content is padded clear
+  of the pelmet. With `curtains` off, it is a bare dark stage.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { Attachment } from "svelte/attachments";
+  import pelmet from "#lib/assets/pelmet.webp";
+  import type { Painted } from "./curtain.ts";
+  import type { CurtainRequest } from "./curtain.worker.ts";
 
   let { curtains = true, children }: { curtains?: boolean; children: Snippet } = $props();
+
+  let painted = $state(false);
+
+  // The cloth is painted to fit, in a worker, and repainted when the curtain changes size. One
+  // paint runs at a time; sizes that arrive meanwhile collapse into one more paint after it.
+  const paint: Attachment<HTMLCanvasElement> = (left) => {
+    const right = left.nextElementSibling as HTMLCanvasElement;
+    const worker = new Worker(new URL("./curtain.worker.ts", import.meta.url), { type: "module" });
+    let sent: CurtainRequest | undefined;
+    let stale = false;
+
+    function request() {
+      if (sent) {
+        stale = true;
+        return;
+      }
+      const { clientWidth: width, clientHeight: height } = left;
+      if (!width || !height) return;
+      sent = { scale: Math.min(devicePixelRatio, 2), width, height };
+      worker.postMessage(sent);
+    }
+
+    worker.addEventListener("message", ({ data }: MessageEvent<Painted>) => {
+      sent = undefined;
+      left.width = right.width = data.width;
+      left.height = right.height = data.height;
+      left.getContext("2d")!.putImageData(new ImageData(data.data, data.width, data.height), 0, 0);
+      right.getContext("2d")!.drawImage(left, 0, 0);
+      painted = true;
+      if (stale) {
+        stale = false;
+        request();
+      }
+    });
+
+    const observer = new ResizeObserver(request);
+    observer.observe(left);
+    return () => {
+      observer.disconnect();
+      worker.terminate();
+    };
+  };
 </script>
 
 <div class={["stage relative min-h-dvh overflow-x-clip", !curtains && "bare"]}>
   {#if curtains}
-    <div class="valance" aria-hidden="true"></div>
-    <div class="curtain left" aria-hidden="true">
-      <span class="drape animate-sway"></span>
-      <span class="tieback"></span>
-    </div>
-    <div class="curtain right" aria-hidden="true">
-      <span class="drape animate-sway"></span>
-      <span class="tieback"></span>
+    <div class="curtains" aria-hidden="true">
+      <div class="pelmet" style:background-image="url({pelmet})"></div>
+      <canvas class={["curtain left", painted && "painted"]} {@attach paint}></canvas>
+      <canvas class={["curtain right", painted && "painted"]}></canvas>
     </div>
   {/if}
 
@@ -31,138 +73,65 @@
 <style>
   .stage {
     --curtain-width: clamp(24px, 10vw, 160px);
+    /* One repeat of the pelmet image holds five swags; it is 2166 x 238 px. */
+    --pelmet-repeat: clamp(720px, 70vw, 1100px);
+    --pelmet-height: calc(var(--pelmet-repeat) * 238 / 2166);
   }
 
   .stage.bare {
     --curtain-width: 0px;
+    --pelmet-height: 0px;
   }
 
-  /* Clear the curtains at their widest, at the top. */
+  /* Clear the pelmet down to its fringe; only the longest tassels hang lower. The curtains are
+     drawn back by the time the page's panels start, so content runs close to the screen edges. */
   .stage-content {
-    padding-inline: calc(var(--curtain-width) + 16px);
-    padding-top: 56px;
+    padding-inline: 16px;
+    padding-top: max(56px, calc(var(--pelmet-height) * 0.86));
+  }
+
+  /* One screen tall, at the top of the page, so they scroll out of view. In front of the page's
+     panels (`z-10` in the layout), which pass behind them on narrow screens. */
+  .curtains {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100svh;
+    z-index: 20;
+    pointer-events: none;
   }
 
   .curtain {
-    position: fixed;
+    position: absolute;
     top: 0;
-    bottom: 0;
     width: var(--curtain-width);
-    z-index: 20;
-    pointer-events: none;
+    height: 100%;
+    visibility: hidden;
     filter: drop-shadow(6px 0 14px rgb(0 0 0 / 0.7));
+  }
+
+  .curtain.painted {
+    visibility: visible;
   }
 
   .curtain.left {
     left: 0;
   }
 
+  /* The left curtain, mirrored. */
   .curtain.right {
     right: 0;
     scale: -1 1;
   }
 
-  .drape {
-    position: absolute;
-    inset: 0;
-    transform-origin: top center;
-    background:
-      linear-gradient(
-        180deg,
-        rgb(0 0 0 / 0.35),
-        transparent 18%,
-        transparent 70%,
-        rgb(0 0 0 / 0.6)
-      ),
-      repeating-linear-gradient(
-        90deg,
-        var(--color-burgundy-950) 0,
-        var(--color-burgundy-800) 9px,
-        var(--color-burgundy-600) 16px,
-        var(--color-burgundy-700) 22px,
-        var(--color-burgundy-900) 30px,
-        var(--color-burgundy-950) 36px
-      );
-    /* Drawn back: full width at the top, gathered at the tieback, flaring out to the floor. */
-    clip-path: polygon(
-      0% 0%,
-      100% 0%,
-      100% 8%,
-      99% 12%,
-      97% 16%,
-      95% 20%,
-      93% 24%,
-      89% 28%,
-      85% 32%,
-      80% 36%,
-      74% 40%,
-      67% 44%,
-      59% 48%,
-      51% 52%,
-      43% 56%,
-      38% 58%,
-      41% 60%,
-      48% 64%,
-      54% 68%,
-      60% 72%,
-      65% 76%,
-      70% 80%,
-      74% 84%,
-      78% 88%,
-      80% 92%,
-      82% 96%,
-      82% 100%,
-      0% 100%
-    );
-  }
-
-  .tieback {
-    position: absolute;
-    top: 57%;
-    left: 0;
-    width: 42%;
-    height: 10px;
-    border-radius: 0 9999px 9999px 0;
-    background: linear-gradient(
-      180deg,
-      var(--color-brass-200),
-      var(--color-brass-500) 50%,
-      var(--color-brass-700)
-    );
-    box-shadow: 0 3px 6px rgb(0 0 0 / 0.6);
-  }
-
-  .valance {
+  /* Centred, so a swag hangs over the middle of the stage. */
+  .pelmet {
     position: absolute;
     inset: 0 0 auto;
-    height: 64px;
-    z-index: 30;
-    background:
-      linear-gradient(180deg, transparent 60%, rgb(0 0 0 / 0.4)),
-      repeating-linear-gradient(
-        90deg,
-        var(--color-burgundy-900) 0,
-        var(--color-burgundy-700) 14px,
-        var(--color-burgundy-600) 22px,
-        var(--color-burgundy-900) 40px
-      );
-    border-top: 6px solid var(--color-wood-900);
-    /* Scalloped hem: a solid band with a row of half-circles below it. */
-    mask:
-      linear-gradient(#000 0 0) top / 100% calc(100% - 20px) no-repeat,
-      radial-gradient(circle 20px at 50% 0, #000 98%, transparent 100%) bottom / 40px 20px repeat-x;
-  }
-
-  .valance::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 20px;
-    height: 4px;
-    background: linear-gradient(
-      180deg,
-      var(--color-brass-200),
-      var(--color-brass-500),
-      var(--color-brass-700)
-    );
+    height: var(--pelmet-height);
+    z-index: 1;
+    background-repeat: repeat-x;
+    background-position: center top;
+    background-size: auto 100%;
+    filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.6));
   }
 </style>

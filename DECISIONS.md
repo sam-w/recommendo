@@ -38,3 +38,8 @@
 - 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 10%, dims 10%, then settles. (superseded 2026-12-08)
 - 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 15%, dims 15%, then settles.
 - 2026-12-08: The billboard keeps its plain wood frame; to stop it looking washed out, bulb light multiplies with the surface it falls on and fades out within 80% of its earlier reach.
+- 2026-12-08: Curtains should look like real velvet, not flat vector art. They scroll with the page and are one screen tall, so they scroll fully out of view.
+- 2026-12-08: Curtains look aged (grain and patina), and below the tieback they sweep off the side of the screen rather than ending in a hem. They do not animate.
+- 2026-12-08: The top pelmet is a supplied swagged-velvet image rather than painted.
+- 2026-12-08: Page panels run most of the screen width (capped at 1152px) and pass behind the side curtains.
+- 2026-12-08: Side curtains match the pelmet: same crimson, and the tieback uses the pelmet's own rope and tassel.

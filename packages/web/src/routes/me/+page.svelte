@@ -23,14 +23,17 @@
 
 <h1 class="sr-only">My recommendations</h1>
 
-<div class="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
-  <p>Your public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
-  <form method="POST" action="/sign-out">
-    <Button variant="ghost" size="sm">Sign out</Button>
-  </form>
-</div>
-
 <Panel heading="Add a show">
+  {#snippet above()}
+    <div
+      class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brass-700/40 pb-4 text-sm"
+    >
+      <p>Your public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
+      <form method="POST" action="/sign-out">
+        <Button variant="ghost" size="sm">Sign out</Button>
+      </form>
+    </div>
+  {/snippet}
   <form method="POST" action="?/find" use:enhance class="flex flex-wrap items-end gap-3">
     <Field label="Link or title" class="min-w-60 flex-1">
       <Input name="show" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
