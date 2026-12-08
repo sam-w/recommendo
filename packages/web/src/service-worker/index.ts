@@ -1,5 +1,4 @@
 // Keeps the app and the user's own lists readable offline, and shows push notifications.
-// Caching rules are in docs/architecture.md (PWA).
 import { version } from "$app/env";
 import { assets, immutable } from "$app/manifest";
 import { self } from "$app/service-worker";

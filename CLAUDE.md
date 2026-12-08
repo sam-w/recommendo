@@ -4,12 +4,9 @@
 
 recommendo is a small web app where each signed-in user keeps a list of TV show recommendations and shares it publicly at `/@handle`. SvelteKit on Vercel, Turso (libSQL) via Drizzle, Better Auth with Google, Pulumi for infrastructure.
 
-- `packages/web`: the SvelteKit app (UI and server code).
-- `packages/infra`: Pulumi program (Vercel project, Turso databases, env vars).
-- `packages/dev-tools`: repo scripts such as `pnpm worktree:new` and `pnpm worktree:delete`.
-- [docs/architecture.md](docs/architecture.md): data model, routes, environments, migrations and infra design. Read it before changing any of those.
+Read [docs/architecture.md](docs/architecture.md) before changing the data model, routes, environments, migrations or infra.
 
-Use Node 24 (`.nvmrc`). `pnpm` scripts and `pnpm exec` run on Node 24 even when the shell's `node` is older (`devEngines.runtime` in `package.json`); plain `node` does not. Infrastructure commands (`pulumi`, `turso`, `vercel`) and migrations against Turso are run by humans.
+`pnpm` scripts and `pnpm exec` run on Node 24 even when the shell's `node` is older (`devEngines.runtime`); plain `node` does not. Humans run infrastructure CLIs and migrations against Turso.
 
 ## STATUS.md and DECISIONS.md
 
@@ -62,8 +59,6 @@ Do not skip straight to fixing — the failing test is the proof that you unders
 
 ## Testing
 
-Unit tests cover the correctness of individual parts.
-
 Never write an expected value as an inline calculation expression (e.g. `100 * 10`). Precompute the literal and put the calculation in a comment.
 
 ```ts
@@ -77,8 +72,7 @@ expect(value).toBeCloseTo(1000, 3); // 100 apples x 1.0 pears x 10 oranges
 ## Checks
 
 Edited files are formatted and linted automatically at the end of each turn; fix any errors the hook reports.
-Typecheck and tests do not run automatically. Before finishing a task, run `pnpm check`
-(or `pnpm typecheck` / `pnpm test <path>` individually).
+Typecheck and tests do not run automatically. Before finishing a task, run `pnpm check`.
 
 ## Improving these guidelines
 
@@ -86,4 +80,4 @@ When a user expresses dissatisfaction with an output or approach, consider wheth
 
 ## Git
 
-Git write operations (commit, push, add, checkout, merge, rebase, etc.) are performed by humans. Read-only commands (`git log`, `git diff`, `git status`, `git show`, etc.) are fine.
+Humans do git and `gh` write operations; hooks block them. Read-only commands are fine.

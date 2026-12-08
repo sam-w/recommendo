@@ -2,70 +2,25 @@
 
 > High-level design choices made by the user. One line each. Implementation detail and agent choices are not recorded here; Entire holds session context. Rules are in CLAUDE.md.
 
-- 2026-12-07: Host on Vercel; Svelte 5 + SvelteKit app whose server code calls the datastore directly (no separate API service).
-- 2026-12-07: Datastore is Turso (libSQL/SQLite).
-- 2026-12-07: Auth is Better Auth with Google sign-in only; auth tables live in our own database.
-- 2026-12-07: IaC is Pulumi in TypeScript.
-- 2026-12-07: No friend graph yet. Each user keeps one recommendations list; anyone with the URL can read it, writing needs sign-in.
-- 2026-12-07: Public lists are addressed by user handle (`/@handle`), not an unguessable link.
-- 2026-12-07: One list per user for now; multiple named lists may come later.
-- 2026-12-07: Each recommendation has kind, title, link and note, plus metadata (title, image) auto-fetched from the link. (superseded 2026-12-07)
-- 2026-12-07: Launch on the Vercel subdomain; custom domain later.
-- 2026-12-07: TV shows only to start: no content-type field. Each recommendation has title, link and note, plus metadata (title, image) auto-fetched from the link.
-- 2026-12-07: No design or layout work beyond the bare minimum until the data is in place; pages show data in the most basic, unformatted way. (superseded 2026-12-07)
-- 2026-12-07: Use TMDB as the TV show metadata source (sites like IMDb block link unfurling).
-- 2026-12-07: TMDB fills in missing show details, but details from a primary source win where they conflict. Primary sources are an explicit list: Netflix, Apple TV, Prime Video, Stan, ABC iview (Aus), HBO Max to start.
-- 2026-12-07: Users review and approve collected show details before anything is saved. For the description they choose between the primary source's text and TMDB's (the default follows the primary-source rule).
-- 2026-12-07: A user can recommend each show (by TMDB id) only once.
-- 2026-12-07: Users can edit a saved recommendation's note and description. The description can be re-picked from freshly fetched sources or written as free text, and free text is also an option when adding.
-- 2026-12-07: Each recommendation shows where to watch it in Australia (Australian services to start): free (including ad-supported) and subscription services only, no rent or buy.
-- 2026-12-07: Where-to-watch services come from TMDB (JustWatch data), with per-service deep links from Movie of the Night's Streaming Availability API.
-- 2026-12-07: Ad tiers and add-on channels (e.g. Netflix with Ads, Binge via Prime Video) are shown as their base service.
-- 2026-12-07: Data fetched from other services is cached in Turso, in a database separate from user data so it can be cleared safely; Vercel's caches lose entries, which would spend Movie of the Night quota.
-- 2026-12-07: Lists sort by most recently added (default) or by release date, newest first, using the show's first air date.
-- 2026-12-07: Lists can be grouped by service (free services included), genre or status; a show on several services or in several genres appears in each group.
-- 2026-12-07: Status groups are Ongoing, Ended and Cancelled, with Ended and Cancelled kept apart.
-- 2026-12-07: Start on UI design: a shared component library in `src/lib/ui` with a dev-only `/dev/ui` preview page, styled with Tailwind CSS.
-- 2026-12-07: Dark carnival theme: near-black background, flowing burgundy curtains framing the page, Recommend-o (a carnival fortune-telling machine) pictured at the top, and the list shown as a wooden billboard ringed with lightbulbs, each show a card on it.
-- 2026-12-07: Run in Sydney: Turso group in `aws-ap-southeast-2`, Vercel functions in `syd1`, close to Australian users.
-- 2026-12-07: The Vercel project is `recommend-o` (so `recommend-o.vercel.app`) on a personal Hobby account, deploying from `sam-w/recommendo`.
-- 2026-12-07: List cards have a dark mode that follows the device's light/dark setting by default; a toggle on the list overrides it and is remembered. (superseded 2026-12-07)
-- 2026-12-07: List cards have a dark mode that follows the device's light/dark setting by default; a subtle icon-only toggle in the footer overrides it and is remembered.
-- 2026-12-07: Fonts: playbill-style Rye for titles (a size larger on list cards); Fraunces serif for body text, chosen over a set of sans-serif and serif options.
-- 2026-12-07: Lists are grouped by service by default.
-- 2026-12-07: Service group headers show each service's official logo (from TMDB), tinted to the theme.
-- 2026-12-08: Marquee bulbs follow the card light/dark theme: always lit in light mode; in dark mode they chase, dimmed by 30%.
-- 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 10%, dims 10%, then settles. (superseded 2026-12-08)
-- 2026-12-08: In both themes each marquee bulb flickers at random about every 10s: if lit, it brightens 15%, dims 15%, then settles. (superseded 2026-12-08)
-- 2026-12-08: The billboard keeps its plain wood frame; to stop it looking washed out, bulb light multiplies with the surface it falls on and fades out within 80% of its earlier reach.
-- 2026-12-08: Curtains should look like real velvet, not flat vector art. They scroll with the page and are one screen tall, so they scroll fully out of view.
-- 2026-12-08: Curtains look aged (grain and patina), and below the tieback they sweep off the side of the screen rather than ending in a hem. They do not animate.
-- 2026-12-08: The top pelmet is a supplied swagged-velvet image rather than painted.
-- 2026-12-08: Page panels run most of the screen width (capped at 1152px) and pass behind the side curtains.
-- 2026-12-08: Side curtains match the pelmet: same crimson, and the tieback uses the pelmet's own rope and tassel.
-- 2026-12-08: Form fields follow the card light/dark theme.
-- 2026-12-08: Marquee bulbs flicker by half the ring: every other bulb (one half of the chase) brightens 15%, dims 15% and settles together, each half about every 10s, in both themes. Preferred over single bulbs once seen.
-- 2026-12-08: Users import their to-watch and watched/rated lists by downloading each streaming service's own data export and uploading it to recommendo; no Trakt or Younify. (superseded 2026-12-08)
-- 2026-12-08: Styling starts in Tailwind; a component's `<style>` block takes over where Tailwind stops being readable, typically for materials (gradients, shadows, textures).
-- 2026-12-08: Each user's shows are on one of two lists: To consume (not yet consumed) and Recommended (consumed and recommended). Everything saved before this is Recommended.
-- 2026-12-08: Each list is its own page: `/me` shows To consume and `/me/recommended` Recommended; `/@handle` shows Recommended and `/@handle/to-consume` To consume.
-- 2026-12-08: The add form has an "I've consumed it" checkbox, unticked by default on `/me`.
-- 2026-12-08: Recommended lists the most recently consumed first; To consume the most recently added first.
-- 2026-12-08: To consume cards have "Consumed and recommended" (moves it to Recommended) and "Consumed and didn't like" (deletes it), as well as Edit and Delete.
-- 2026-12-08: A show is on a user's lists at most once; adding to To consume something already Recommended gets a sassy reminder about the user's memory.
-- 2026-12-08: User-facing copy says "consume"/"consumed"/"to consume" instead of "watch"/"watched"/"to watch", and calls a list item "content"; the code keeps calling it a show, as other content types may come later. "Where to watch" (streaming services) is unchanged.
-- 2026-12-08: No importing from streaming services.
+- 2026-12-07: Stack: Svelte 5 + SvelteKit on Vercel, server code calling the datastore directly (no separate API service); Turso (libSQL/SQLite); Better Auth with Google sign-in only, auth tables in our own database; Pulumi in TypeScript.
+- 2026-12-07: Run in Sydney (Turso `aws-ap-southeast-2`, Vercel `syd1`) on the `recommend-o` Vercel project (personal Hobby account, deploying from `sam-w/recommendo`), at `recommend-o.vercel.app` until a custom domain comes later.
+- 2026-12-07: Show details come from TMDB (sites like IMDb block link unfurling); where they conflict, a primary source wins. Primary sources are an explicit list: Netflix, Apple TV, Prime Video, Stan, ABC iview (Aus), HBO Max to start.
+- 2026-12-07: Users approve fetched details before saving, choosing the description from the primary source, TMDB (default follows the primary-source rule) or free text. Note and description stay editable; the description can be re-picked from freshly fetched sources.
+- 2026-12-07: Where to watch shows Australian free (including ad-supported) and subscription services only, no rent or buy, from TMDB (JustWatch data) with per-service deep links from Movie of the Night's Streaming Availability API. Ad tiers and add-on channels show as their base service.
+- 2026-12-07: Data fetched from other services is cached in a Turso database separate from user data, so it can be cleared safely; Vercel's caches lose entries, which would spend Movie of the Night quota.
+- 2026-12-07: Lists group by service (default), genre or status; a show on several services or in several genres appears in each group. Status groups are Ongoing, Ended and Cancelled. Service headers show the service's official TMDB logo, tinted to the theme.
+- 2026-12-07: UI is a shared component library in `src/lib/ui` with a dev-only `/dev/ui` preview page.
+- 2026-12-07: Dark carnival theme: near-black background, burgundy velvet curtains framing the page, Recommend-o (a carnival fortune-telling machine) at the top, and the list as a wooden billboard ringed with lightbulbs, each show a card on it.
+- 2026-12-07: Fonts: playbill-style Rye for titles, Fraunces serif for body text.
+- 2026-12-08: Cards and form fields follow the device's light/dark setting by default; a subtle icon-only toggle in the footer overrides it and is remembered.
+- 2026-12-08: Curtains look like real aged velvet (grain and patina), not flat vector art. The pelmet is a supplied swagged-velvet image; the side curtains match its crimson, use its rope and tassel as tiebacks, and sweep off the side of the screen below them. Curtains are one screen tall, scroll with the page and don't animate; page panels pass behind them.
+- 2026-12-08: Marquee bulbs are always lit in light mode and chase, dimmed, in dark mode. In both, each half of the chase flickers together about every 10s (preferred over single bulbs once seen). Bulb light multiplies with the surface it falls on, so the plain wood billboard doesn't look washed out.
+- 2026-12-08: No friend graph yet. Each user has two lists, To consume and Recommended (consumed and recommended); anyone can read them, writing needs sign-in. Own lists are `/me` (To consume) and `/me/recommended`; public lists are by handle, `/@handle` (Recommended) and `/@handle/to-consume`, not unguessable links.
+- 2026-12-08: TV shows only to start (no content-type field). A show (by TMDB id) is on a user's lists at most once; adding to To consume something already Recommended gets a sassy reminder about the user's memory.
+- 2026-12-08: Recommended sorts most recently consumed first, To consume most recently added first; either can sort by first air date instead.
+- 2026-12-08: The add form has an "I've consumed it" checkbox, unticked by default on `/me`. To consume cards have "Consumed and recommended" (moves it to Recommended) and "Consumed and didn't like" (deletes it), as well as Edit and Delete.
+- 2026-12-08: User-facing copy says "consume"/"consumed"/"to consume" instead of "watch", and calls a list item "content"; the code keeps calling it a show, as other content types may come later. "Where to watch" is unchanged.
+- 2026-12-08: Viewers can hide streaming services for themselves only: from a group heading when grouped by service, unhidden in settings; saved to the account when signed in, otherwise a cookie. A hidden service's badges, group and content only on it are left out, and a panel at the bottom says `This user also has n pieces of content which are hidden because you don't like <service>`.
+- 2026-12-08: No importing from streaming services (no Trakt or Younify). Lists export as JSON and import from such a file on the settings page, to sync between environments.
 - 2026-12-08: Work happens on `main`, tested locally; preview-deploy sign-in (milestone 6) is parked.
-- 2026-12-08: Viewers can hide streaming services for themselves (it doesn't change what others see): a hidden service's badges and group are left out, and so is content only on it.
-- 2026-12-08: Hidden services are saved to the account when signed in, otherwise in a browser cookie.
-- 2026-12-08: A service is hidden from its group heading when the list is grouped by service, and unhidden in settings.
-- 2026-12-08: A panel at the bottom of a list says how much is hidden and why: "This user also has n items which are hidden because you don't like <service>". (superseded 2026-12-08)
-- 2026-12-08: Users can export their lists as JSON and import such a file, from a very subtle button in the `/me` footer, so lists can be synced between environments. (superseded 2026-12-08)
-- 2026-12-08: The hidden-content panel says "content", following the copy rule: "This user also has n pieces of content which are hidden because you don't like <service>".
-- 2026-12-08: Recommend-o isn't a link home on the user's own lists (`/me`).
-- 2026-12-08: List export and import live on the settings page, not the `/me` footer.
-- 2026-12-08: recommendo is an installable PWA, starting with offline read-only access and push notifications.
-- 2026-12-08: Offline reading covers only the signed-in user's own lists (To consume and Recommended).
-- 2026-12-08: The app icon is Recommend-o's face, cropped from his artwork.
-- 2026-12-08: What notifications are sent for comes later; for now only opt-in and a test notification.
-- 2026-12-08: Share target, app shortcuts, a share-my-list button and an icon badge are not adopted for now.
+- 2026-12-08: recommendo is an installable PWA with Recommend-o's face as its icon: offline read-only access to the signed-in user's own lists, and push notifications (only opt-in and a test notification until triggers are decided). Share target, app shortcuts, a share-my-list button and an icon badge are not adopted for now.
