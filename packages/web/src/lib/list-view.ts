@@ -1,11 +1,12 @@
 import sadClown from "#lib/assets/sad-clown.svg";
+import { CONTENT_KINDS, DEFAULT_KIND, contentKey, type ContentKind } from "#lib/content.ts";
 import type { Recommendation } from "#lib/server/recommendations.ts";
 import type { ShowDetails } from "#lib/server/shows/details.ts";
 import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
 
 export type Sort = "added" | "released";
 export type Grouping = "none" | "service" | "genre" | "status";
-export type View = { sort: Sort; group: Grouping };
+export type View = { kind: ContentKind; sort: Sort; group: Grouping };
 
 export const SORTS: { value: Sort; label: string }[] = [
   { value: "added", label: "Recently added" },
@@ -19,17 +20,28 @@ export const GROUPINGS: { value: Grouping; label: string }[] = [
   { value: "status", label: "Status" },
 ];
 
-const DEFAULT_VIEW: View = { sort: "added", group: "service" };
+/** The groupings that make sense for `kind`: movies have no Ongoing or Ended. */
+export function groupingsFor(kind: ContentKind): { value: Grouping; label: string }[] {
+  return kind === "movie" ? GROUPINGS.filter((option) => option.value !== "status") : GROUPINGS;
+}
 
-type Item = Pick<Recommendation, "tmdbId" | "firstAirDate">;
+const DEFAULT_VIEW: View = { kind: DEFAULT_KIND, sort: "added", group: "service" };
+
+type Item = Pick<Recommendation, "kind" | "tmdbId" | "releaseDate">;
 
 /** `icon` is a logo for the group, e.g. its service's. */
 export type ItemGroup<T> = { key: string; label: string; icon: string | null; items: T[] };
 
+/** Data about each show, by `contentKey`. */
 export type ShowData = {
-  availability: Record<number, Availability | null>;
-  details: Record<number, ShowDetails | null>;
+  availability: Record<string, Availability | null>;
+  details: Record<string, ShowDetails | null>;
 };
+
+/** The key for `item`'s data in `ShowData`, or null without a TMDB match. */
+export function showKey(item: Pick<Recommendation, "kind" | "tmdbId">): string | null {
+  return item.tmdbId === null ? null : contentKey(item.kind, item.tmdbId);
+}
 
 /** The signed-in user's list: To consume, or Recommended when `consumed`. */
 export function myListPath(consumed: boolean): string {
@@ -41,27 +53,40 @@ export function publicListPath(handle: string, consumed: boolean): string {
   return consumed ? `/@${handle}` : `/@${handle}/to-consume`;
 }
 
-/** The view chosen in the URL (`?sort=released&group=genre`); unknown values mean the default. */
+/**
+ * The view chosen in the URL (`?kind=movie&sort=released&group=genre`); unknown values, and
+ * groupings that don't suit the kind, mean the default.
+ */
 export function parseView(params: { get(name: string): string | null }): View {
+  const kind = CONTENT_KINDS.find((value) => value === params.get("kind"));
   const sort = SORTS.find((option) => option.value === params.get("sort"));
   const group = GROUPINGS.find((option) => option.value === params.get("group"));
-  return { sort: sort?.value ?? DEFAULT_VIEW.sort, group: group?.value ?? DEFAULT_VIEW.group };
+  return suited({
+    kind: kind ?? DEFAULT_VIEW.kind,
+    sort: sort?.value ?? DEFAULT_VIEW.sort,
+    group: group?.value ?? DEFAULT_VIEW.group,
+  });
+}
+
+function suited(view: View): View {
+  const fits = groupingsFor(view.kind).some((option) => option.value === view.group);
+  return fits ? view : { ...view, group: DEFAULT_VIEW.group };
 }
 
 /**
- * A link to the list at `url`, keeping its sort, grouping and open edit form (`?edit=<id>`) except
- * where `change` sets them; `edit: null` closes the form. Defaults and other parameters are left
- * out.
+ * A link to the list at `url`, keeping its kind, sort, grouping and open edit form (`?edit=<id>`)
+ * except where `change` sets them; `edit: null` closes the form. Defaults and other parameters are
+ * left out.
  */
 export function listHref(
   url: Pick<URL, "pathname" | "search">,
   change: Partial<View> & { edit?: string | null } = {},
 ): string {
   const current = new URLSearchParams(url.search);
-  const view = { ...parseView(current), ...change };
+  const view = suited({ ...parseView(current), ...change });
   const edit = change.edit === undefined ? current.get("edit") : change.edit;
   const params = new URLSearchParams();
-  for (const key of ["sort", "group"] as const) {
+  for (const key of ["kind", "sort", "group"] as const) {
     if (view[key] !== DEFAULT_VIEW[key]) params.set(key, view[key]);
   }
   if (edit) params.set("edit", edit);
@@ -69,13 +94,13 @@ export function listHref(
 }
 
 /**
- * `added` keeps the given order, which is newest first. `released` puts the latest first air
- * date first, shows without one last, and keeps the given order for ties.
+ * `added` keeps the given order, which is newest first. `released` puts the latest release date
+ * first, shows without one last, and keeps the given order for ties.
  */
 export function sortItems<T extends Item>(items: T[], sort: Sort): T[] {
   if (sort === "added") return items;
   // ISO dates compare correctly as strings.
-  return items.toSorted((a, b) => (b.firstAirDate ?? "").localeCompare(a.firstAirDate ?? ""));
+  return items.toSorted((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? ""));
 }
 
 /**
@@ -103,14 +128,14 @@ export function groupItems<T extends Item>(
 
 /** Each show's availability without the services in `hidden`. */
 export function withoutServices(
-  availability: Record<number, Availability | null>,
+  availability: Record<string, Availability | null>,
   hidden: string[],
-): Record<number, Availability | null> {
+): Record<string, Availability | null> {
   if (hidden.length === 0) return availability;
   const keep = (option: WatchOption) => !hidden.includes(option.serviceId);
   return Object.fromEntries(
-    Object.entries(availability).map(([tmdbId, where]) => [
-      tmdbId,
+    Object.entries(availability).map(([key, where]) => [
+      key,
       where && {
         ...where,
         free: where.free.filter(keep),
@@ -127,12 +152,13 @@ export function withoutServices(
  */
 export function splitHidden<T extends Item>(
   items: T[],
-  availability: Record<number, Availability | null>,
+  availability: Record<string, Availability | null>,
   hidden: string[],
 ): { visible: T[]; hidden: T[]; services: string[] } {
   const split = { visible: [] as T[], hidden: [] as T[], services: new Set<string>() };
   for (const item of items) {
-    const where = item.tmdbId === null ? null : availability[item.tmdbId];
+    const key = showKey(item);
+    const where = key === null ? null : availability[key];
     const options = where ? [...where.free, ...where.subscription] : [];
     if (options.length > 0 && options.every((option) => hidden.includes(option.serviceId))) {
       split.hidden.push(item);
@@ -183,10 +209,11 @@ function rank(key: string): number {
 
 function groupsFor(item: Item, grouping: Exclude<Grouping, "none">, data: ShowData): GroupKey[] {
   const unknown = [UNKNOWN[grouping]];
-  if (item.tmdbId === null) return unknown;
+  const key = showKey(item);
+  if (key === null) return unknown;
 
   if (grouping === "service") {
-    const where = data.availability[item.tmdbId];
+    const where = data.availability[key];
     if (!where) return unknown;
     const options = [...where.free, ...where.subscription];
     if (options.length === 0) return [NOT_STREAMING];
@@ -197,7 +224,7 @@ function groupsFor(item: Item, grouping: Exclude<Grouping, "none">, data: ShowDa
     }));
   }
 
-  const details = data.details[item.tmdbId];
+  const details = data.details[key];
   if (grouping === "genre") {
     if (!details || details.genres.length === 0) return unknown;
     return details.genres.map((genre) => ({ key: `genre:${genre}`, label: genre }));

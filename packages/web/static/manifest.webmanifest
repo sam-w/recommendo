@@ -2,7 +2,7 @@
   "id": "/",
   "name": "recommendo",
   "short_name": "recommendo",
-  "description": "Keep a list of shows to watch and share the ones you recommend.",
+  "description": "Keep a list of shows and movies to watch and share the ones you recommend.",
   "start_url": "/me",
   "scope": "/",
   "display": "standalone",

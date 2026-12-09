@@ -16,17 +16,27 @@ function fakeClient(status: number, body: unknown) {
 
 const service = (id: string) => ({ id, name: id, homePage: `https://${id}.example/` });
 
-describe("getTvLinks", () => {
-  it("asks for the show by TMDB id in one country, with the API key", async () => {
+describe("getLinks", () => {
+  it("asks for the series as a whole by TMDB id in one country, with the API key", async () => {
     const { client, requests } = fakeClient(200, { streamingOptions: { au: [] } });
 
-    await client.getTvLinks(87108, "au");
+    await client.getLinks("tv", 87108, "au");
 
     expect(requests).toEqual([
       {
         url: "https://api.movieofthenight.com/v4/shows/tv/87108?country=au&series_granularity=show",
         headers: { accept: "application/json", "x-api-key": "test-key" },
       },
+    ]);
+  });
+
+  it("asks for a movie by TMDB id", async () => {
+    const { client, requests } = fakeClient(200, { streamingOptions: { au: [] } });
+
+    await client.getLinks("movie", 438631, "au");
+
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://api.movieofthenight.com/v4/shows/movie/438631?country=au",
     ]);
   });
 
@@ -53,7 +63,7 @@ describe("getTvLinks", () => {
       },
     });
 
-    expect(await client.getTvLinks(87108, "au")).toEqual([
+    expect(await client.getLinks("tv", 87108, "au")).toEqual([
       {
         serviceId: "hbo",
         addonId: null,
@@ -78,18 +88,18 @@ describe("getTvLinks", () => {
   it("returns no links when the show isn't streaming in the country", async () => {
     const { client } = fakeClient(200, { streamingOptions: { us: [] } });
 
-    expect(await client.getTvLinks(87108, "au")).toEqual([]);
+    expect(await client.getLinks("tv", 87108, "au")).toEqual([]);
   });
 
   it("returns no links for a show MotN doesn't know", async () => {
     const { client } = fakeClient(404, { message: "Not Found" });
 
-    expect(await client.getTvLinks(1, "au")).toEqual([]);
+    expect(await client.getLinks("tv", 1, "au")).toEqual([]);
   });
 
   it("throws MotnError on other failures", async () => {
     const { client } = fakeClient(429, { message: "Too Many Requests" });
 
-    await expect(client.getTvLinks(87108, "au")).rejects.toEqual(new MotnError(429));
+    await expect(client.getLinks("tv", 87108, "au")).rejects.toEqual(new MotnError(429));
   });
 });

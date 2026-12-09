@@ -27,7 +27,6 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies }) => 
   ]);
   if (!profile) redirect(303, "/welcome");
   const editing = items.find((item) => item.id === url.searchParams.get("edit"));
-  const tmdbIds = items.map((item) => item.tmdbId);
   return {
     name: user.name,
     handle: profile.handle,
@@ -36,8 +35,8 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies }) => 
     hiddenServices,
     editingId: editing?.id ?? null,
     // Not awaited, so the page renders while these are fetched.
-    availability: whereToWatch(tmdbIds),
-    details: showDetails(tmdbIds),
+    availability: whereToWatch(items),
+    details: showDetails(items),
     descriptions: editing
       ? showLookupDeps
         ? lookUpDescriptions(editing, showLookupDeps)
@@ -70,12 +69,16 @@ export const actions = {
         url: text(form, "url"),
         description: text(form, "description"),
         imageUrl: text(form, "imageUrl"),
+        kind: text(form, "kind"),
         tmdbId: text(form, "tmdbId"),
-        firstAirDate: text(form, "firstAirDate"),
+        releaseDate: text(form, "releaseDate"),
       },
       { consumed },
     );
-    if (result.ok) return { added: result.recommendation.title, consumed };
+    if (result.ok) {
+      const { title, kind } = result.recommendation;
+      return { added: title, consumed, kind };
+    }
     return fail(result.reason === "duplicate" ? 409 : 400, { addFailed: result });
   },
 

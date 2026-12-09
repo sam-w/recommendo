@@ -15,7 +15,13 @@ describe("NotSaved", () => {
   it("links to the show already on this page's list", () => {
     const { body } = render(NotSaved, {
       props: {
-        failed: { ok: false, reason: "duplicate", existingId: "abc", existingConsumed: false },
+        failed: {
+          ok: false,
+          reason: "duplicate",
+          existingId: "abc",
+          existingConsumed: false,
+          existingKind: "tv",
+        },
       },
     });
     expect(body).toContain('Already on your To consume list: <a href="#abc">see it below</a>.');
@@ -24,7 +30,13 @@ describe("NotSaved", () => {
   it("links to the show on the other list", () => {
     const { body } = render(NotSaved, {
       props: {
-        failed: { ok: false, reason: "duplicate", existingId: "abc", existingConsumed: false },
+        failed: {
+          ok: false,
+          reason: "duplicate",
+          existingId: "abc",
+          existingConsumed: false,
+          existingKind: "tv",
+        },
         showingRecommended: true,
         addingConsumed: true,
       },
@@ -32,10 +44,33 @@ describe("NotSaved", () => {
     expect(body).toContain('Already on your To consume list: <a href="/me#abc">see it</a>.');
   });
 
+  it("links to the show among the other kind", () => {
+    const { body } = render(NotSaved, {
+      props: {
+        failed: {
+          ok: false,
+          reason: "duplicate",
+          existingId: "abc",
+          existingConsumed: false,
+          existingKind: "movie",
+        },
+      },
+    });
+    expect(body).toContain(
+      'Already on your To consume list: <a href="/me?kind=movie#abc">see it</a>.',
+    );
+  });
+
   it("teases the user for adding to To consume what they already recommend", () => {
     const { body } = render(NotSaved, {
       props: {
-        failed: { ok: false, reason: "duplicate", existingId: "abc", existingConsumed: true },
+        failed: {
+          ok: false,
+          reason: "duplicate",
+          existingId: "abc",
+          existingConsumed: true,
+          existingKind: "tv",
+        },
       },
     });
     expect(body).toContain(

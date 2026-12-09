@@ -14,6 +14,7 @@ What the code doesn't tell you: conventions, external constraints, operations an
 
 - libSQL enforces foreign keys by default (stock SQLite does not), so `cascade` works without a pragma.
 - `preferences` gets a new column for each new preference.
+- TMDB ids are only unique within a kind (TV or movie), so every key on one includes `kind`: the user database's unique index, the cache tables, and per-title maps (`contentKey`).
 - Multiple lists later: add a `list` table and backfill one default list per user; `/@handle` keeps pointing at the default list.
 
 ## External services

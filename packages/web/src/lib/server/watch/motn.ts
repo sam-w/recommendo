@@ -1,3 +1,5 @@
+import type { ContentKind } from "../../content";
+
 /** A link to watch a show, from Movie of the Night's Streaming Availability API. */
 export type MotnOption = {
   /** MotN's service id, e.g. `netflix`, `abciview`, `prime`. */
@@ -9,8 +11,8 @@ export type MotnOption = {
 };
 
 export type MotnClient = {
-  /** Free, subscription and add-on links in `country` (e.g. "au"); [] if MotN doesn't know the show. */
-  getTvLinks(tmdbId: number, country: string): Promise<MotnOption[]>;
+  /** Free, subscription and add-on links in `country` (e.g. "au"); [] if MotN doesn't know the title. */
+  getLinks(kind: ContentKind, tmdbId: number, country: string): Promise<MotnOption[]>;
 };
 
 export class MotnError extends Error {
@@ -35,10 +37,11 @@ export function createMotnClient(options: {
   const fetch = options.fetch ?? globalThis.fetch;
 
   return {
-    async getTvLinks(tmdbId, country) {
-      const url = new URL(`${API}/shows/tv/${tmdbId}`);
+    async getLinks(kind, tmdbId, country) {
+      const url = new URL(`${API}/shows/${kind}/${tmdbId}`);
       url.searchParams.set("country", country);
-      url.searchParams.set("series_granularity", "show");
+      // Links to the series as a whole, not to each season and episode.
+      if (kind === "tv") url.searchParams.set("series_granularity", "show");
       const response = await fetch(url.href, {
         headers: { accept: "application/json", "x-api-key": options.apiKey },
         signal: AbortSignal.timeout(options.timeoutMs ?? 5000),

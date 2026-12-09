@@ -1,5 +1,6 @@
 import type { BatchItem } from "drizzle-orm/batch";
 import { and, eq } from "drizzle-orm";
+import { DEFAULT_KIND, type ContentKind } from "../content";
 import type { DataContext } from "./context";
 import { recommendation } from "./db/schema";
 import {
@@ -10,7 +11,9 @@ import {
 
 /** Identifies an export file and its shape; bump `version` if the shape changes. */
 const FORMAT = "recommendo-lists";
-const VERSION = 1;
+const VERSION = 2;
+/** Version 1 files have no `kind` (everything is TV) and call `releaseDate` `firstAirDate`. */
+const READABLE_VERSIONS: unknown[] = [1, VERSION];
 const MAX_ITEMS = 5000;
 
 /** One show as exported. Dates are ISO 8601; `consumedAt` null means it's on To consume. */
@@ -20,8 +23,9 @@ export type ExportedItem = {
   url: string | null;
   description: string | null;
   imageUrl: string | null;
+  kind: ContentKind;
   tmdbId: number | null;
-  firstAirDate: string | null;
+  releaseDate: string | null;
   consumedAt: string | null;
   createdAt: string;
 };
@@ -51,8 +55,9 @@ export async function exportLists(ctx: DataContext, userId: string): Promise<Lis
       url: item.url,
       description: item.description,
       imageUrl: item.imageUrl,
+      kind: item.kind,
       tmdbId: item.tmdbId,
-      firstAirDate: item.firstAirDate,
+      releaseDate: item.releaseDate,
       consumedAt: item.consumedAt?.toISOString() ?? null,
       createdAt: item.createdAt.toISOString(),
     })),
@@ -60,8 +65,8 @@ export async function exportLists(ctx: DataContext, userId: string): Promise<Lis
 }
 
 /**
- * Merges an export into the user's lists. A show already on them (same TMDB id, or same title
- * when neither has one) takes the file's version; the rest are added; nothing is deleted. The
+ * Merges an export into the user's lists. A show already on them (same kind and TMDB id, or same
+ * title when neither has one) takes the file's version; the rest are added; nothing is deleted. The
  * whole file is checked before anything is written, and written in one batch.
  */
 export async function importLists(
@@ -70,14 +75,19 @@ export async function importLists(
   json: string,
 ): Promise<ImportResult> {
   const file = parseJson(json);
-  if (!isRecord(file) || file.format !== FORMAT || file.version !== VERSION) {
+  if (!isRecord(file) || file.format !== FORMAT || !READABLE_VERSIONS.includes(file.version)) {
     return { ok: false, reason: "unreadable" };
   }
   if (!Array.isArray(file.items)) return { ok: false, reason: "unreadable" };
   if (file.items.length > MAX_ITEMS) return { ok: false, reason: "too_many" };
 
   const existing = await ctx.db
-    .select({ id: recommendation.id, tmdbId: recommendation.tmdbId, title: recommendation.title })
+    .select({
+      id: recommendation.id,
+      kind: recommendation.kind,
+      tmdbId: recommendation.tmdbId,
+      title: recommendation.title,
+    })
     .from(recommendation)
     .where(eq(recommendation.userId, userId));
   const existingIds = new Map(existing.map((row) => [matchKey(row), row.id]));
@@ -88,7 +98,7 @@ export async function importLists(
   let added = 0;
 
   for (const [index, raw] of file.items.entries()) {
-    const item = parseItem(raw);
+    const item = parseItem(raw, file.version === 1);
     if (!item) {
       const title = isRecord(raw) && typeof raw.title === "string" ? raw.title : null;
       return { ok: false, reason: "invalid_item", index, title };
@@ -130,15 +140,20 @@ type ParsedItem = {
 };
 
 /** The item validated as if typed into the add form, or undefined if anything is wrong. */
-function parseItem(raw: unknown): ParsedItem | undefined {
+function parseItem(raw: unknown, version1: boolean): ParsedItem | undefined {
   if (!isRecord(raw)) return undefined;
-  const textFields = ["title", "note", "url", "description", "imageUrl", "firstAirDate"] as const;
+  const textFields = ["title", "note", "url", "description", "imageUrl", "kind"] as const;
   const input: RecommendationInput = {};
   for (const field of textFields) {
     const value = raw[field];
-    if (value !== undefined && value !== null && typeof value !== "string") return undefined;
+    if (!isOptionalText(value)) return undefined;
     input[field] = value;
   }
+  const releaseDate = version1 ? raw.firstAirDate : raw.releaseDate;
+  if (!isOptionalText(releaseDate)) return undefined;
+  input.releaseDate = releaseDate;
+  if (version1) input.kind = DEFAULT_KIND;
+
   const tmdbId = raw.tmdbId;
   if (tmdbId !== undefined && tmdbId !== null && typeof tmdbId !== "number") return undefined;
   input.tmdbId = tmdbId === undefined || tmdbId === null ? null : String(tmdbId);
@@ -151,8 +166,12 @@ function parseItem(raw: unknown): ParsedItem | undefined {
 }
 
 /** How an imported show is matched to one already on the user's lists. */
-function matchKey(item: { tmdbId: number | null; title: string }): string {
-  return item.tmdbId === null ? `title:${item.title}` : `tmdb:${item.tmdbId}`;
+function matchKey(item: { kind: ContentKind; tmdbId: number | null; title: string }): string {
+  return item.tmdbId === null ? `title:${item.title}` : `tmdb:${item.kind}:${item.tmdbId}`;
+}
+
+function isOptionalText(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || typeof value === "string";
 }
 
 const INVALID = Symbol("invalid");

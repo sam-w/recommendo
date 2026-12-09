@@ -7,13 +7,14 @@ import type { TmdbShow } from "./client";
 import { mergeShow } from "./merge";
 import { resolveShow, type TmdbShowLookup } from "./resolve";
 
-const tmdbShow = (tmdbId: number, name: string, firstAirDate: string): TmdbShow => ({
+const tmdbShow = (tmdbId: number, name: string, releaseDate: string): TmdbShow => ({
+  kind: "tv",
   tmdbId,
   name,
   originalName: name,
   overview: `TMDB overview of ${name}.`,
   posterUrl: `https://image.tmdb.org/t/p/w342/${tmdbId}.jpg`,
-  firstAirDate,
+  releaseDate,
   tmdbUrl: `https://www.themoviedb.org/tv/${tmdbId}`,
 });
 
@@ -102,8 +103,8 @@ const PAGES: Record<string, UnfurlMetadata> = {
 };
 
 const tmdb: TmdbShowLookup = {
-  searchTv: async (query) => TMDB_SEARCH[query] ?? [],
-  getTv: async () => undefined,
+  search: async (query) => TMDB_SEARCH[query] ?? [],
+  getShow: async () => undefined,
   findByImdbId: async () => undefined,
 };
 
@@ -143,7 +144,8 @@ describe("primary sources: page details win over TMDB, TMDB fills gaps", () => {
         ],
         imageUrl:
           "https://occ-0-4261-2567.1.nflxso.net/dnm/api/v6/6AYY37jfdO6hpXcMjf9Yu5cnmO0/AAAABUdHNHCAiXZtbCcAbmVIQk8l1aWwFQsT_6afx74YQpLfbl06Xbxf_wbdIHqBOLODMHBgzx7_aducu-95uk5xRIqZtEreowXVUBt3.jpg?r=eb2",
-        firstAirDate: "2016-07-15",
+        releaseDate: "2016-07-15",
+        kind: "tv",
         tmdbId: 66732,
         tmdbUrl: "https://www.themoviedb.org/tv/66732",
         from: { title: "page", overview: "page", imageUrl: "page" },
@@ -169,7 +171,8 @@ describe("primary sources: page details win over TMDB, TMDB fills gaps", () => {
           { from: "tmdb", text: "TMDB overview of Severance." },
         ],
         imageUrl: "https://is1-ssl.mzstatic.com/image/thumb/yLaIuyo68a7gtcjngkHQiQ/1200x675.jpg",
-        firstAirDate: "2022-02-17",
+        releaseDate: "2022-02-17",
+        kind: "tv",
         tmdbId: 95396,
         tmdbUrl: "https://www.themoviedb.org/tv/95396",
         from: { title: "page", overview: "page", imageUrl: "page" },
@@ -194,7 +197,8 @@ describe("primary sources: page details win over TMDB, TMDB fills gaps", () => {
         ],
         imageUrl:
           "https://m.media-amazon.com/images/S/pv-target-images/df1ffa967958ef4dd1d5794d239efd1c0273c02342042f50faad3cd22bc27025.jpg",
-        firstAirDate: "2019-07-25",
+        releaseDate: "2019-07-25",
+        kind: "tv",
         tmdbId: 76479,
         tmdbUrl: "https://www.themoviedb.org/tv/76479",
         from: { title: "page", overview: "page", imageUrl: "page" },
@@ -218,7 +222,8 @@ describe("primary sources: page details win over TMDB, TMDB fills gaps", () => {
           { from: "tmdb", text: "TMDB overview of Bump." },
         ],
         imageUrl: "https://image.tmdb.org/t/p/w342/97180.jpg",
-        firstAirDate: "2021-01-01",
+        releaseDate: "2021-01-01",
+        kind: "tv",
         tmdbId: 97180,
         tmdbUrl: "https://www.themoviedb.org/tv/97180",
         from: { title: "page", overview: "page", imageUrl: "tmdb" },
@@ -242,7 +247,8 @@ describe("primary sources: page details win over TMDB, TMDB fills gaps", () => {
           { from: "tmdb", text: "TMDB overview of Bluey." },
         ],
         imageUrl: "https://cdn.iview.abc.net.au/thumbs/1200/ch/CH1702Q_60753d79d7c4d_1920.jpg",
-        firstAirDate: "2018-10-01",
+        releaseDate: "2018-10-01",
+        kind: "tv",
         tmdbId: 82728,
         tmdbUrl: "https://www.themoviedb.org/tv/82728",
         from: { title: "page", overview: "page", imageUrl: "page" },
@@ -271,7 +277,8 @@ describe("primary sources: page details win over TMDB, TMDB fills gaps", () => {
         ],
         imageUrl:
           "https://beam-images.warnermediacdn.com/BEAM_LWM_DELIVERABLES/93ba22b1-833e-47ba-ae94-8ee7b9eefa9a/ee33a145-b784-4b28-91da-f892f45b0fde?w=500",
-        firstAirDate: "2023-01-15",
+        releaseDate: "2023-01-15",
+        kind: "tv",
         tmdbId: 100088,
         tmdbUrl: "https://www.themoviedb.org/tv/100088",
         from: { title: "page", overview: "page", imageUrl: "page" },
@@ -296,7 +303,8 @@ describe("other sources", () => {
           },
         ],
         imageUrl: "https://image.tmdb.org/t/p/w342/95396.jpg",
-        firstAirDate: "2022-02-17",
+        releaseDate: "2022-02-17",
+        kind: "tv",
         tmdbId: 95396,
         tmdbUrl: "https://www.themoviedb.org/tv/95396",
         from: { title: "tmdb", overview: "tmdb", imageUrl: "tmdb" },
@@ -321,7 +329,8 @@ describe("mergeShow", () => {
       ],
       imageUrl:
         "https://occ-0-4261-2567.1.nflxso.net/dnm/api/v6/6AYY37jfdO6hpXcMjf9Yu5cnmO0/AAAABUdHNHCAiXZtbCcAbmVIQk8l1aWwFQsT_6afx74YQpLfbl06Xbxf_wbdIHqBOLODMHBgzx7_aducu-95uk5xRIqZtEreowXVUBt3.jpg?r=eb2",
-      firstAirDate: null,
+      releaseDate: null,
+      kind: null,
       tmdbId: null,
       tmdbUrl: null,
       from: { title: "page", overview: "page", imageUrl: "page" },
@@ -334,7 +343,8 @@ describe("mergeShow", () => {
       overview: "TMDB overview of Severance.",
       overviewChoices: [{ from: "tmdb", text: "TMDB overview of Severance." }],
       imageUrl: "https://image.tmdb.org/t/p/w342/95396.jpg",
-      firstAirDate: "2022-02-17",
+      releaseDate: "2022-02-17",
+      kind: "tv",
       tmdbId: 95396,
       tmdbUrl: "https://www.themoviedb.org/tv/95396",
       from: { title: "tmdb", overview: "tmdb", imageUrl: "tmdb" },

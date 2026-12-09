@@ -12,13 +12,34 @@ const severanceJson = {
 };
 
 const severance = {
+  kind: "tv",
   tmdbId: 95396,
   name: "Severance",
   originalName: "Severance",
   overview: "Mark leads a team of office workers whose memories have been surgically divided.",
   posterUrl: "https://image.tmdb.org/t/p/w342/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
-  firstAirDate: "2022-02-17",
+  releaseDate: "2022-02-17",
   tmdbUrl: "https://www.themoviedb.org/tv/95396",
+};
+
+const duneJson = {
+  id: 438631,
+  title: "Dune",
+  original_title: "Dune",
+  overview: "Paul Atreides, a brilliant and gifted young man born into a great destiny.",
+  poster_path: "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg",
+  release_date: "2021-09-15",
+};
+
+const dune = {
+  kind: "movie",
+  tmdbId: 438631,
+  name: "Dune",
+  originalName: "Dune",
+  overview: "Paul Atreides, a brilliant and gifted young man born into a great destiny.",
+  posterUrl: "https://image.tmdb.org/t/p/w342/d5NXSklXo0qyIYkgV94XAgMIckC.jpg",
+  releaseDate: "2021-09-15",
+  tmdbUrl: "https://www.themoviedb.org/movie/438631",
 };
 
 /** Answers every request with `status` and `body`, recording the URLs and headers sent. */
@@ -34,14 +55,16 @@ function fakeClient(status: number, body: unknown) {
   return { client, requests };
 }
 
-describe("searchTv", () => {
-  it("sends the query with the bearer token and maps results", async () => {
+describe("search", () => {
+  it("sends the query with the bearer token and maps TV and movie results in TMDB's order", async () => {
     const { client, requests } = fakeClient(200, {
       page: 1,
       results: [
-        severanceJson,
+        { ...duneJson, media_type: "movie" },
+        { ...severanceJson, media_type: "tv" },
         {
           id: 1,
+          media_type: "tv",
           name: "Severance Pay",
           original_name: "Severance Pay",
           overview: "",
@@ -51,57 +74,82 @@ describe("searchTv", () => {
       ],
     });
 
-    expect(await client.searchTv("severance")).toEqual([
+    expect(await client.search("severance")).toEqual([
+      dune,
       severance,
       {
+        kind: "tv",
         tmdbId: 1,
         name: "Severance Pay",
         originalName: "Severance Pay",
         overview: null,
         posterUrl: null,
-        firstAirDate: null,
+        releaseDate: null,
         tmdbUrl: "https://www.themoviedb.org/tv/1",
       },
     ]);
     expect(requests).toEqual([
       {
-        url: "https://api.themoviedb.org/3/search/tv?language=en-US&query=severance&include_adult=false&page=1",
+        url: "https://api.themoviedb.org/3/search/multi?language=en-US&query=severance&include_adult=false&page=1",
         headers: { accept: "application/json", authorization: "Bearer test-token" },
       },
     ]);
   });
 
-  it("returns at most 5 results and skips malformed ones", async () => {
+  it("leaves out people", async () => {
+    const { client } = fakeClient(200, {
+      results: [
+        { id: 1, media_type: "person", name: "Adam Scott" },
+        { ...severanceJson, media_type: "tv" },
+      ],
+    });
+
+    expect(await client.search("adam scott")).toEqual([severance]);
+  });
+
+  it("returns at most 8 results and skips malformed ones", async () => {
     const results = [
-      { id: "not-a-number", name: "Bad" },
-      ...Array.from({ length: 7 }, (_, i) => ({ id: i, name: `Show ${i}` })),
+      { id: "not-a-number", media_type: "tv", name: "Bad" },
+      { id: 100, media_type: "movie", name: "A movie needs a title" },
+      ...Array.from({ length: 9 }, (_, i) => ({ id: i, media_type: "tv", name: `Show ${i}` })),
     ];
     const { client } = fakeClient(200, { results });
 
-    expect((await client.searchTv("show")).map((show) => show.tmdbId)).toEqual([0, 1, 2, 3, 4]);
+    expect((await client.search("show")).map((show) => show.tmdbId)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7,
+    ]);
   });
 
   it("throws TmdbError on a failed request", async () => {
     const { client } = fakeClient(401, { status_code: 7, status_message: "Invalid API key" });
 
-    await expect(client.searchTv("severance")).rejects.toThrow(new TmdbError(401));
+    await expect(client.search("severance")).rejects.toThrow(new TmdbError(401));
   });
 });
 
-describe("getTv", () => {
-  it("fetches a show by id", async () => {
+describe("getShow", () => {
+  it("fetches a series by id", async () => {
     const { client, requests } = fakeClient(200, { ...severanceJson, number_of_seasons: 2 });
 
-    expect(await client.getTv(95396)).toEqual(severance);
+    expect(await client.getShow("tv", 95396)).toEqual(severance);
     expect(requests.map((request) => request.url)).toEqual([
       "https://api.themoviedb.org/3/tv/95396?language=en-US",
+    ]);
+  });
+
+  it("fetches a movie by id", async () => {
+    const { client, requests } = fakeClient(200, { ...duneJson, runtime: 155 });
+
+    expect(await client.getShow("movie", 438631)).toEqual(dune);
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://api.themoviedb.org/3/movie/438631?language=en-US",
     ]);
   });
 
   it("returns undefined for an unknown id", async () => {
     const { client } = fakeClient(404, { status_code: 34 });
 
-    expect(await client.getTv(999_999_999)).toBeUndefined();
+    expect(await client.getShow("tv", 999_999_999)).toBeUndefined();
   });
 });
 
@@ -119,13 +167,20 @@ describe("findByImdbId", () => {
     ]);
   });
 
-  it("returns undefined when the IMDb id is not a TV show", async () => {
+  it("returns the movie result for an IMDb id", async () => {
+    const { client } = fakeClient(200, { movie_results: [duneJson], tv_results: [] });
+
+    expect(await client.findByImdbId("tt1160419")).toEqual(dune);
+  });
+
+  it("returns undefined when the IMDb id is neither a series nor a movie", async () => {
     const { client } = fakeClient(200, {
-      movie_results: [{ id: 1, title: "A film" }],
+      movie_results: [],
       tv_results: [],
+      person_results: [{ id: 1, name: "Adam Scott" }],
     });
 
-    expect(await client.findByImdbId("tt0111161")).toBeUndefined();
+    expect(await client.findByImdbId("nm0778413")).toBeUndefined();
   });
 });
 
@@ -154,7 +209,7 @@ describe("getWatchProviders", () => {
       },
     });
 
-    expect(await client.getWatchProviders(87108, "AU")).toEqual({
+    expect(await client.getWatchProviders("tv", 87108, "AU")).toEqual({
       link: "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=AU",
       offers: [
         { providerId: 1899, name: "HBO Max", type: "flatrate", priority: 92 },
@@ -174,7 +229,7 @@ describe("getWatchProviders", () => {
       results: { US: { link: "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=US" } },
     });
 
-    expect(await client.getWatchProviders(87108, "AU")).toEqual({ link: null, offers: [] });
+    expect(await client.getWatchProviders("tv", 87108, "AU")).toEqual({ link: null, offers: [] });
   });
 
   it("skips malformed providers", async () => {
@@ -183,20 +238,29 @@ describe("getWatchProviders", () => {
       results: { AU: { flatrate: [{ provider_id: "8" }, provider(8, "Netflix", 1)] } },
     });
 
-    expect(await client.getWatchProviders(87108, "AU")).toEqual({
+    expect(await client.getWatchProviders("tv", 87108, "AU")).toEqual({
       link: null,
       offers: [{ providerId: 8, name: "Netflix", type: "flatrate", priority: 1 }],
     });
   });
 
+  it("asks for a movie's providers", async () => {
+    const { client, requests } = fakeClient(200, { id: 438631, results: {} });
+
+    await client.getWatchProviders("movie", 438631, "AU");
+    expect(requests[0]?.url).toBe(
+      "https://api.themoviedb.org/3/movie/438631/watch/providers?language=en-US",
+    );
+  });
+
   it("returns undefined for an unknown show", async () => {
     const { client } = fakeClient(404, { success: false });
 
-    expect(await client.getWatchProviders(1, "AU")).toBeUndefined();
+    expect(await client.getWatchProviders("tv", 1, "AU")).toBeUndefined();
   });
 });
 
-describe("getTvDetails", () => {
+describe("getDetails", () => {
   it("reads genre names and status", async () => {
     const { client, requests } = fakeClient(200, {
       ...severanceJson,
@@ -209,7 +273,7 @@ describe("getTvDetails", () => {
       ],
     });
 
-    expect(await client.getTvDetails(95396)).toEqual({
+    expect(await client.getDetails("tv", 95396)).toEqual({
       genres: ["Drama", "Mystery", "Sci-Fi & Fantasy"],
       status: "Returning Series",
     });
@@ -218,15 +282,31 @@ describe("getTvDetails", () => {
     ]);
   });
 
+  it("reads a movie's genres and status", async () => {
+    const { client, requests } = fakeClient(200, {
+      ...duneJson,
+      status: "Released",
+      genres: [{ id: 878, name: "Science Fiction" }],
+    });
+
+    expect(await client.getDetails("movie", 438631)).toEqual({
+      genres: ["Science Fiction"],
+      status: "Released",
+    });
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://api.themoviedb.org/3/movie/438631?language=en-US",
+    ]);
+  });
+
   it("returns no genres and a null status when TMDB has none", async () => {
     const { client } = fakeClient(200, { id: 1, name: "Bare" });
 
-    expect(await client.getTvDetails(1)).toEqual({ genres: [], status: null });
+    expect(await client.getDetails("tv", 1)).toEqual({ genres: [], status: null });
   });
 
   it("returns undefined for an unknown show", async () => {
     const { client } = fakeClient(404, { status_code: 34 });
 
-    expect(await client.getTvDetails(999_999_999)).toBeUndefined();
+    expect(await client.getDetails("tv", 999_999_999)).toBeUndefined();
   });
 });

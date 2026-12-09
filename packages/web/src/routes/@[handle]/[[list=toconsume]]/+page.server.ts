@@ -13,13 +13,12 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
     viewerHiddenServices(data, { locals, cookies }),
   ]);
   if (!list) error(404, "No one has that handle");
-  const tmdbIds = list.items.map((item) => item.tmdbId);
   // Not awaited, so the list renders while these are fetched.
   return {
     list,
     consumed,
     hiddenServices,
-    availability: whereToWatch(tmdbIds),
-    details: showDetails(tmdbIds),
+    availability: whereToWatch(list.items),
+    details: showDetails(list.items),
   };
 };

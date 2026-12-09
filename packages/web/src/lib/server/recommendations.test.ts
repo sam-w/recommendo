@@ -25,8 +25,9 @@ const severance = {
   note: "Go in knowing nothing.",
   imageUrl: "https://images.example.com/severance.jpg",
   description: "Mark leads a team of office workers whose memories have been surgically divided.",
+  kind: "tv",
   tmdbId: 95396,
-  firstAirDate: "2022-02-17",
+  releaseDate: "2022-02-17",
 };
 
 beforeEach(async () => {
@@ -48,8 +49,9 @@ describe("createRecommendation", () => {
         service: null,
         description:
           "Mark leads a team of office workers whose memories have been surgically divided.",
+        kind: "tv",
         tmdbId: 95396,
-        firstAirDate: "2022-02-17",
+        releaseDate: "2022-02-17",
         consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -66,7 +68,7 @@ describe("createRecommendation", () => {
         imageUrl: "",
         description: "  ",
         tmdbId: "",
-        firstAirDate: "",
+        releaseDate: "",
       }),
     ).toEqual({
       ok: true,
@@ -78,8 +80,9 @@ describe("createRecommendation", () => {
         imageUrl: null,
         service: "apple-tv",
         description: null,
+        kind: "tv",
         tmdbId: null,
-        firstAirDate: null,
+        releaseDate: null,
         consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -95,8 +98,9 @@ describe("createRecommendation", () => {
         note: "x".repeat(2001),
         imageUrl: "not a url",
         description: "x".repeat(4001),
+        kind: "podcast",
         tmdbId: "12abc",
-        firstAirDate: "2022-02-30",
+        releaseDate: "2022-02-30",
       }),
     ).toEqual({
       ok: false,
@@ -107,8 +111,9 @@ describe("createRecommendation", () => {
         note: "too_long",
         imageUrl: "invalid",
         description: "too_long",
+        kind: "invalid",
         tmdbId: "invalid",
-        firstAirDate: "invalid",
+        releaseDate: "invalid",
       },
     });
     expect(await listRecommendations(ctx, "user-a")).toEqual([]);
@@ -162,7 +167,7 @@ describe("database constraints", () => {
     });
   });
 
-  it("rejects a second row for the same user and TMDB show written without the app", async () => {
+  it("rejects a second row for the same user, kind and TMDB id written without the app", async () => {
     const row = {
       userId: "user-a",
       title: "Severance",
@@ -177,7 +182,7 @@ describe("database constraints", () => {
     ).rejects.toMatchObject({
       cause: {
         message:
-          "SQLITE_CONSTRAINT: UNIQUE constraint failed: recommendation.user_id, recommendation.tmdb_id",
+          "SQLITE_CONSTRAINT: UNIQUE constraint failed: recommendation.user_id, recommendation.kind, recommendation.tmdb_id",
       },
     });
   });
@@ -208,8 +213,9 @@ describe("listRecommendations", () => {
         imageUrl: null,
         service: null,
         description: null,
+        kind: "tv",
         tmdbId: null,
-        firstAirDate: null,
+        releaseDate: null,
         consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:02.000Z"),
         updatedAt: new Date("2026-01-01T00:00:02.000Z"),
@@ -222,8 +228,9 @@ describe("listRecommendations", () => {
         imageUrl: null,
         service: null,
         description: null,
+        kind: "tv",
         tmdbId: null,
-        firstAirDate: null,
+        releaseDate: null,
         consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -301,8 +308,9 @@ describe("updateRecommendation", () => {
         imageUrl: null,
         service: null,
         description: null,
+        kind: "tv",
         tmdbId: null,
-        firstAirDate: null,
+        releaseDate: null,
         consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:01.000Z"),
@@ -327,8 +335,9 @@ describe("updateRecommendation", () => {
         service: null,
         description:
           "Mark leads a team of office workers whose memories have been surgically divided.",
+        kind: "tv",
         tmdbId: 95396,
-        firstAirDate: "2022-02-17",
+        releaseDate: "2022-02-17",
         consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -373,8 +382,9 @@ describe("updateNoteAndDescription", () => {
         imageUrl: "https://images.example.com/severance.jpg",
         service: null,
         description: "My own summary.",
+        kind: "tv",
         tmdbId: 95396,
-        firstAirDate: "2022-02-17",
+        releaseDate: "2022-02-17",
         consumedAt: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:01.000Z"),
@@ -464,8 +474,9 @@ describe("getPublicList", () => {
           service: null,
           description:
             "Mark leads a team of office workers whose memories have been surgically divided.",
+          kind: "tv",
           tmdbId: 95396,
-          firstAirDate: "2022-02-17",
+          releaseDate: "2022-02-17",
           consumedAt: null,
           createdAt: new Date("2026-01-01T00:00:01.000Z"),
           updatedAt: new Date("2026-01-01T00:00:01.000Z"),
@@ -531,7 +542,13 @@ describe("one recommendation per show", () => {
 
     expect(
       await createRecommendation(ctx, "user-a", { title: "Severance again", tmdbId: "95396" }),
-    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1", existingConsumed: false });
+    ).toEqual({
+      ok: false,
+      reason: "duplicate",
+      existingId: "id-1",
+      existingConsumed: false,
+      existingKind: "tv",
+    });
     expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
   });
 
@@ -543,6 +560,7 @@ describe("one recommendation per show", () => {
       reason: "duplicate",
       existingId: "id-1",
       existingConsumed: true,
+      existingKind: "tv",
     });
   });
 
@@ -555,9 +573,41 @@ describe("one recommendation per show", () => {
 
     expect(results.map((result) => (result.ok ? result.recommendation.id : result))).toEqual([
       "id-1",
-      { ok: false, reason: "duplicate", existingId: "id-1", existingConsumed: false },
+      {
+        ok: false,
+        reason: "duplicate",
+        existingId: "id-1",
+        existingConsumed: false,
+        existingKind: "tv",
+      },
     ]);
     expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
+  });
+
+  it("lets a series and a movie with the same TMDB id both be on the list", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    const result = await createRecommendation(ctx, "user-a", {
+      title: "A movie",
+      kind: "movie",
+      tmdbId: "95396",
+    });
+
+    expect(result.ok && result.recommendation.kind).toBe("movie");
+    expect(await listRecommendations(ctx, "user-a")).toHaveLength(2);
+  });
+
+  it("reports the kind of the item already on the list", async () => {
+    const dune = { title: "Dune", kind: "movie", tmdbId: 438631 };
+    await createRecommendation(ctx, "user-a", dune);
+
+    expect(await createRecommendation(ctx, "user-a", dune)).toEqual({
+      ok: false,
+      reason: "duplicate",
+      existingId: "id-1",
+      existingConsumed: false,
+      existingKind: "movie",
+    });
   });
 
   it("lets different users recommend the same show", async () => {
@@ -581,7 +631,13 @@ describe("one recommendation per show", () => {
 
     expect(
       await updateRecommendation(ctx, "user-a", "id-2", { title: "Severance", tmdbId: 95396 }),
-    ).toEqual({ ok: false, reason: "duplicate", existingId: "id-1", existingConsumed: false });
+    ).toEqual({
+      ok: false,
+      reason: "duplicate",
+      existingId: "id-1",
+      existingConsumed: false,
+      existingKind: "tv",
+    });
   });
 
   it("lets an item be re-saved with its own TMDB id", async () => {

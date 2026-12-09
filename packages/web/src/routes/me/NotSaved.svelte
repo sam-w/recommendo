@@ -3,18 +3,22 @@
   Why a recommendation wasn't saved, in the form's words.
 -->
 <script lang="ts">
-  import { myListPath } from "#lib/list-view.ts";
+  import { DEFAULT_KIND, type ContentKind } from "#lib/content.ts";
+  import { listHref, myListPath } from "#lib/list-view.ts";
   import type { FieldError, FieldErrors, SaveResult } from "#lib/server/recommendations.ts";
   import { Notice } from "#lib/ui/index.ts";
 
   let {
     failed,
     showingRecommended = false,
+    showingKind = DEFAULT_KIND,
     addingConsumed = showingRecommended,
   }: {
     failed: Extract<SaveResult, { ok: false }>;
     /** Whether this page shows Recommended rather than To consume. */
     showingRecommended?: boolean;
+    /** The kind this page shows. */
+    showingKind?: ContentKind;
     /** Whether the save was for Recommended. */
     addingConsumed?: boolean;
   } = $props();
@@ -26,8 +30,9 @@
     description: "the description",
     note: "the note",
     imageUrl: "the poster",
+    kind: "whether it's TV or a movie",
     tmdbId: "the TMDB id",
-    firstAirDate: "the first air date",
+    releaseDate: "the release date",
   } satisfies Record<keyof FieldErrors, string>;
 
   const PROBLEMS = {
@@ -48,8 +53,10 @@
 
 <Notice tone="error">
   {#if failed.reason === "duplicate"}
-    {@const here = failed.existingConsumed === showingRecommended}
-    {@const href = `${here ? "" : myListPath(failed.existingConsumed)}#${failed.existingId}`}
+    {@const here =
+      failed.existingConsumed === showingRecommended && failed.existingKind === showingKind}
+    {@const list = { pathname: myListPath(failed.existingConsumed), search: "" }}
+    {@const href = `${here ? "" : listHref(list, { kind: failed.existingKind })}#${failed.existingId}`}
     {#if failed.existingConsumed && !addingConsumed}
       Memory like a goldfish? You already consumed this and recommended it: <a {href}>see it</a>.
     {:else}

@@ -1,30 +1,32 @@
 import { describe, expect, it } from "vitest";
+import type { ContentRef } from "../../content";
 import { openCacheDb } from "../cache/client";
 import { tmdbShowDetails } from "../cache/schema";
 import type { TmdbShowDetails } from "../tmdb/client";
 import { getShowDetails, type ShowDetailsDeps } from "./details";
 
-const CHERNOBYL = 87108;
-const SILO = 125988;
+const CHERNOBYL: ContentRef = { kind: "tv", tmdbId: 87108 };
+const SILO: ContentRef = { kind: "tv", tmdbId: 125988 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const chernobyl: TmdbShowDetails = { genres: ["Drama"], status: "Ended" };
 
 /**
- * A cache database in memory, a fake TMDB client serving `details` by id (edit it between calls),
- * a clock starting 2026-01-01T00:00:00Z that tests move forward, and a record of TMDB calls.
+ * A cache database in memory, a fake TMDB client serving `details` by `contentKey` (edit it
+ * between calls), a clock starting 2026-01-01T00:00:00Z that tests move forward, and a record of
+ * TMDB calls.
  */
 async function setUp() {
-  const details = new Map<number, TmdbShowDetails | Error>();
-  const calls: number[] = [];
+  const details = new Map<string, TmdbShowDetails | Error>();
+  const calls: string[] = [];
   const clock = { now: Date.UTC(2026, 0, 1) };
   const deps: ShowDetailsDeps = {
     cache: await openCacheDb(":memory:"),
     now: () => new Date(clock.now),
     tmdb: {
-      getTvDetails: async (id) => {
-        calls.push(id);
-        const result = details.get(id);
+      getDetails: async (kind, id) => {
+        calls.push(`${kind}:${id}`);
+        const result = details.get(`${kind}:${id}`);
         if (result instanceof Error) throw result;
         return result;
       },
@@ -36,78 +38,99 @@ async function setUp() {
 describe("getShowDetails", () => {
   it("fetches each show once and caches it", async () => {
     const { deps, details, calls } = await setUp();
-    details.set(CHERNOBYL, chernobyl);
-    details.set(SILO, { genres: ["Drama", "Sci-Fi & Fantasy"], status: "Returning Series" });
+    details.set("tv:87108", chernobyl);
+    details.set("tv:125988", { genres: ["Drama", "Sci-Fi & Fantasy"], status: "Returning Series" });
 
     expect(await getShowDetails(deps, [CHERNOBYL, SILO, CHERNOBYL])).toEqual({
-      [CHERNOBYL]: { genres: ["Drama"], status: "Ended" },
-      [SILO]: { genres: ["Drama", "Sci-Fi & Fantasy"], status: "Returning Series" },
+      "tv:87108": { genres: ["Drama"], status: "Ended" },
+      "tv:125988": { genres: ["Drama", "Sci-Fi & Fantasy"], status: "Returning Series" },
     });
-    expect(calls).toEqual([CHERNOBYL, SILO]);
+    expect(calls).toEqual(["tv:87108", "tv:125988"]);
   });
 
   it("serves data under 7 days old from the cache", async () => {
     const { deps, details, calls, clock } = await setUp();
-    details.set(CHERNOBYL, chernobyl);
+    details.set("tv:87108", chernobyl);
     await getShowDetails(deps, [CHERNOBYL]);
-    details.set(CHERNOBYL, { genres: ["Drama", "History"], status: "Ended" });
+    details.set("tv:87108", { genres: ["Drama", "History"], status: "Ended" });
     clock.now += 7 * DAY_MS - 1;
 
     expect(await getShowDetails(deps, [CHERNOBYL])).toEqual({
-      [CHERNOBYL]: { genres: ["Drama"], status: "Ended" },
+      "tv:87108": { genres: ["Drama"], status: "Ended" },
     });
-    expect(calls).toEqual([CHERNOBYL]);
+    expect(calls).toEqual(["tv:87108"]);
   });
 
   it("refetches data 7 days old", async () => {
     const { deps, details, calls, clock } = await setUp();
-    details.set(CHERNOBYL, chernobyl);
+    details.set("tv:87108", chernobyl);
     await getShowDetails(deps, [CHERNOBYL]);
-    details.set(CHERNOBYL, { genres: ["Drama", "History"], status: "Ended" });
+    details.set("tv:87108", { genres: ["Drama", "History"], status: "Ended" });
     clock.now += 7 * DAY_MS;
 
     expect(await getShowDetails(deps, [CHERNOBYL])).toEqual({
-      [CHERNOBYL]: { genres: ["Drama", "History"], status: "Ended" },
+      "tv:87108": { genres: ["Drama", "History"], status: "Ended" },
     });
-    expect(calls).toEqual([CHERNOBYL, CHERNOBYL]);
+    expect(calls).toEqual(["tv:87108", "tv:87108"]);
   });
 
   it("keeps the cached data when a refresh fails", async () => {
     const { deps, details, clock } = await setUp();
-    details.set(CHERNOBYL, chernobyl);
+    details.set("tv:87108", chernobyl);
     await getShowDetails(deps, [CHERNOBYL]);
-    details.set(CHERNOBYL, new Error("TMDB is down"));
+    details.set("tv:87108", new Error("TMDB is down"));
     clock.now += 8 * DAY_MS;
 
     expect(await getShowDetails(deps, [CHERNOBYL])).toEqual({
-      [CHERNOBYL]: { genres: ["Drama"], status: "Ended" },
+      "tv:87108": { genres: ["Drama"], status: "Ended" },
     });
   });
 
   it("returns null for a show never fetched successfully", async () => {
     const { deps, details } = await setUp();
-    details.set(SILO, new Error("TMDB is down"));
+    details.set("tv:125988", new Error("TMDB is down"));
 
-    expect(await getShowDetails(deps, [SILO])).toEqual({ [SILO]: null });
+    expect(await getShowDetails(deps, [SILO])).toEqual({ "tv:125988": null });
   });
 
   it("caches a show TMDB doesn't know as having no genres or status", async () => {
     const { deps, calls } = await setUp();
 
-    expect(await getShowDetails(deps, [1])).toEqual({ 1: { genres: [], status: null } });
-    expect(await getShowDetails(deps, [1])).toEqual({ 1: { genres: [], status: null } });
-    expect(calls).toEqual([1]);
+    const unknown: ContentRef = { kind: "tv", tmdbId: 1 };
+    expect(await getShowDetails(deps, [unknown])).toEqual({
+      "tv:1": { genres: [], status: null },
+    });
+    expect(await getShowDetails(deps, [unknown])).toEqual({
+      "tv:1": { genres: [], status: null },
+    });
+    expect(calls).toEqual(["tv:1"]);
   });
 
   it("deletes rows not refreshed for over 90 days", async () => {
     const { deps, details, clock } = await setUp();
-    details.set(CHERNOBYL, chernobyl);
-    details.set(SILO, { genres: [], status: "Returning Series" });
+    details.set("tv:87108", chernobyl);
+    details.set("tv:125988", { genres: [], status: "Returning Series" });
     await getShowDetails(deps, [CHERNOBYL]);
     clock.now += 91 * DAY_MS;
     await getShowDetails(deps, [SILO]);
 
-    const rows = await deps.cache.select({ tmdbId: tmdbShowDetails.tmdbId }).from(tmdbShowDetails);
-    expect(rows).toEqual([{ tmdbId: SILO }]);
+    const rows = await deps.cache
+      .select({ kind: tmdbShowDetails.kind, tmdbId: tmdbShowDetails.tmdbId })
+      .from(tmdbShowDetails);
+    expect(rows).toEqual([{ kind: "tv", tmdbId: 125988 }]);
+  });
+
+  it("keeps a series and a movie with the same TMDB id apart", async () => {
+    const { deps, details, calls } = await setUp();
+    const movie: ContentRef = { kind: "movie", tmdbId: 87108 };
+    details.set("tv:87108", chernobyl);
+    details.set("movie:87108", { genres: ["Comedy"], status: "Released" });
+    await getShowDetails(deps, [CHERNOBYL, movie]);
+
+    expect(await getShowDetails(deps, [CHERNOBYL, movie])).toEqual({
+      "tv:87108": { genres: ["Drama"], status: "Ended" },
+      "movie:87108": { genres: ["Comedy"], status: "Released" },
+    });
+    expect(calls).toEqual(["tv:87108", "movie:87108"]);
   });
 });

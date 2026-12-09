@@ -1,15 +1,17 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createClient } from "@libsql/client";
 import { afterEach, describe, expect, it } from "vitest";
+import type { ContentRef } from "../../content";
 import { openCacheDb } from "../cache/client";
-import { motnLinks, tmdbWatchProviders } from "../cache/schema";
+import { motnLinks, tmdbShowDetails, tmdbWatchProviders } from "../cache/schema";
 import type { WatchOffer, WatchProviders } from "../tmdb/client";
 import { getAvailability, type AvailabilityDeps } from "./availability";
 import type { MotnOption } from "./motn";
 
-const CHERNOBYL = 87108;
-const SILO = 125988;
+const CHERNOBYL: ContentRef = { kind: "tv", tmdbId: 87108 };
+const SILO: ContentRef = { kind: "tv", tmdbId: 125988 };
 const HOUR_MS = 60 * 60 * 1000;
 
 const offer = (
@@ -22,22 +24,22 @@ const offer = (
 const chernobylLink = "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=AU";
 
 /**
- * A cache database in memory, fake TMDB and MotN clients serving `providers` and `links` by TMDB
- * id (edit them between calls), a clock starting 2026-01-01T00:00:00Z that tests move forward,
- * and a record of every TMDB and MotN call.
+ * A cache database in memory, fake TMDB and MotN clients serving `providers` and `links` by
+ * `contentKey` (edit them between calls), a clock starting 2026-01-01T00:00:00Z that tests move
+ * forward, and a record of every TMDB and MotN call.
  */
 async function setUp(options: { motn?: boolean } = {}) {
-  const providers = new Map<number, WatchProviders | Error>();
-  const links = new Map<number, MotnOption[] | Error>();
+  const providers = new Map<string, WatchProviders | Error>();
+  const links = new Map<string, MotnOption[] | Error>();
   const calls: string[] = [];
   const clock = { now: Date.UTC(2026, 0, 1) };
   const deps: AvailabilityDeps = {
     cache: await openCacheDb(":memory:"),
     now: () => new Date(clock.now),
     tmdb: {
-      getWatchProviders: async (id, region) => {
-        calls.push(`tmdb ${id} ${region}`);
-        const result = providers.get(id);
+      getWatchProviders: async (kind, id, region) => {
+        calls.push(`tmdb ${kind} ${id} ${region}`);
+        const result = providers.get(`${kind}:${id}`);
         if (result instanceof Error) throw result;
         return result;
       },
@@ -46,9 +48,9 @@ async function setUp(options: { motn?: boolean } = {}) {
       options.motn === false
         ? undefined
         : {
-            getTvLinks: async (id, country) => {
-              calls.push(`motn ${id} ${country}`);
-              const result = links.get(id) ?? [];
+            getLinks: async (kind, id, country) => {
+              calls.push(`motn ${kind} ${id} ${country}`);
+              const result = links.get(`${kind}:${id}`) ?? [];
               if (result instanceof Error) throw result;
               return result;
             },
@@ -60,11 +62,11 @@ async function setUp(options: { motn?: boolean } = {}) {
 /** Chernobyl on HBO Max, already fetched and cached, with the call record cleared. */
 async function cachedChernobyl() {
   const setup = await setUp();
-  setup.providers.set(CHERNOBYL, {
+  setup.providers.set("tv:87108", {
     link: chernobylLink,
     offers: [offer(1899, "HBO Max", "flatrate", 92)],
   });
-  setup.links.set(CHERNOBYL, [
+  setup.links.set("tv:87108", [
     { serviceId: "hbo", addonId: null, type: "subscription", link: "https://hbo.example/c" },
   ]);
   await getAvailability(setup.deps, [CHERNOBYL]);
@@ -75,7 +77,7 @@ async function cachedChernobyl() {
 describe("getAvailability", () => {
   it("lists each service once, free before subscription, with deep links where known", async () => {
     const { deps, providers, links } = await setUp();
-    providers.set(CHERNOBYL, {
+    providers.set("tv:87108", {
       link: chernobylLink,
       offers: [
         offer(1899, "HBO Max", "flatrate", 92),
@@ -90,7 +92,7 @@ describe("getAvailability", () => {
         offer(2285, "JustWatch TV Free", "free", 6),
       ],
     });
-    links.set(CHERNOBYL, [
+    links.set("tv:87108", [
       { serviceId: "hbo", addonId: null, type: "subscription", link: "https://hbo.example/c" },
       {
         serviceId: "prime",
@@ -108,7 +110,7 @@ describe("getAvailability", () => {
     ]);
 
     expect(await getAvailability(deps, [CHERNOBYL])).toEqual({
-      [CHERNOBYL]: {
+      "tv:87108": {
         free: [
           // Also on Prime Video by subscription; free wins.
           {
@@ -158,13 +160,13 @@ describe("getAvailability", () => {
 
   it("prefers a service's own link over one through an add-on", async () => {
     const { deps, providers, links } = await setUp();
-    providers.set(CHERNOBYL, { link: null, offers: [offer(385, "BINGE", "flatrate", 7)] });
-    links.set(CHERNOBYL, [
+    providers.set("tv:87108", { link: null, offers: [offer(385, "BINGE", "flatrate", 7)] });
+    links.set("tv:87108", [
       { serviceId: "prime", addonId: "bingeau", type: "addon", link: "https://prime.example/c" },
       { serviceId: "binge", addonId: null, type: "subscription", link: "https://binge.example/c" },
     ]);
 
-    expect((await getAvailability(deps, [CHERNOBYL]))[CHERNOBYL]?.subscription).toEqual([
+    expect((await getAvailability(deps, [CHERNOBYL]))["tv:87108"]?.subscription).toEqual([
       {
         serviceId: "binge",
         name: "Binge",
@@ -176,28 +178,28 @@ describe("getAvailability", () => {
 
   it("reports a show streaming nowhere without asking MotN", async () => {
     const { deps, providers, calls } = await setUp();
-    providers.set(SILO, { link: null, offers: [] });
+    providers.set("tv:125988", { link: null, offers: [] });
 
     expect(await getAvailability(deps, [SILO])).toEqual({
-      [SILO]: { free: [], subscription: [], tmdbLink: null },
+      "tv:125988": { free: [], subscription: [], tmdbLink: null },
     });
-    expect(calls).toEqual([`tmdb ${SILO} AU`]);
+    expect(calls).toEqual(["tmdb tv 125988 AU"]);
   });
 
   it("treats a show TMDB doesn't know as streaming nowhere", async () => {
     const { deps } = await setUp();
 
-    expect(await getAvailability(deps, [1])).toEqual({
-      1: { free: [], subscription: [], tmdbLink: null },
+    expect(await getAvailability(deps, [{ kind: "tv", tmdbId: 1 }])).toEqual({
+      "tv:1": { free: [], subscription: [], tmdbLink: null },
     });
   });
 
   it("has no deep links, and makes no MotN calls, without a MotN key", async () => {
     const { deps, providers, calls } = await setUp({ motn: false });
-    providers.set(SILO, { link: null, offers: [offer(350, "Apple TV", "flatrate", 4)] });
+    providers.set("tv:125988", { link: null, offers: [offer(350, "Apple TV", "flatrate", 4)] });
 
     expect(await getAvailability(deps, [SILO])).toEqual({
-      [SILO]: {
+      "tv:125988": {
         free: [],
         subscription: [
           {
@@ -210,16 +212,40 @@ describe("getAvailability", () => {
         tmdbLink: null,
       },
     });
-    expect(calls).toEqual([`tmdb ${SILO} AU`]);
+    expect(calls).toEqual(["tmdb tv 125988 AU"]);
+  });
+
+  it("keeps a series and a movie with the same TMDB id apart", async () => {
+    const { deps, providers, links, calls } = await setUp();
+    const movie: ContentRef = { kind: "movie", tmdbId: 87108 };
+    providers.set("tv:87108", { link: null, offers: [offer(1899, "HBO Max", "flatrate", 92)] });
+    providers.set("movie:87108", { link: null, offers: [offer(135, "ABC iview", "free", 23)] });
+    links.set("movie:87108", [
+      { serviceId: "abciview", addonId: null, type: "free", link: "https://iview.example/m" },
+    ]);
+
+    const result = await getAvailability(deps, [CHERNOBYL, movie]);
+
+    expect(result["tv:87108"]?.subscription.map((option) => option.serviceId)).toEqual(["hbo-max"]);
+    expect(result["movie:87108"]?.free.map((option) => option.link)).toEqual([
+      "https://iview.example/m",
+    ]);
+    // The two are fetched concurrently.
+    expect(calls.toSorted()).toEqual([
+      "motn movie 87108 au",
+      "motn tv 87108 au",
+      "tmdb movie 87108 AU",
+      "tmdb tv 87108 AU",
+    ]);
   });
 
   it("fetches each show once however often it is listed", async () => {
     const { deps, providers, calls } = await setUp();
-    providers.set(SILO, { link: null, offers: [] });
+    providers.set("tv:125988", { link: null, offers: [] });
 
     await getAvailability(deps, [SILO, SILO]);
 
-    expect(calls).toEqual([`tmdb ${SILO} AU`]);
+    expect(calls).toEqual(["tmdb tv 125988 AU"]);
   });
 
   describe("caching", () => {
@@ -235,15 +261,15 @@ describe("getAvailability", () => {
     it("asks MotN again when TMDB lists a new service MotN can link", async () => {
       const { deps, providers, calls, clock } = await cachedChernobyl();
       clock.now += 25 * HOUR_MS;
-      providers.set(CHERNOBYL, {
+      providers.set("tv:87108", {
         link: chernobylLink,
         offers: [offer(1899, "HBO Max", "flatrate", 92), offer(135, "ABC iview", "free", 23)],
       });
 
       const result = await getAvailability(deps, [CHERNOBYL]);
 
-      expect(calls).toEqual([`tmdb ${CHERNOBYL} AU`, `motn ${CHERNOBYL} au`]);
-      expect(result[CHERNOBYL]?.free).toEqual([
+      expect(calls).toEqual(["tmdb tv 87108 AU", "motn tv 87108 au"]);
+      expect(result["tv:87108"]?.free).toEqual([
         {
           serviceId: "abc-iview",
           name: "ABC iview",
@@ -259,7 +285,7 @@ describe("getAvailability", () => {
 
       await getAvailability(deps, [CHERNOBYL]);
 
-      expect(calls).toEqual([`tmdb ${CHERNOBYL} AU`]);
+      expect(calls).toEqual(["tmdb tv 87108 AU"]);
     });
 
     it("refreshes MotN after 30 days", async () => {
@@ -268,17 +294,17 @@ describe("getAvailability", () => {
 
       await getAvailability(deps, [CHERNOBYL]);
 
-      expect(calls).toEqual([`tmdb ${CHERNOBYL} AU`, `motn ${CHERNOBYL} au`]);
+      expect(calls).toEqual(["tmdb tv 87108 AU", "motn tv 87108 au"]);
     });
 
     it("keeps the older data when a refresh fails", async () => {
       const { deps, providers, links, clock } = await cachedChernobyl();
       clock.now += 31 * 24 * HOUR_MS; // 31 days
-      providers.set(CHERNOBYL, new Error("TMDB is down"));
-      links.set(CHERNOBYL, new Error("quota used up"));
+      providers.set("tv:87108", new Error("TMDB is down"));
+      links.set("tv:87108", new Error("quota used up"));
 
       expect(await getAvailability(deps, [CHERNOBYL])).toEqual({
-        [CHERNOBYL]: {
+        "tv:87108": {
           free: [],
           subscription: [
             {
@@ -295,9 +321,9 @@ describe("getAvailability", () => {
 
     it("returns null for a show that has never been fetched", async () => {
       const { deps, providers } = await setUp();
-      providers.set(SILO, new Error("TMDB is down"));
+      providers.set("tv:125988", new Error("TMDB is down"));
 
-      expect(await getAvailability(deps, [SILO])).toEqual({ [SILO]: null });
+      expect(await getAvailability(deps, [SILO])).toEqual({ "tv:125988": null });
     });
 
     it("deletes data not refreshed for 90 days", async () => {
@@ -322,7 +348,8 @@ describe("openCacheDb", () => {
     dir = mkdtempSync(join(tmpdir(), "recommendo-cache-"));
     const url = `file:${join(dir, "cache.db")}`;
     const row = {
-      tmdbId: SILO,
+      kind: "tv" as const,
+      tmdbId: 125988,
       region: "AU",
       link: null,
       offers: [],
@@ -331,5 +358,44 @@ describe("openCacheDb", () => {
     await (await openCacheDb(url)).insert(tmdbWatchProviders).values(row);
 
     expect(await (await openCacheDb(url)).select().from(tmdbWatchProviders)).toEqual([row]);
+  });
+
+  it("moves rows from the TV-only v1 tables across as TV, and drops those tables", async () => {
+    dir = mkdtempSync(join(tmpdir(), "recommendo-cache-"));
+    const url = `file:${join(dir, "cache.db")}`;
+    const old = createClient({ url });
+    await old.executeMultiple(`
+      CREATE TABLE tmdb_watch_providers_v1 (tmdb_id integer NOT NULL, region text NOT NULL,
+        link text, offers text NOT NULL, fetched_at integer NOT NULL,
+        PRIMARY KEY (tmdb_id, region));
+      CREATE TABLE motn_links_v1 (tmdb_id integer NOT NULL, region text NOT NULL,
+        options text NOT NULL, service_ids text NOT NULL, fetched_at integer NOT NULL,
+        PRIMARY KEY (tmdb_id, region));
+      CREATE TABLE tmdb_show_details_v1 (tmdb_id integer PRIMARY KEY NOT NULL,
+        genres text NOT NULL, status text, fetched_at integer NOT NULL);
+      INSERT INTO tmdb_watch_providers_v1 VALUES (87108, 'AU', NULL, '[]', 1767225600000);
+      INSERT INTO motn_links_v1 VALUES (87108, 'AU', '[]', '["hbo-max"]', 1767225600000);
+      INSERT INTO tmdb_show_details_v1 VALUES (87108, '["Drama"]', 'Ended', 1767225600000);
+    `);
+    old.close();
+
+    const cache = await openCacheDb(url);
+
+    const fetchedAt = new Date(Date.UTC(2026, 0, 1));
+    expect(await cache.select().from(tmdbWatchProviders)).toEqual([
+      { kind: "tv", tmdbId: 87108, region: "AU", link: null, offers: [], fetchedAt },
+    ]);
+    expect(await cache.select().from(motnLinks)).toEqual([
+      { kind: "tv", tmdbId: 87108, region: "AU", options: [], serviceIds: ["hbo-max"], fetchedAt },
+    ]);
+    expect(await cache.select().from(tmdbShowDetails)).toEqual([
+      { kind: "tv", tmdbId: 87108, genres: ["Drama"], status: "Ended", fetchedAt },
+    ]);
+    const check = createClient({ url });
+    const tables = await check.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%_v1'",
+    );
+    check.close();
+    expect(tables.rows).toEqual([]);
   });
 });

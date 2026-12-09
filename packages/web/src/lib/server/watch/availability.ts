@@ -1,4 +1,5 @@
 import { and, eq, inArray, lt } from "drizzle-orm";
+import { contentKey, type ContentRef } from "../../content";
 import type { CacheDb } from "../cache/client";
 import { motnLinks, tmdbWatchProviders } from "../cache/schema";
 import { logoUrl, type TmdbClient, type WatchProviders } from "../tmdb/client";
@@ -42,17 +43,19 @@ const DELETE_AFTER_MS = 90 * DAY_MS;
 const MAX_CONCURRENT_SHOWS = 4;
 
 /**
- * Where each show streams in Australia, by TMDB id, or null if that has never been fetched.
+ * Where each show streams in Australia, by `contentKey`, or null if that has never been fetched.
  * Stale data is refreshed; if a refresh fails the older data is used.
  */
 export async function getAvailability(
   deps: AvailabilityDeps,
-  tmdbIds: number[],
-): Promise<Record<number, Availability | null>> {
+  shows: ContentRef[],
+): Promise<Record<string, Availability | null>> {
   const now = deps.now();
   await deleteOldRows(deps.cache, now);
-  const ids = [...new Set(tmdbIds)];
-  if (ids.length === 0) return {};
+  const unique = [...new Map(shows.map((show) => [contentKey(show.kind, show.tmdbId), show]))];
+  if (unique.length === 0) return {};
+  // Rows for the same ids in another kind come too, and are ignored.
+  const ids = unique.map(([, show]) => show.tmdbId);
 
   const [providerRows, linkRows] = await Promise.all([
     deps.cache
@@ -66,37 +69,39 @@ export async function getAvailability(
       .from(motnLinks)
       .where(and(eq(motnLinks.region, TMDB_REGION), inArray(motnLinks.tmdbId, ids))),
   ]);
-  const cachedProviders = new Map(providerRows.map((row) => [row.tmdbId, row]));
-  const cachedLinks = new Map(linkRows.map((row) => [row.tmdbId, row]));
+  const cachedProviders = new Map(
+    providerRows.map((row) => [contentKey(row.kind, row.tmdbId), row]),
+  );
+  const cachedLinks = new Map(linkRows.map((row) => [contentKey(row.kind, row.tmdbId), row]));
 
-  const entries = await mapWithLimit(ids, MAX_CONCURRENT_SHOWS, async (id) => {
-    const providers = await currentProviders(deps, id, cachedProviders.get(id), now);
-    if (!providers) return [id, null] as const;
-    const links = await currentLinks(deps, id, providers, cachedLinks.get(id), now);
-    return [id, merge(providers, links)] as const;
+  const entries = await mapWithLimit(unique, MAX_CONCURRENT_SHOWS, async ([key, show]) => {
+    const providers = await currentProviders(deps, show, cachedProviders.get(key), now);
+    if (!providers) return [key, null] as const;
+    const links = await currentLinks(deps, show, providers, cachedLinks.get(key), now);
+    return [key, merge(providers, links)] as const;
   });
   return Object.fromEntries(entries);
 }
 
 async function currentProviders(
   deps: AvailabilityDeps,
-  tmdbId: number,
+  { kind, tmdbId }: ContentRef,
   cached: typeof tmdbWatchProviders.$inferSelect | undefined,
   now: Date,
 ): Promise<WatchProviders | undefined> {
   if (cached && now.getTime() - cached.fetchedAt.getTime() < TMDB_MAX_AGE_MS) return cached;
   try {
     // A show TMDB doesn't know is cached as streaming nowhere, so it isn't asked for again today.
-    const { link, offers } = (await deps.tmdb.getWatchProviders(tmdbId, TMDB_REGION)) ?? {
+    const { link, offers } = (await deps.tmdb.getWatchProviders(kind, tmdbId, TMDB_REGION)) ?? {
       link: null,
       offers: [],
     };
-    const row = { tmdbId, region: TMDB_REGION, link, offers, fetchedAt: now };
+    const row = { kind, tmdbId, region: TMDB_REGION, link, offers, fetchedAt: now };
     await deps.cache
       .insert(tmdbWatchProviders)
       .values(row)
       .onConflictDoUpdate({
-        target: [tmdbWatchProviders.tmdbId, tmdbWatchProviders.region],
+        target: [tmdbWatchProviders.kind, tmdbWatchProviders.tmdbId, tmdbWatchProviders.region],
         set: { link, offers, fetchedAt: now },
       });
     return row;
@@ -107,7 +112,7 @@ async function currentProviders(
 
 async function currentLinks(
   deps: AvailabilityDeps,
-  tmdbId: number,
+  { kind, tmdbId }: ContentRef,
   providers: WatchProviders,
   cached: typeof motnLinks.$inferSelect | undefined,
   now: Date,
@@ -121,12 +126,12 @@ async function currentLinks(
   if (fresh) return cached.options;
 
   try {
-    const options = await deps.motn.getTvLinks(tmdbId, MOTN_COUNTRY);
+    const options = await deps.motn.getLinks(kind, tmdbId, MOTN_COUNTRY);
     await deps.cache
       .insert(motnLinks)
-      .values({ tmdbId, region: TMDB_REGION, options, serviceIds, fetchedAt: now })
+      .values({ kind, tmdbId, region: TMDB_REGION, options, serviceIds, fetchedAt: now })
       .onConflictDoUpdate({
-        target: [motnLinks.tmdbId, motnLinks.region],
+        target: [motnLinks.kind, motnLinks.tmdbId, motnLinks.region],
         set: { options, serviceIds, fetchedAt: now },
       });
     return options;

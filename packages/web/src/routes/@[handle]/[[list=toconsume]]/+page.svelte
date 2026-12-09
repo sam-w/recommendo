@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { listHref, publicListPath } from "#lib/list-view.ts";
+  import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Marquee } from "#lib/ui/index.ts";
   import type { PageProps } from "./$types";
@@ -30,7 +31,10 @@
   {#snippet title()}
     <!-- The caption hangs below, so the sign alone is centred on the bulb track. -->
     <div class="relative">
-      <Marquee level={1} size="lg" lit>@{handle}</Marquee>
+      <Marquee level={1} size="lg" lit>
+        @{handle}
+        {#snippet footer()}<KindSwitch />{/snippet}
+      </Marquee>
       <p
         class="absolute top-full left-1/2 mt-2 -translate-x-1/2 text-xs font-semibold tracking-widest whitespace-nowrap text-brass-300 uppercase"
       >

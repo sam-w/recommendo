@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import sadClown from "#lib/assets/sad-clown.svg";
+import type { ContentKind } from "#lib/content.ts";
 import {
   groupItems,
   groupServiceId,
+  groupingsFor,
   listHref,
   myListPath,
   parseView,
@@ -13,13 +15,19 @@ import {
   type ShowData,
 } from "./list-view";
 
-type TestItem = { id: string; tmdbId: number | null; firstAirDate: string | null };
+type TestItem = {
+  id: string;
+  kind: ContentKind;
+  tmdbId: number | null;
+  releaseDate: string | null;
+};
 
-const item = (id: string, tmdbId: number | null, firstAirDate: string | null = null): TestItem => ({
-  id,
-  tmdbId,
-  firstAirDate,
-});
+const item = (
+  id: string,
+  tmdbId: number | null,
+  releaseDate: string | null = null,
+  kind: ContentKind = "tv",
+): TestItem => ({ id, kind, tmdbId, releaseDate });
 
 const ids = (items: TestItem[]) => items.map((i) => i.id);
 
@@ -38,19 +46,50 @@ const option = (serviceId: string, name: string, logoUrl: string | null = null) 
 });
 
 describe("parseView", () => {
-  it("reads sort and group", () => {
-    expect(parseView(new URLSearchParams("sort=released&group=genre"))).toEqual({
+  it("reads kind, sort and group", () => {
+    expect(parseView(new URLSearchParams("kind=movie&sort=released&group=genre"))).toEqual({
+      kind: "movie",
       sort: "released",
       group: "genre",
     });
   });
 
-  it("falls back to recently added, grouped by service, for missing or unknown values", () => {
-    expect(parseView(new URLSearchParams("sort=rating&group=decade"))).toEqual({
+  it("falls back to TV, recently added, grouped by service, for missing or unknown values", () => {
+    expect(parseView(new URLSearchParams("kind=podcast&sort=rating&group=decade"))).toEqual({
+      kind: "tv",
       sort: "added",
       group: "service",
     });
-    expect(parseView(new URLSearchParams())).toEqual({ sort: "added", group: "service" });
+    expect(parseView(new URLSearchParams())).toEqual({
+      kind: "tv",
+      sort: "added",
+      group: "service",
+    });
+  });
+
+  it("groups movies by service when asked for status, which movies don't have", () => {
+    expect(parseView(new URLSearchParams("kind=movie&group=status"))).toEqual({
+      kind: "movie",
+      sort: "added",
+      group: "service",
+    });
+    expect(parseView(new URLSearchParams("group=status")).group).toBe("status");
+  });
+});
+
+describe("groupingsFor", () => {
+  it("offers status for TV only", () => {
+    expect(groupingsFor("tv").map((grouping) => grouping.value)).toEqual([
+      "none",
+      "service",
+      "genre",
+      "status",
+    ]);
+    expect(groupingsFor("movie").map((grouping) => grouping.value)).toEqual([
+      "none",
+      "service",
+      "genre",
+    ]);
   });
 });
 
@@ -74,6 +113,19 @@ describe("listHref", () => {
     expect(
       listHref(new URL("http://localhost/me?/update&sort=released&edit=abc"), { edit: null }),
     ).toBe("/me?sort=released");
+  });
+
+  it("keeps the kind, and leaves TV out as the default", () => {
+    const url = new URL("http://localhost/@test?kind=movie&group=genre");
+
+    expect(listHref(url, { sort: "released" })).toBe("/@test?kind=movie&sort=released&group=genre");
+    expect(listHref(url, { kind: "tv" })).toBe("/@test?group=genre");
+  });
+
+  it("drops grouping by status when switching to movies", () => {
+    const url = new URL("http://localhost/me?group=status");
+
+    expect(listHref(url, { kind: "movie" })).toBe("/me?kind=movie");
   });
 
   it("links to the bare path when every choice is the default", () => {
@@ -138,14 +190,14 @@ describe("groupItems", () => {
     const items = [item("chernobyl", 1), item("silo", 2), item("final-space", 3), item("x", 4)];
     const data: ShowData = {
       availability: {
-        1: {
+        "tv:1": {
           free: [option("abc-iview", "ABC iview")],
           subscription: [option("netflix", "Netflix"), option("hbo-max", "HBO Max")],
           tmdbLink: null,
         },
-        2: { free: [], subscription: [option("apple-tv", "Apple TV")], tmdbLink: null },
-        3: { free: [], subscription: [], tmdbLink: null },
-        4: null,
+        "tv:2": { free: [], subscription: [option("apple-tv", "Apple TV")], tmdbLink: null },
+        "tv:3": { free: [], subscription: [], tmdbLink: null },
+        "tv:4": null,
       },
       details: {},
     };
@@ -164,12 +216,12 @@ describe("groupItems", () => {
     const items = [item("chernobyl", 1), item("final-space", 2)];
     const data: ShowData = {
       availability: {
-        1: {
+        "tv:1": {
           free: [],
           subscription: [option("netflix", "Netflix", "https://logos.example/netflix.png")],
           tmdbLink: null,
         },
-        2: { free: [], subscription: [], tmdbLink: null },
+        "tv:2": { free: [], subscription: [], tmdbLink: null },
       },
       details: {},
     };
@@ -184,7 +236,7 @@ describe("groupItems", () => {
     const items = [item("firefly", 1), item("silo", 2)];
     const data: ShowData = {
       availability: {},
-      details: { 1: status("Canceled"), 2: status("Returning Series") },
+      details: { "tv:1": status("Canceled"), "tv:2": status("Returning Series") },
     };
 
     expect(groupItems(items, "status", data).map((group) => [group.label, group.icon])).toEqual([
@@ -198,9 +250,9 @@ describe("groupItems", () => {
     const data: ShowData = {
       availability: {},
       details: {
-        1: { genres: ["Animation", "Sci-Fi & Fantasy", "Comedy"], status: "Returning Series" },
-        2: { genres: ["Comedy", "Animation"], status: "Canceled" },
-        3: { genres: [], status: null },
+        "tv:1": { genres: ["Animation", "Sci-Fi & Fantasy", "Comedy"], status: "Returning Series" },
+        "tv:2": { genres: ["Comedy", "Animation"], status: "Canceled" },
+        "tv:3": { genres: [], status: null },
       },
     };
 
@@ -226,13 +278,13 @@ describe("groupItems", () => {
     const data: ShowData = {
       availability: {},
       details: {
-        1: status("Canceled"),
-        2: status("Ended"),
-        3: status("Returning Series"),
-        4: status("In Production"),
-        5: status("Planned"),
-        6: status("Pilot"),
-        7: status("Rumoured"),
+        "tv:1": status("Canceled"),
+        "tv:2": status("Ended"),
+        "tv:3": status("Returning Series"),
+        "tv:4": status("In Production"),
+        "tv:5": status("Planned"),
+        "tv:6": status("Pilot"),
+        "tv:7": status("Rumoured"),
       },
     };
 
@@ -253,6 +305,22 @@ describe("groupItems", () => {
     ]);
   });
 
+  it("keeps a series and a movie with the same TMDB id apart", () => {
+    const items = [item("chernobyl", 1), item("the-movie", 1, null, "movie")];
+    const data: ShowData = {
+      availability: {
+        "tv:1": { free: [], subscription: [option("binge", "Binge")], tmdbLink: null },
+        "movie:1": { free: [], subscription: [option("netflix", "Netflix")], tmdbLink: null },
+      },
+      details: {},
+    };
+
+    expect(summary(groupItems(items, "service", data))).toEqual([
+      "Binge: chernobyl",
+      "Netflix: the-movie",
+    ]);
+  });
+
   it("returns no groups for no items", () => {
     expect(groupItems([], "status", noData)).toEqual([]);
   });
@@ -266,14 +334,14 @@ describe("withoutServices", () => {
   };
 
   it("drops hidden services from free and subscription", () => {
-    expect(withoutServices({ 1: where, 2: null }, ["binge", "abc-iview"])).toEqual({
-      1: { free: [], subscription: [option("stan", "Stan")], tmdbLink: null },
-      2: null,
+    expect(withoutServices({ "tv:1": where, "tv:2": null }, ["binge", "abc-iview"])).toEqual({
+      "tv:1": { free: [], subscription: [option("stan", "Stan")], tmdbLink: null },
+      "tv:2": null,
     });
   });
 
   it("returns availability unchanged when nothing is hidden", () => {
-    const availability = { 1: where };
+    const availability = { "tv:1": where };
 
     expect(withoutServices(availability, [])).toBe(availability);
   });
@@ -284,10 +352,10 @@ describe("splitHidden", () => {
   const stan = option("stan", "Stan");
   const netflix = option("netflix", "Netflix");
   const availability = {
-    1: { free: [], subscription: [binge], tmdbLink: null },
-    2: { free: [], subscription: [binge, netflix], tmdbLink: null },
-    3: { free: [], subscription: [], tmdbLink: null },
-    5: { free: [stan], subscription: [binge], tmdbLink: null },
+    "tv:1": { free: [], subscription: [binge], tmdbLink: null },
+    "tv:2": { free: [], subscription: [binge, netflix], tmdbLink: null },
+    "tv:3": { free: [], subscription: [], tmdbLink: null },
+    "tv:5": { free: [stan], subscription: [binge], tmdbLink: null },
   };
 
   it("hides items only on hidden services and names the services that hid them", () => {
@@ -315,7 +383,9 @@ describe("groupServiceId", () => {
   it("reads the service from a service group's key", () => {
     const [group] = groupItems([item("a", 1)], "service", {
       ...noData,
-      availability: { 1: { free: [], subscription: [option("binge", "Binge")], tmdbLink: null } },
+      availability: {
+        "tv:1": { free: [], subscription: [option("binge", "Binge")], tmdbLink: null },
+      },
     });
 
     expect(groupServiceId(group?.key ?? "")).toBe("binge");

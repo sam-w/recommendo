@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
+import type { ContentKind } from "../../content";
 import type { UnfurlResult } from "../unfurl/unfurl";
 import type { TmdbShow } from "./client";
 import { resolveShow, titleFromPage, titleFromSlug, type TmdbShowLookup } from "./resolve";
 
-const show = (tmdbId: number, name: string): TmdbShow => ({
+const show = (tmdbId: number, name: string, kind: ContentKind = "tv"): TmdbShow => ({
+  kind,
   tmdbId,
   name,
   originalName: name,
   overview: null,
   posterUrl: null,
-  firstAirDate: null,
-  tmdbUrl: `https://www.themoviedb.org/tv/${tmdbId}`,
+  releaseDate: null,
+  tmdbUrl: `https://www.themoviedb.org/${kind}/${tmdbId}`,
 });
 
 /** A TMDB client that records calls; search returns one show named after the query. */
@@ -20,17 +22,21 @@ function fakeDeps(
 ) {
   const calls: string[] = [];
   const tmdb: TmdbShowLookup = {
-    searchTv: async (query) => {
-      calls.push(`searchTv ${query}`);
+    search: async (query) => {
+      calls.push(`search ${query}`);
       return [show(1, query)];
     },
-    getTv: async (tmdbId) => {
-      calls.push(`getTv ${tmdbId}`);
-      return tmdbId === 95396 ? show(95396, "Severance") : undefined;
+    getShow: async (kind, tmdbId) => {
+      calls.push(`getShow ${kind} ${tmdbId}`);
+      if (kind === "tv" && tmdbId === 95396) return show(95396, "Severance");
+      if (kind === "movie" && tmdbId === 438631) return show(438631, "Dune", "movie");
+      return undefined;
     },
     findByImdbId: async (imdbId) => {
       calls.push(`findByImdbId ${imdbId}`);
-      return imdbId === "tt11280740" ? show(95396, "Severance") : undefined;
+      if (imdbId === "tt11280740") return show(95396, "Severance");
+      if (imdbId === "tt1160419") return show(438631, "Dune", "movie");
+      return undefined;
     },
     ...overrides,
   };
@@ -66,7 +72,7 @@ describe("resolveShow", () => {
       primarySource: null,
       candidates: [show(1, "slow horses")],
     });
-    expect(calls).toEqual(["searchTv slow horses"]);
+    expect(calls).toEqual(["search slow horses"]);
   });
 
   it("looks up a TMDB link by id without fetching the page", async () => {
@@ -82,7 +88,21 @@ describe("resolveShow", () => {
       primarySource: null,
       candidates: [show(95396, "Severance")],
     });
-    expect(calls).toEqual(["getTv 95396"]);
+    expect(calls).toEqual(["getShow tv 95396"]);
+  });
+
+  it("looks up a TMDB movie link by id", async () => {
+    const { deps, calls } = fakeDeps();
+
+    expect(await resolveShow("https://www.themoviedb.org/movie/438631-dune", deps)).toEqual({
+      ok: true,
+      source: "tmdb_link",
+      query: "438631",
+      page: null,
+      primarySource: null,
+      candidates: [show(438631, "Dune", "movie")],
+    });
+    expect(calls).toEqual(["getShow movie 438631"]);
   });
 
   it.each([
@@ -103,13 +123,26 @@ describe("resolveShow", () => {
     expect(calls).toEqual(["findByImdbId tt11280740"]);
   });
 
-  it("returns no candidates for an IMDb id that is not a TV show", async () => {
+  it("looks up a movie's IMDb link", async () => {
     const { deps } = fakeDeps();
 
-    expect(await resolveShow("https://www.imdb.com/title/tt0111161/", deps)).toEqual({
+    expect(await resolveShow("https://www.imdb.com/title/tt1160419/", deps)).toEqual({
       ok: true,
       source: "imdb_link",
-      query: "tt0111161",
+      query: "tt1160419",
+      page: null,
+      primarySource: null,
+      candidates: [show(438631, "Dune", "movie")],
+    });
+  });
+
+  it("returns no candidates for an IMDb id TMDB doesn't know", async () => {
+    const { deps } = fakeDeps();
+
+    expect(await resolveShow("https://www.imdb.com/title/tt0000001/", deps)).toEqual({
+      ok: true,
+      source: "imdb_link",
+      query: "tt0000001",
       page: null,
       primarySource: null,
       candidates: [],
@@ -142,7 +175,7 @@ describe("resolveShow", () => {
     });
     expect(calls).toEqual([
       "unfurl https://www.netflix.com/title/80057281",
-      "searchTv Stranger Things",
+      "search Stranger Things",
     ]);
   });
 
@@ -157,7 +190,7 @@ describe("resolveShow", () => {
       primarySource: null,
       candidates: [show(1, "the bear")],
     });
-    expect(calls).toEqual(["unfurl https://trakt.tv/shows/the-bear", "searchTv the bear"]);
+    expect(calls).toEqual(["unfurl https://trakt.tv/shows/the-bear", "search the bear"]);
   });
 
   it("gives up on an unreadable link with no usable slug", async () => {
@@ -173,7 +206,7 @@ describe("resolveShow", () => {
     const { deps } = fakeDeps(
       {},
       {
-        searchTv: async () => {
+        search: async () => {
           throw new Error("TMDB request failed with status 503");
         },
       },

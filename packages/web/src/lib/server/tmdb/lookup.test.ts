@@ -5,22 +5,24 @@ import type { TmdbShowLookup } from "./resolve";
 import { lookUpDescriptions, lookUpShow } from "./lookup";
 
 const silo: TmdbShow = {
+  kind: "tv",
   tmdbId: 125988,
   name: "Silo",
   originalName: "Silo",
   overview: "In a ruined and toxic future, thousands live in a giant silo deep underground.",
   posterUrl: "https://image.tmdb.org/t/p/w342/silo.jpg",
-  firstAirDate: "2023-05-04",
+  releaseDate: "2023-05-04",
   tmdbUrl: "https://www.themoviedb.org/tv/125988",
 };
 
 const siloAnimated: TmdbShow = {
+  kind: "tv",
   tmdbId: 300001,
   name: "Silo Stories",
   originalName: "Silo Stories",
   overview: null,
   posterUrl: null,
-  firstAirDate: null,
+  releaseDate: null,
   tmdbUrl: "https://www.themoviedb.org/tv/300001",
 };
 
@@ -39,8 +41,8 @@ const appleTvPage: UnfurlResult = {
 
 function deps(candidates: TmdbShow[], page: UnfurlResult = { ok: false, error: "fetch_failed" }) {
   const tmdb: TmdbShowLookup = {
-    searchTv: async () => candidates,
-    getTv: async () => undefined,
+    search: async () => candidates,
+    getShow: async () => undefined,
     findByImdbId: async () => undefined,
   };
   return { tmdb, unfurl: async () => page };
@@ -65,7 +67,8 @@ describe("lookUpShow", () => {
               },
             ],
             imageUrl: "https://image.tmdb.org/t/p/w342/silo.jpg",
-            firstAirDate: "2023-05-04",
+            releaseDate: "2023-05-04",
+            kind: "tv",
             tmdbId: 125988,
             tmdbUrl: "https://www.themoviedb.org/tv/125988",
             from: { title: "tmdb", overview: "tmdb", imageUrl: "tmdb" },
@@ -78,7 +81,8 @@ describe("lookUpShow", () => {
             overview: null,
             overviewChoices: [],
             imageUrl: null,
-            firstAirDate: null,
+            releaseDate: null,
+            kind: "tv",
             tmdbId: 300001,
             tmdbUrl: "https://www.themoviedb.org/tv/300001",
             from: { title: "tmdb", overview: null, imageUrl: null },
@@ -121,7 +125,8 @@ describe("lookUpShow", () => {
           overview: "Watch Silo on Apple TV.",
           overviewChoices: [{ from: "page", text: "Watch Silo on Apple TV." }],
           imageUrl: "https://is1-ssl.mzstatic.com/silo.jpg",
-          firstAirDate: null,
+          releaseDate: null,
+          kind: null,
           tmdbId: null,
           tmdbUrl: null,
           from: { title: "page", overview: "page", imageUrl: "page" },
@@ -147,8 +152,8 @@ describe("lookUpShow", () => {
 function descriptionDeps(page: UnfurlResult = { ok: false, error: "fetch_failed" }) {
   const requested: string[] = [];
   const tmdb: TmdbShowLookup = {
-    searchTv: async () => [],
-    getTv: async (id) => (id === silo.tmdbId ? silo : undefined),
+    search: async () => [],
+    getShow: async (kind, id) => (kind === "tv" && id === silo.tmdbId ? silo : undefined),
     findByImdbId: async () => undefined,
   };
   const unfurl = async (url: string) => {
@@ -164,7 +169,9 @@ describe("lookUpDescriptions", () => {
   it("offers a primary source's page description first, then TMDB's", async () => {
     const { lookupDeps } = descriptionDeps(appleTvPage);
 
-    expect(await lookUpDescriptions({ url: appleTvUrl, tmdbId: 125988 }, lookupDeps)).toEqual({
+    expect(
+      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: 125988 }, lookupDeps),
+    ).toEqual({
       ok: true,
       choices: [
         { from: "page", text: "Watch Silo on Apple TV." },
@@ -179,31 +186,46 @@ describe("lookUpDescriptions", () => {
   it("offers TMDB's description when the show has no link", async () => {
     const { lookupDeps, requested } = descriptionDeps();
 
-    expect(await lookUpDescriptions({ url: null, tmdbId: 125988 }, lookupDeps)).toEqual({
-      ok: true,
-      choices: [
-        {
-          from: "tmdb",
-          text: "In a ruined and toxic future, thousands live in a giant silo deep underground.",
-        },
-      ],
-    });
+    expect(await lookUpDescriptions({ url: null, kind: "tv", tmdbId: 125988 }, lookupDeps)).toEqual(
+      {
+        ok: true,
+        choices: [
+          {
+            from: "tmdb",
+            text: "In a ruined and toxic future, thousands live in a giant silo deep underground.",
+          },
+        ],
+      },
+    );
     expect(requested).toEqual([]);
   });
 
   it("offers the page's description when the show has no TMDB id", async () => {
     const { lookupDeps } = descriptionDeps(appleTvPage);
 
-    expect(await lookUpDescriptions({ url: appleTvUrl, tmdbId: null }, lookupDeps)).toEqual({
+    expect(
+      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: null }, lookupDeps),
+    ).toEqual({
       ok: true,
       choices: [{ from: "page", text: "Watch Silo on Apple TV." }],
     });
   });
 
+  it("asks TMDB for the item's own kind", async () => {
+    const { lookupDeps } = descriptionDeps();
+
+    // Silo's id as a movie is some other title, which this TMDB doesn't know.
+    expect(
+      await lookUpDescriptions({ url: null, kind: "movie", tmdbId: 125988 }, lookupDeps),
+    ).toEqual({ ok: true, choices: [] });
+  });
+
   it("offers nothing when neither source has the show", async () => {
     const { lookupDeps } = descriptionDeps();
 
-    expect(await lookUpDescriptions({ url: appleTvUrl, tmdbId: 999 }, lookupDeps)).toEqual({
+    expect(
+      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: 999 }, lookupDeps),
+    ).toEqual({
       ok: true,
       choices: [],
     });
@@ -211,11 +233,13 @@ describe("lookUpDescriptions", () => {
 
   it("reports TMDB failures", async () => {
     const { lookupDeps } = descriptionDeps(appleTvPage);
-    lookupDeps.tmdb.getTv = async () => {
+    lookupDeps.tmdb.getShow = async () => {
       throw new Error("TMDB is down");
     };
 
-    expect(await lookUpDescriptions({ url: appleTvUrl, tmdbId: 125988 }, lookupDeps)).toEqual({
+    expect(
+      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: 125988 }, lookupDeps),
+    ).toEqual({
       ok: false,
       error: "tmdb_unavailable",
     });

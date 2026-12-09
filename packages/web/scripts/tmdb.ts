@@ -49,7 +49,10 @@ for (const input of process.argv.length > 2 ? process.argv.slice(2) : SAMPLES) {
         details: mergeShow(candidates[0], page, primarySource),
         otherCandidates: candidates
           .slice(1)
-          .map((show) => `${show.name} (${show.firstAirDate?.slice(0, 4) ?? "?"}) #${show.tmdbId}`),
+          .map(
+            (show) =>
+              `${show.name} (${show.releaseDate?.slice(0, 4) ?? "?"}) ${show.kind} #${show.tmdbId}`,
+          ),
       },
       null,
       2,

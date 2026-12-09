@@ -17,6 +17,8 @@
     Textarea,
   } from "#lib/ui/index.ts";
 
+  import FilmIcon from "#lib/ui/FilmIcon.svelte";
+  import TvIcon from "#lib/ui/TvIcon.svelte";
   import sadClown from "#lib/assets/sad-clown.svg";
 
   let picked = $state("one");
@@ -45,6 +47,27 @@
   <Marquee level={3} size="lg">Large</Marquee>
   <Marquee level={3} lit>Lit</Marquee>
 </div>
+<div class="mt-6 flex flex-wrap items-start gap-6">
+  <Marquee level={3}>
+    With a footer
+    {#snippet footer()}{@render kinds("#footer")}{/snippet}
+  </Marquee>
+  <Marquee level={3} size="lg" lit>
+    Lit, with a footer
+    {#snippet footer()}{@render kinds("#lit-footer")}{/snippet}
+  </Marquee>
+</div>
+
+{#snippet kinds(prefix: string)}
+  <Segmented
+    label="Content type"
+    showLabel={false}
+    options={[
+      { label: "TV", icon: TvIcon, href: `${prefix}-tv`, current: true },
+      { label: "Movies", icon: FilmIcon, href: `${prefix}-movies`, current: false },
+    ]}
+  />
+{/snippet}
 
 {@render section("Button")}
 <div class="flex flex-col gap-4">
@@ -78,6 +101,13 @@
       { label: "Service", href: "#service", current: true },
       { label: "Genre", href: "#genre", current: false },
       { label: "Status", href: "#status", current: false },
+    ]}
+  />
+  <Segmented
+    label="With icons"
+    options={[
+      { label: "TV", icon: TvIcon, href: "#tv", current: false },
+      { label: "Movies", icon: FilmIcon, href: "#movies", current: true },
     ]}
   />
 </div>

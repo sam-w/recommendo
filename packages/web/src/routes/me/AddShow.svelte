@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
+  import type { ContentKind } from "#lib/content.ts";
   import type { SaveResult } from "#lib/server/recommendations.ts";
   import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
   import {
@@ -13,23 +14,36 @@
     Radio,
     Textarea,
   } from "#lib/ui/index.ts";
+  import FilmIcon from "#lib/ui/FilmIcon.svelte";
+  import TvIcon from "#lib/ui/TvIcon.svelte";
   import DescriptionInput, { sourceChoice } from "./DescriptionInput.svelte";
   import NotSaved from "./NotSaved.svelte";
 
   let {
     lookup,
     showingRecommended,
+    showingKind,
   }: {
     lookup: Extract<ShowLookup, { ok: true }>;
     /** Whether this page shows Recommended, which is where the form adds to unless changed. */
     showingRecommended: boolean;
+    /** The kind this page shows, which content TMDB couldn't match is added as unless changed. */
+    showingKind: ContentKind;
   } = $props();
+
+  const KIND_NAMES = { tv: "TV", movie: "Movie" } satisfies Record<ContentKind, string>;
 
   let chosen = $state(0);
   let consumed = $state(untrack(() => showingRecommended));
+  let unmatchedKind = $state(untrack(() => showingKind));
   let failed = $state<Extract<SaveResult, { ok: false }>>();
   const choice = $derived(lookup.choices[chosen]);
 </script>
+
+{#snippet kindIcon(kind: ContentKind)}
+  {#if kind === "movie"}<FilmIcon class="opacity-70" />{:else}<TvIcon class="opacity-70" />{/if}
+  <span class="sr-only">{KIND_NAMES[kind]}:</span>
+{/snippet}
 
 {#if lookup.choices.length === 0}
   <Notice>No matching content found.</Notice>
@@ -40,8 +54,13 @@
       <legend class="mb-2 text-sm font-semibold tracking-wide">Which one?</legend>
       {#each lookup.choices as { tmdb, details }, index (index)}
         <Radio bind:group={chosen} value={index}>
-          {tmdb?.name ?? details.title}
-          <span class="opacity-60">({tmdb?.firstAirDate?.slice(0, 4) ?? "?"})</span>
+          <span class="inline-flex items-center gap-2">
+            {#if tmdb}{@render kindIcon(tmdb.kind)}{/if}
+            <span>
+              {tmdb?.name ?? details.title}
+              <span class="opacity-60">({tmdb?.releaseDate?.slice(0, 4) ?? "?"})</span>
+            </span>
+          </span>
         </Radio>
       {/each}
     </fieldset>
@@ -49,6 +68,7 @@
 
   {#if choice}
     {@const show = choice.details}
+    {@const kind = show.kind ?? unmatchedKind}
     {#key choice}
       <form
         method="POST"
@@ -67,8 +87,17 @@
           <div class="flex flex-1 flex-col gap-4">
             <Field label="Title"><Input name="title" value={show.title} /></Field>
             <Field label="Link"><Input name="url" value={lookup.url ?? ""} /></Field>
+            {#if show.kind === null}
+              <fieldset class="flex flex-wrap gap-x-5 gap-y-2">
+                <legend class="mb-2 text-sm font-semibold tracking-wide">It's</legend>
+                <Radio name="kind" bind:group={unmatchedKind} value="tv">TV</Radio>
+                <Radio name="kind" bind:group={unmatchedKind} value="movie">A movie</Radio>
+              </fieldset>
+            {:else}
+              <input type="hidden" name="kind" value={show.kind} />
+            {/if}
             <p class="text-sm text-parchment-200">
-              First aired: {show.firstAirDate ?? "unknown"} · TMDB:
+              {kind === "movie" ? "Released" : "First aired"}: {show.releaseDate ?? "unknown"} · TMDB:
               {#if show.tmdbUrl}<a href={show.tmdbUrl}>{show.tmdbId}</a>{:else}no match{/if}
             </p>
           </div>
@@ -83,11 +112,13 @@
 
         <input type="hidden" name="imageUrl" value={show.imageUrl ?? ""} />
         <input type="hidden" name="tmdbId" value={show.tmdbId ?? ""} />
-        <input type="hidden" name="firstAirDate" value={show.firstAirDate ?? ""} />
+        <input type="hidden" name="releaseDate" value={show.releaseDate ?? ""} />
 
         <Checkbox name="consumed" bind:checked={consumed}>I've consumed it</Checkbox>
 
-        {#if failed}<NotSaved {failed} {showingRecommended} addingConsumed={consumed} />{/if}
+        {#if failed}
+          <NotSaved {failed} {showingRecommended} {showingKind} addingConsumed={consumed} />
+        {/if}
         <div><Button size="lg">Add to my list</Button></div>
       </form>
     {/key}

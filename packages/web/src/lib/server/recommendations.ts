@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { DEFAULT_KIND, isContentKind, type ContentKind } from "../content";
 import type { DataContext } from "./context";
 import { profile, recommendation, user } from "./db/schema";
 import { normalizeHandle } from "./profiles";
@@ -13,8 +14,10 @@ export type RecommendationInput = {
   url?: string | null;
   description?: string | null;
   imageUrl?: string | null;
+  /** A `ContentKind`; TV when missing. */
+  kind?: string | null;
   tmdbId?: string | number | null;
-  firstAirDate?: string | null;
+  releaseDate?: string | null;
 };
 
 type Field = keyof RecommendationInput;
@@ -28,14 +31,21 @@ type ValidInput = {
   service: string | null;
   description: string | null;
   imageUrl: string | null;
+  kind: ContentKind;
   tmdbId: number | null;
-  firstAirDate: string | null;
+  releaseDate: string | null;
 };
 
 export type SaveResult =
   | { ok: true; recommendation: Recommendation }
   | { ok: false; reason: "invalid"; errors: FieldErrors }
-  | { ok: false; reason: "duplicate"; existingId: string; existingConsumed: boolean }
+  | {
+      ok: false;
+      reason: "duplicate";
+      existingId: string;
+      existingConsumed: boolean;
+      existingKind: ContentKind;
+    }
   | { ok: false; reason: "not_found" };
 
 /** Which list to read: Recommended (`true`), To consume (`false`), or both when left out. */
@@ -67,8 +77,9 @@ const columns = {
   service: recommendation.service,
   description: recommendation.description,
   imageUrl: recommendation.imageUrl,
+  kind: recommendation.kind,
   tmdbId: recommendation.tmdbId,
-  firstAirDate: recommendation.firstAirDate,
+  releaseDate: recommendation.releaseDate,
   consumedAt: recommendation.consumedAt,
   createdAt: recommendation.createdAt,
   updatedAt: recommendation.updatedAt,
@@ -80,6 +91,9 @@ export function validateRecommendation(
   const errors: FieldErrors = {};
   const text = (field: Exclude<Field, "tmdbId">): string | null => input[field]?.trim() || null;
 
+  const kind = text("kind") ?? DEFAULT_KIND;
+  if (!isContentKind(kind)) errors.kind = "invalid";
+
   const title = text("title");
   if (!title) errors.title = "required";
   else if (title.length > MAX_LENGTH.title) errors.title = "too_long";
@@ -90,8 +104,8 @@ export function validateRecommendation(
   const tmdbId = positiveInteger(input.tmdbId);
   if (tmdbId === INVALID) errors.tmdbId = "invalid";
 
-  const firstAirDate = text("firstAirDate");
-  if (firstAirDate && !isIsoDate(firstAirDate)) errors.firstAirDate = "invalid";
+  const releaseDate = text("releaseDate");
+  if (releaseDate && !isIsoDate(releaseDate)) errors.releaseDate = "invalid";
 
   const url = httpUrl(text("url"));
   if (url === INVALID) errors.url = "invalid";
@@ -101,9 +115,10 @@ export function validateRecommendation(
   if (imageUrl === INVALID) errors.imageUrl = "invalid";
   else if (imageUrl && imageUrl.length > MAX_LENGTH.imageUrl) errors.imageUrl = "too_long";
 
-  // The first four conditions repeat checks above so TypeScript narrows the types.
+  // The first five conditions repeat checks above so TypeScript narrows the types.
   if (
     !title ||
+    !isContentKind(kind) ||
     url === INVALID ||
     imageUrl === INVALID ||
     tmdbId === INVALID ||
@@ -115,7 +130,7 @@ export function validateRecommendation(
   const service = url ? (primarySourceFor(new URL(url))?.id ?? null) : null;
   return {
     ok: true,
-    value: { title, note, url, service, description, imageUrl, tmdbId, firstAirDate },
+    value: { title, note, url, service, description, imageUrl, kind, tmdbId, releaseDate },
   };
 }
 
@@ -148,7 +163,7 @@ export async function createRecommendation(
   const valid = validateRecommendation(input);
   if (!valid.ok) return { ok: false, reason: "invalid", errors: valid.errors };
 
-  const existing = await findSameShow(ctx, userId, valid.value.tmdbId);
+  const existing = await findSameShow(ctx, userId, valid.value);
   if (existing) return duplicate(existing);
 
   const now = ctx.now();
@@ -167,7 +182,7 @@ export async function createRecommendation(
     if (!saved) throw new Error("Recommendation insert returned no row");
     return { ok: true, recommendation: saved };
   } catch (error) {
-    return duplicateAfterRace(ctx, userId, valid.value.tmdbId, error);
+    return duplicateAfterRace(ctx, userId, valid.value, error);
   }
 }
 
@@ -181,7 +196,7 @@ export async function updateRecommendation(
   const valid = validateRecommendation(input);
   if (!valid.ok) return { ok: false, reason: "invalid", errors: valid.errors };
 
-  const existing = await findSameShow(ctx, userId, valid.value.tmdbId);
+  const existing = await findSameShow(ctx, userId, valid.value);
   if (existing && existing.id !== id) return duplicate(existing);
 
   try {
@@ -192,7 +207,7 @@ export async function updateRecommendation(
       .returning(columns);
     return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
   } catch (error) {
-    return duplicateAfterRace(ctx, userId, valid.value.tmdbId, error);
+    return duplicateAfterRace(ctx, userId, valid.value, error);
   }
 }
 
@@ -268,20 +283,27 @@ export async function getPublicList(
   return { ...rest, items: await listRecommendations(ctx, userId, filter) };
 }
 
-type SameShow = { id: string; consumed: boolean };
+type ShowKey = { kind: ContentKind; tmdbId: number | null };
+type SameShow = { id: string; consumed: boolean; kind: ContentKind };
 
-/** The user's existing item for this TMDB show, if any, and which list it's on. */
+/** The user's existing item for this TMDB title, if any, and which list it's on. */
 async function findSameShow(
   ctx: DataContext,
   userId: string,
-  tmdbId: number | null,
+  { kind, tmdbId }: ShowKey,
 ): Promise<SameShow | undefined> {
   if (tmdbId === null) return undefined;
   const [row] = await ctx.db
     .select({ id: recommendation.id, consumedAt: recommendation.consumedAt })
     .from(recommendation)
-    .where(and(eq(recommendation.userId, userId), eq(recommendation.tmdbId, tmdbId)));
-  return row && { id: row.id, consumed: row.consumedAt !== null };
+    .where(
+      and(
+        eq(recommendation.userId, userId),
+        eq(recommendation.kind, kind),
+        eq(recommendation.tmdbId, tmdbId),
+      ),
+    );
+  return row && { id: row.id, consumed: row.consumedAt !== null, kind };
 }
 
 function duplicate(existing: SameShow): SaveResult {
@@ -290,6 +312,7 @@ function duplicate(existing: SameShow): SaveResult {
     reason: "duplicate",
     existingId: existing.id,
     existingConsumed: existing.consumed,
+    existingKind: existing.kind,
   };
 }
 
@@ -297,10 +320,10 @@ function duplicate(existing: SameShow): SaveResult {
 async function duplicateAfterRace(
   ctx: DataContext,
   userId: string,
-  tmdbId: number | null,
+  show: ShowKey,
   error: unknown,
 ): Promise<SaveResult> {
-  const existing = isSameShowViolation(error) ? await findSameShow(ctx, userId, tmdbId) : undefined;
+  const existing = isSameShowViolation(error) ? await findSameShow(ctx, userId, show) : undefined;
   if (!existing) throw error;
   return duplicate(existing);
 }
@@ -308,7 +331,9 @@ async function duplicateAfterRace(
 function isSameShowViolation(error: unknown): boolean {
   for (let e = error; e instanceof Error; e = e.cause) {
     if (
-      e.message.includes("UNIQUE constraint failed: recommendation.user_id, recommendation.tmdb_id")
+      e.message.includes(
+        "UNIQUE constraint failed: recommendation.user_id, recommendation.kind, recommendation.tmdb_id",
+      )
     ) {
       return true;
     }

@@ -4,13 +4,15 @@
   import { applyAction, enhance, type SubmitFunction } from "$app/forms";
   import { page } from "$app/state";
   import { online } from "svelte/reactivity/window";
+  import { tmdbPageUrl } from "#lib/content.ts";
   import {
-    GROUPINGS,
     SORTS,
     groupItems,
     groupServiceId,
+    groupingsFor,
     listHref,
     parseView,
+    showKey,
     sortItems,
     splitHidden,
     withoutServices,
@@ -42,11 +44,12 @@
     nav,
     empty,
   }: {
+    /** TV and movies; the list shows the kind chosen in the URL. */
     items: Recommendation[];
-    /** Where each show streams, by TMDB id. */
-    availability: Promise<Record<number, Availability | null>>;
-    /** Each show's genres and status, by TMDB id. */
-    details: Promise<Record<number, ShowDetails | null>>;
+    /** Where each show streams, by `contentKey`. */
+    availability: Promise<Record<string, Availability | null>>;
+    /** Each show's genres and status, by `contentKey`. */
+    details: Promise<Record<string, ShowDetails | null>>;
     /** Services the viewer has hidden: their badges, groups and content only on them are left out. */
     hiddenServices: string[];
     /** The list owner's handle; leave it out on the viewer's own list. */
@@ -56,7 +59,7 @@
     title?: Snippet;
     /** Links shown at the top of the board, e.g. to another list. */
     nav?: Snippet;
-    /** Shown on the billboard when `items` is empty. */
+    /** Shown on the billboard when there are none of the chosen kind. */
     empty: string;
   } = $props();
 
@@ -65,7 +68,8 @@
   type Shown = { items: Recommendation[]; hidden: ReturnType<typeof splitHidden> | null };
 
   const view = $derived(parseView(page.url.searchParams));
-  const sorted = $derived(sortItems(items, view.sort));
+  const ofKind = $derived(items.filter((item) => item.kind === view.kind));
+  const sorted = $derived(sortItems(ofKind, view.sort));
   const visibleAvailability = $derived.by(() => {
     const hidden = hiddenServices;
     return availability.then((byShow) => withoutServices(byShow, hidden));
@@ -153,8 +157,8 @@
   </Card>
 {/snippet}
 
-{#snippet whereToWatch(tmdbId: number, byShow: Record<number, Availability | null>)}
-  {@const where = byShow[tmdbId]}
+{#snippet whereToWatch(key: string, byShow: Record<string, Availability | null>)}
+  {@const where = byShow[key]}
   {#if !where}
     <span class="opacity-70">Where to watch: unknown</span>
   {:else if where.free.length === 0 && where.subscription.length === 0}
@@ -173,6 +177,7 @@
 {/snippet}
 
 {#snippet entry(item: Recommendation, anchor: boolean)}
+  {@const key = showKey(item)}
   <li id={anchor ? item.id : undefined} class="scroll-mt-6">
     <Card>
       <div class="flex gap-4">
@@ -180,9 +185,9 @@
         <div class="flex min-w-0 flex-1 flex-col gap-2.5">
           <h3 class="pr-4 font-display text-xl leading-snug">
             {item.title}
-            {#if item.firstAirDate}
+            {#if item.releaseDate}
               <span class="font-serif text-sm font-normal opacity-60">
-                {item.firstAirDate.slice(0, 4)}
+                {item.releaseDate.slice(0, 4)}
               </span>
             {/if}
           </h3>
@@ -194,15 +199,14 @@
           {#if item.description}
             <p class="text-sm leading-relaxed opacity-85">{item.description}</p>
           {/if}
-          {#if item.tmdbId !== null}
-            {@const tmdbId = item.tmdbId}
+          {#if key !== null}
             <!-- At least as tall as the loading bulb or a row of badges, so the card keeps its height
                  when the services arrive, and the billboard's bulbs needn't be rebuilt. -->
             <div class="flex min-h-6 flex-wrap items-center gap-1.5 text-sm">
               {#await visibleAvailability}
                 <Loading delay={300}>Finding where to watch…</Loading>
               {:then byShow}
-                {@render whereToWatch(tmdbId, byShow)}
+                {@render whereToWatch(key, byShow)}
               {:catch}
                 <span class="opacity-70">Where to watch: unavailable</span>
               {/await}
@@ -212,7 +216,7 @@
             {#if item.url}
               <a href={item.url} rel="noreferrer">{item.service ?? "Link"}</a>
             {/if}
-            {#if item.tmdbId}<a href="https://www.themoviedb.org/tv/{item.tmdbId}">TMDB</a>{/if}
+            {#if item.tmdbId}<a href={tmdbPageUrl(item.kind, item.tmdbId)}>TMDB</a>{/if}
           </p>
           {#if actions}
             <div class="mt-1 flex flex-wrap items-start gap-2">{@render actions(item)}</div>
@@ -262,12 +266,12 @@
 
 <Billboard {title}>
   {#if nav}<p class="mb-4 text-right text-sm text-brass-200">{@render nav()}</p>{/if}
-  {#if items.length === 0}
+  {#if ofKind.length === 0}
     <p class="py-8 text-center font-display text-lg text-brass-200">{empty}</p>
   {:else}
     <div class="mb-6 flex flex-wrap justify-between gap-4">
       <Segmented label="Sort" options={viewOptions("sort", SORTS)} />
-      <Segmented label="Group" options={viewOptions("group", GROUPINGS)} />
+      <Segmented label="Group" options={viewOptions("group", groupingsFor(view.kind))} />
     </div>
 
     {#await shown}

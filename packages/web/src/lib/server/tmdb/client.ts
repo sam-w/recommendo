@@ -1,29 +1,37 @@
+import { isContentKind, tmdbPageUrl, type ContentKind } from "../../content";
+
+/** A TV series or a movie. */
 export type TmdbShow = {
+  kind: ContentKind;
   tmdbId: number;
   name: string;
   originalName: string;
   overview: string | null;
   posterUrl: string | null;
-  /** YYYY-MM-DD, or null if TMDB has no date. */
-  firstAirDate: string | null;
+  /** A series' first air date or a movie's release date, YYYY-MM-DD; null if TMDB has none. */
+  releaseDate: string | null;
   tmdbUrl: string;
 };
 
 export type TmdbClient = {
-  /** Best matches first, at most `MAX_RESULTS`. */
-  searchTv(query: string): Promise<TmdbShow[]>;
-  getTv(tmdbId: number): Promise<TmdbShow | undefined>;
+  /** TV series and movies, best matches first in TMDB's order, at most `MAX_RESULTS`. */
+  search(query: string): Promise<TmdbShow[]>;
+  getShow(kind: ContentKind, tmdbId: number): Promise<TmdbShow | undefined>;
   findByImdbId(imdbId: string): Promise<TmdbShow | undefined>;
-  /** Where the show streams in `region` (e.g. "AU"); undefined if TMDB doesn't know the show. */
-  getWatchProviders(tmdbId: number, region: string): Promise<WatchProviders | undefined>;
-  /** Genres and production status; undefined if TMDB doesn't know the show. */
-  getTvDetails(tmdbId: number): Promise<TmdbShowDetails | undefined>;
+  /** Where the title streams in `region` (e.g. "AU"); undefined if TMDB doesn't know it. */
+  getWatchProviders(
+    kind: ContentKind,
+    tmdbId: number,
+    region: string,
+  ): Promise<WatchProviders | undefined>;
+  /** Genres and production status; undefined if TMDB doesn't know the title. */
+  getDetails(kind: ContentKind, tmdbId: number): Promise<TmdbShowDetails | undefined>;
 };
 
 export type TmdbShowDetails = {
   /** TMDB's genre names, e.g. "Sci-Fi & Fantasy". */
   genres: string[];
-  /** TMDB's status, e.g. "Returning Series", "Ended" or "Canceled". */
+  /** TMDB's status, e.g. "Returning Series", "Ended" or "Canceled" for TV, "Released" for movies. */
   status: string | null;
 };
 
@@ -68,7 +76,7 @@ const LOGO_BASE = "https://image.tmdb.org/t/p/w92";
 export function logoUrl(logoPath: string): string {
   return `${LOGO_BASE}${logoPath}`;
 }
-const MAX_RESULTS = 5;
+const MAX_RESULTS = 8;
 
 /** `token` is the TMDB "API Read Access Token" (v4 bearer token). */
 export function createTmdbClient(options: {
@@ -93,26 +101,28 @@ export function createTmdbClient(options: {
   }
 
   return {
-    async searchTv(query) {
-      const body = await get("/search/tv", { query, include_adult: "false", page: "1" });
+    async search(query) {
+      const body = await get("/search/multi", { query, include_adult: "false", page: "1" });
+      // Also has people (`media_type` "person"), which are left out.
       return resultsOf(body, "results").slice(0, MAX_RESULTS);
     },
-    async getTv(tmdbId) {
-      return toShow(await get(`/tv/${tmdbId}`));
+    async getShow(kind, tmdbId) {
+      return toShow(await get(`/${kind}/${tmdbId}`), kind);
     },
     async findByImdbId(imdbId) {
       const body = await get(`/find/${encodeURIComponent(imdbId)}`, { external_source: "imdb_id" });
-      return resultsOf(body, "tv_results")[0];
+      // An IMDb id is for one title, so at most one of these has it.
+      return resultsOf(body, "tv_results", "tv")[0] ?? resultsOf(body, "movie_results", "movie")[0];
     },
-    async getWatchProviders(tmdbId, region) {
-      const body = await get(`/tv/${tmdbId}/watch/providers`);
+    async getWatchProviders(kind, tmdbId, region) {
+      const body = await get(`/${kind}/${tmdbId}/watch/providers`);
       if (body === undefined) return undefined;
       return toWatchProviders(
         isRecord(body) && isRecord(body.results) ? body.results[region] : undefined,
       );
     },
-    async getTvDetails(tmdbId) {
-      const body = await get(`/tv/${tmdbId}`);
+    async getDetails(kind, tmdbId) {
+      const body = await get(`/${kind}/${tmdbId}`);
       if (!isRecord(body)) return undefined;
       const genres = Array.isArray(body.genres)
         ? body.genres.flatMap((genre) => (isRecord(genre) ? (text(genre.name) ?? []) : []))
@@ -146,24 +156,29 @@ function toOffer(raw: unknown, type: WatchOfferType): WatchOffer[] {
   return [{ providerId: raw.provider_id, name: raw.provider_name, type, priority }];
 }
 
-function resultsOf(body: unknown, key: string): TmdbShow[] {
+/** The titles in `body[key]`, of `kind`, or of each one's own `media_type` when left out. */
+function resultsOf(body: unknown, key: string, kind?: ContentKind): TmdbShow[] {
   if (!isRecord(body) || !Array.isArray(body[key])) return [];
-  return body[key].map(toShow).filter((show) => show !== undefined);
+  return body[key]
+    .map((raw: unknown) => toShow(raw, kind ?? (isRecord(raw) ? raw.media_type : undefined)))
+    .filter((show) => show !== undefined);
 }
 
-function toShow(raw: unknown): TmdbShow | undefined {
-  if (!isRecord(raw) || typeof raw.id !== "number" || typeof raw.name !== "string") {
-    return undefined;
-  }
+function toShow(raw: unknown, kind: unknown): TmdbShow | undefined {
+  if (!isRecord(raw) || typeof raw.id !== "number" || !isContentKind(kind)) return undefined;
+  const movie = kind === "movie";
+  const name = text(movie ? raw.title : raw.name);
+  if (!name) return undefined;
   const posterPath = text(raw.poster_path);
   return {
+    kind,
     tmdbId: raw.id,
-    name: raw.name,
-    originalName: text(raw.original_name) ?? raw.name,
+    name,
+    originalName: text(movie ? raw.original_title : raw.original_name) ?? name,
     overview: text(raw.overview),
     posterUrl: posterPath ? `${POSTER_BASE}${posterPath}` : null,
-    firstAirDate: text(raw.first_air_date),
-    tmdbUrl: `https://www.themoviedb.org/tv/${raw.id}`,
+    releaseDate: text(movie ? raw.release_date : raw.first_air_date),
+    tmdbUrl: tmdbPageUrl(kind, raw.id),
   };
 }
 

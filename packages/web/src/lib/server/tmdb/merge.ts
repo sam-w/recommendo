@@ -1,3 +1,4 @@
+import type { ContentKind } from "../../content";
 import type { UnfurlMetadata } from "../unfurl/unfurl";
 import type { TmdbShow } from "./client";
 import { titleFromPage } from "./resolve";
@@ -12,7 +13,9 @@ export type MergedShow = {
   /** Every distinct description found, `overview` first, for the user to choose from. */
   overviewChoices: { from: Origin; text: string }[];
   imageUrl: string | null;
-  firstAirDate: string | null;
+  releaseDate: string | null;
+  /** TMDB's kind for the title, or null without a TMDB match. */
+  kind: ContentKind | null;
   tmdbId: number | null;
   tmdbUrl: string | null;
   /** Where each of title, overview and image came from, or null if neither had it. */
@@ -39,7 +42,8 @@ export function mergeShow(
     overview: overview?.value ?? null,
     overviewChoices: choices(preferPage, page?.description, tmdb?.overview),
     imageUrl: imageUrl?.value ?? null,
-    firstAirDate: tmdb?.firstAirDate ?? null,
+    releaseDate: tmdb?.releaseDate ?? null,
+    kind: tmdb?.kind ?? null,
     tmdbId: tmdb?.tmdbId ?? null,
     tmdbUrl: tmdb?.tmdbUrl ?? null,
     from: {

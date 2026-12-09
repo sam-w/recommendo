@@ -5,12 +5,24 @@
   but the current one, sliding across when it changes. On narrow screens the lettering and padding
   shrink so it still fits on one line. Each option is a plain link, so it works without JavaScript,
   and picking one keeps the scroll position. Its colours are the `--sign-*` variables in app.css.
+  An option with an `icon` shows it instead of its label, which then names the link. `showLabel`
+  false leaves the caption off; `label` still names the control.
 -->
 <script lang="ts">
+  import type { Component } from "svelte";
+
+  type Option = {
+    label: string;
+    href: string;
+    current: boolean;
+    icon?: Component<{ class?: string }>;
+  };
+
   let {
     label,
     options,
-  }: { label: string; options: { label: string; href: string; current: boolean }[] } = $props();
+    showLabel = true,
+  }: { label: string; options: Option[]; showLabel?: boolean } = $props();
 
   const current = $derived(
     Math.max(
@@ -20,15 +32,21 @@
   );
 </script>
 
+{#snippet face(option: Option)}
+  {#if option.icon}<option.icon class="icon" />{:else}{option.label}{/if}
+{/snippet}
+
 <nav
   aria-label={label}
   class="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"
 >
-  <span class="text-xs font-semibold tracking-widest text-brass-300 uppercase">{label}</span>
+  {#if showLabel}
+    <span class="text-xs font-semibold tracking-widest text-brass-300 uppercase">{label}</span>
+  {/if}
   <span class="sign aged-brass" style:--count={options.length} style:--current={current}>
     <span class="plate" aria-hidden="true">
       {#each options as option (option.href)}
-        <span class="enamel">{option.label}</span>
+        <span class="enamel">{@render face(option)}</span>
       {/each}
     </span>
     <span class="shutter before" aria-hidden="true"></span>
@@ -37,10 +55,11 @@
       <a
         href={option.href}
         aria-current={option.current ? "page" : undefined}
+        aria-label={option.icon ? option.label : undefined}
         data-sveltekit-reset={false}
         class="option"
       >
-        <span class="stencil">{option.label}</span>
+        <span class="stencil">{@render face(option)}</span>
       </a>
     {/each}
     <span class="rail start aged-brass" aria-hidden="true"></span>
@@ -104,6 +123,22 @@
     padding: 0 var(--pad);
     color: var(--sign-ink);
     text-shadow: var(--sign-ink-dent);
+  }
+
+  /* Icons are pressed in like the lettering; text-shadow doesn't reach SVG. */
+  .enamel :global(.icon),
+  .stencil :global(.icon) {
+    display: block;
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
+  .enamel :global(.icon) {
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.5));
+  }
+
+  .stencil :global(.icon) {
+    filter: drop-shadow(0 -1px 0 rgb(0 0 0 / 0.6));
   }
 
   /* Painted tin with a raised lip on the edge that meets the open slot. */
@@ -202,6 +237,12 @@
 
     .option {
       min-height: 1.75rem;
+    }
+
+    .enamel :global(.icon),
+    .stencil :global(.icon) {
+      width: 1.35rem;
+      height: 1.35rem;
     }
   }
 </style>

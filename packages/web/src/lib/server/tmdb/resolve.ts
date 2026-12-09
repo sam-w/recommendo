@@ -1,13 +1,14 @@
+import { isContentKind, type ContentKind } from "../../content";
 import type { UnfurlMetadata, UnfurlResult } from "../unfurl/unfurl";
 import type { TmdbClient, TmdbShow } from "./client";
 
 /** The TMDB calls show lookup makes. */
-export type TmdbShowLookup = Pick<TmdbClient, "searchTv" | "getTv" | "findByImdbId">;
+export type TmdbShowLookup = Pick<TmdbClient, "search" | "getShow" | "findByImdbId">;
 import { primarySourceFor, type PrimarySource } from "./sources";
 
 /** How the TMDB lookup was made. */
 export type ResolveSource =
-  | "tmdb_link" // themoviedb.org/tv/<id>
+  | "tmdb_link" // themoviedb.org/tv/<id> or themoviedb.org/movie/<id>
   | "imdb_link" // imdb.com/title/tt<id>, via TMDB's find-by-IMDb-id
   | "page_title" // any other link: its page title, cleaned up, searched
   | "url_slug" // any other link whose page could not be read: its last path segment, searched
@@ -31,7 +32,7 @@ export type ResolveDeps = {
   unfurl: (url: string) => Promise<UnfurlResult>;
 };
 
-/** Turns a pasted link or a typed title into TMDB shows to choose from, best match first. */
+/** Turns a pasted link or a typed title into TMDB titles to choose from, best match first. */
 export async function resolveShow(input: string, deps: ResolveDeps): Promise<ResolveResult> {
   const text = input.trim();
   if (!text) return { ok: false, error: "empty" };
@@ -40,10 +41,10 @@ export async function resolveShow(input: string, deps: ResolveDeps): Promise<Res
     const url = httpUrl(text);
     if (!url) return await search(deps, "text", text);
 
-    const tmdbId = tmdbIdFrom(url);
-    if (tmdbId !== undefined) {
-      const show = await deps.tmdb.getTv(tmdbId);
-      return found("tmdb_link", String(tmdbId), show ? [show] : []);
+    const tmdbTitle = tmdbTitleFrom(url);
+    if (tmdbTitle) {
+      const show = await deps.tmdb.getShow(tmdbTitle.kind, tmdbTitle.tmdbId);
+      return found("tmdb_link", String(tmdbTitle.tmdbId), show ? [show] : []);
     }
 
     const imdbId = imdbIdFrom(url);
@@ -73,7 +74,7 @@ async function search(
   page: UnfurlMetadata | null = null,
   primarySource: PrimarySource | null = null,
 ): Promise<ResolveResult> {
-  return found(source, query, await deps.tmdb.searchTv(query), page, primarySource);
+  return found(source, query, await deps.tmdb.search(query), page, primarySource);
 }
 
 function found(
@@ -96,10 +97,10 @@ function isHost(url: URL, domain: string): boolean {
   return url.hostname === domain || url.hostname.endsWith(`.${domain}`);
 }
 
-function tmdbIdFrom(url: URL): number | undefined {
+function tmdbTitleFrom(url: URL): { kind: ContentKind; tmdbId: number } | undefined {
   if (!isHost(url, "themoviedb.org")) return undefined;
-  const id = /^\/tv\/(\d+)/.exec(url.pathname)?.[1];
-  return id ? Number(id) : undefined;
+  const [, kind, id] = /^\/(tv|movie)\/(\d+)/.exec(url.pathname) ?? [];
+  return isContentKind(kind) && id ? { kind, tmdbId: Number(id) } : undefined;
 }
 
 function imdbIdFrom(url: URL): string | undefined {

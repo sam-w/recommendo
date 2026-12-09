@@ -2,7 +2,8 @@
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import { online } from "svelte/reactivity/window";
-  import { listHref, myListPath } from "#lib/list-view.ts";
+  import { listHref, myListPath, parseView } from "#lib/list-view.ts";
+  import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
   import AddShow from "../AddShow.svelte";
@@ -12,6 +13,8 @@
   let { data, form }: PageProps = $props();
 
   const listName = (consumed: boolean) => (consumed ? "Recommended" : "To consume");
+  const KIND_NAMES = { tv: "TV", movie: "movies" } as const;
+  const kind = $derived(parseView(page.url.searchParams).kind);
   // A link to the other list, with the same sort and grouping.
   const otherList = $derived(
     listHref({ pathname: myListPath(!data.consumed), search: page.url.search }, { edit: null }),
@@ -74,14 +77,22 @@
       <Notice tone="error" class="mt-5">Lookup failed: {form.error}</Notice>
     {:else if form?.added}
       {@const list = listName(form.consumed === true)}
+      {@const href = listHref(
+        { pathname: myListPath(form.consumed === true), search: page.url.search },
+        { kind: form.kind, edit: null },
+      )}
       <Notice tone="success" class="mt-5">
         Added {form.added} to
-        {#if form.consumed === data.consumed}{list}{:else}<a href={otherList}>{list}</a>{/if}.
+        {#if form.consumed === data.consumed && form.kind === kind}
+          {list}
+        {:else}
+          <a {href}>{list}{form.kind === kind ? "" : ` (${KIND_NAMES[form.kind]})`}</a>
+        {/if}.
       </Notice>
     {:else if form?.lookup}
       <div class="mt-6">
         {#key form.lookup}
-          <AddShow lookup={form.lookup} showingRecommended={data.consumed} />
+          <AddShow lookup={form.lookup} showingRecommended={data.consumed} showingKind={kind} />
         {/key}
       </div>
     {/if}
@@ -100,7 +111,10 @@
     empty={data.consumed ? "No recommendations yet." : "Nothing to consume yet."}
   >
     {#snippet title()}
-      <Marquee>{listName(data.consumed)}</Marquee>
+      <Marquee>
+        {listName(data.consumed)}
+        {#snippet footer()}<KindSwitch />{/snippet}
+      </Marquee>
     {/snippet}
     {#snippet actions(item)}
       {#if !offline}

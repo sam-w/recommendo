@@ -12,12 +12,13 @@ const severance = {
   note: "Go in knowing nothing.",
   imageUrl: "https://images.example.com/severance.jpg",
   description: "Mark leads a team of office workers whose memories have been surgically divided.",
+  kind: "tv" as const,
   tmdbId: 95396,
-  firstAirDate: "2022-02-17",
+  releaseDate: "2022-02-17",
 };
 
-const file = (items: unknown[]) =>
-  JSON.stringify({ format: "recommendo-lists", version: 1, exportedAt: "x", items });
+const file = (items: unknown[], version = 2) =>
+  JSON.stringify({ format: "recommendo-lists", version, exportedAt: "x", items });
 
 beforeEach(async () => {
   ctx = await createTestContext();
@@ -33,7 +34,7 @@ describe("exportLists", () => {
 
     expect(await exportLists(ctx, "user-a")).toEqual({
       format: "recommendo-lists",
-      version: 1,
+      version: 2,
       exportedAt: "2026-01-01T00:00:03.000Z", // after three saves, one clock tick each
       items: [
         {
@@ -42,8 +43,9 @@ describe("exportLists", () => {
           url: null,
           description: null,
           imageUrl: null,
+          kind: "tv",
           tmdbId: null,
-          firstAirDate: null,
+          releaseDate: null,
           consumedAt: null,
           createdAt: "2026-01-01T00:00:01.000Z",
         },
@@ -102,6 +104,27 @@ describe("importLists", () => {
     ).toEqual(["Andor", "Silo"]);
   });
 
+  it("matches by kind as well as TMDB id", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(
+      await importLists(ctx, "user-a", file([{ title: "A movie", kind: "movie", tmdbId: 95396 }])),
+    ).toEqual({ ok: true, added: 1, updated: 0 });
+  });
+
+  it("reads a version 1 file as TV, with its first air dates as release dates", async () => {
+    const v1Item = { title: "Severance", tmdbId: 95396, firstAirDate: "2022-02-17" };
+
+    expect(await importLists(ctx, "user-a", file([v1Item], 1))).toEqual({
+      ok: true,
+      added: 1,
+      updated: 0,
+    });
+    expect(await listRecommendations(ctx, "user-a")).toMatchObject([
+      { kind: "tv", tmdbId: 95396, releaseDate: "2022-02-17" },
+    ]);
+  });
+
   it("matches shows without a TMDB id by title", async () => {
     await createRecommendation(ctx, "user-a", { title: "Silo" });
 
@@ -124,8 +147,8 @@ describe("importLists", () => {
   it.each([
     ["not JSON", "{"],
     ["another format", JSON.stringify({ format: "other", version: 1, items: [] })],
-    ["a newer version", JSON.stringify({ format: "recommendo-lists", version: 2, items: [] })],
-    ["items that aren't a list", JSON.stringify({ format: "recommendo-lists", version: 1 })],
+    ["a newer version", JSON.stringify({ format: "recommendo-lists", version: 3, items: [] })],
+    ["items that aren't a list", JSON.stringify({ format: "recommendo-lists", version: 2 })],
   ])("rejects %s as unreadable", async (_, json) => {
     expect(await importLists(ctx, "user-a", json)).toEqual({ ok: false, reason: "unreadable" });
   });
@@ -135,6 +158,7 @@ describe("importLists", () => {
     ["a javascript: link", { title: "Silo", url: "javascript:alert(1)" }],
     ["a non-string note", { title: "Silo", note: 5 }],
     ["a TMDB id that isn't a number", { title: "Silo", tmdbId: "abc" }],
+    ["an unknown kind", { title: "Silo", kind: "podcast" }],
     ["a bad date", { title: "Silo", consumedAt: "yesterday" }],
   ])("rejects the whole file for %s, saving nothing", async (_, bad) => {
     const result = await importLists(ctx, "user-a", file([{ title: "Andor" }, bad]));

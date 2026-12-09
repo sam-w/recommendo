@@ -66,6 +66,19 @@ describe("load", () => {
     });
   });
 
+  it("returns TV and movies together, for the page to pick from", async () => {
+    await setHandle(data, "user-a", "ada");
+    await createRecommendation(data, "user-a", { title: "Silo" });
+    await createRecommendation(data, "user-a", { title: "Dune", kind: "movie" });
+
+    expect(await runLoad(ada)).toMatchObject({
+      items: [
+        { title: "Dune", kind: "movie" },
+        { title: "Silo", kind: "tv" },
+      ],
+    });
+  });
+
   it("returns the services the user has hidden", async () => {
     await setHandle(data, "user-a", "ada");
     await setServiceHidden(data, "user-a", "binge", true);
@@ -103,7 +116,11 @@ describe("actions", () => {
   });
 
   it("adds to the signed-in user's To consume list", async () => {
-    expect(await submit("add", ada, { title: "Silo" })).toEqual({ added: "Silo", consumed: false });
+    expect(await submit("add", ada, { title: "Silo" })).toEqual({
+      added: "Silo",
+      consumed: false,
+      kind: "tv",
+    });
     expect(titles(await listRecommendations(data, "user-a", { consumed: false }))).toEqual([
       "Silo",
     ]);
@@ -113,8 +130,23 @@ describe("actions", () => {
     expect(await submit("add", ada, { title: "Silo", consumed: "on" })).toEqual({
       added: "Silo",
       consumed: true,
+      kind: "tv",
     });
     expect(titles(await listRecommendations(data, "user-a", { consumed: true }))).toEqual(["Silo"]);
+  });
+
+  it("adds a movie, with its release date", async () => {
+    expect(
+      await submit("add", ada, {
+        title: "Dune",
+        kind: "movie",
+        tmdbId: "438631",
+        releaseDate: "2021-09-15",
+      }),
+    ).toEqual({ added: "Dune", consumed: false, kind: "movie" });
+    expect(await listRecommendations(data, "user-a")).toMatchObject([
+      { title: "Dune", kind: "movie", tmdbId: 438631, releaseDate: "2021-09-15" },
+    ]);
   });
 
   it("moves the user's item to Recommended and back", async () => {

@@ -29,6 +29,13 @@
       "when": 1796730418487,
       "tag": "0003_push_subscription",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796777866408,
+      "tag": "0004_content_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,11 @@
 // Shows where shows stream in Australia, from TMDB (JustWatch) and Movie of the Night:
-// `pnpm --filter web where [title|tmdbId...]`. Needs TMDB_API_TOKEN, and MOTN_API_KEY for deep
-// links, in packages/web/.env. Each run asks MotN once per show (free plan: 1,000 requests a month).
+// `pnpm --filter web where [title|tmdbId...]`, where an id is a TV series'. Needs TMDB_API_TOKEN,
+// and MOTN_API_KEY for deep links, in packages/web/.env. Each run asks MotN once per show (free
+// plan: 1,000 requests a month).
 //
 // `pnpm --filter web where --services` lists live Australian providers from both APIs that
 // src/lib/server/watch/services.ts doesn't map yet.
+import { contentKey } from "../src/lib/content";
 import { openCacheDb } from "../src/lib/server/cache/client";
 import { createTmdbClient } from "../src/lib/server/tmdb/client";
 import { getAvailability } from "../src/lib/server/watch/availability";
@@ -35,23 +37,23 @@ async function showAvailability(
 
   for (const input of inputs) {
     const show = /^\d+$/.test(input)
-      ? await tmdb.getTv(Number(input))
-      : (await tmdb.searchTv(input))[0];
+      ? await tmdb.getShow("tv", Number(input))
+      : (await tmdb.search(input))[0];
     if (!show) {
       console.log(`${input}: not found on TMDB\n`);
       continue;
     }
     // A fresh in-memory cache, so everything is fetched live.
     const deps = { cache: await openCacheDb(":memory:"), now: () => new Date(), tmdb, motn };
-    const availability = await getAvailability(deps, [show.tmdbId]);
+    const availability = await getAvailability(deps, [show]);
     console.log(
       JSON.stringify(
         {
-          show: `${show.name} (${show.firstAirDate?.slice(0, 4) ?? "?"}) #${show.tmdbId}`,
-          tmdbOffers: (await tmdb.getWatchProviders(show.tmdbId, "AU"))?.offers.map(
+          show: `${show.name} (${show.releaseDate?.slice(0, 4) ?? "?"}) ${show.kind} #${show.tmdbId}`,
+          tmdbOffers: (await tmdb.getWatchProviders(show.kind, show.tmdbId, "AU"))?.offers.map(
             (offer) => `${offer.type}: ${offer.name} #${offer.providerId}`,
           ),
-          availability: availability[show.tmdbId],
+          availability: availability[contentKey(show.kind, show.tmdbId)],
         },
         null,
         2,

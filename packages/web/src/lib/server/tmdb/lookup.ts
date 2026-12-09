@@ -1,3 +1,4 @@
+import type { ContentKind } from "../../content";
 import type { TmdbShow } from "./client";
 import { mergeShow, type MergedShow } from "./merge";
 import { resolveShow, type ResolveDeps, type ResolveResult } from "./resolve";
@@ -35,12 +36,12 @@ export type DescriptionLookup =
  * first. A page that can't be read is skipped.
  */
 export async function lookUpDescriptions(
-  show: { url: string | null; tmdbId: number | null },
+  show: { url: string | null; kind: ContentKind; tmdbId: number | null },
   deps: ResolveDeps,
 ): Promise<DescriptionLookup> {
   try {
     const [tmdb, page] = await Promise.all([
-      show.tmdbId === null ? undefined : deps.tmdb.getTv(show.tmdbId),
+      show.tmdbId === null ? undefined : deps.tmdb.getShow(show.kind, show.tmdbId),
       show.url === null ? null : deps.unfurl(show.url).then((r) => (r.ok ? r.metadata : null)),
     ]);
     const primarySource = show.url ? (primarySourceFor(new URL(show.url)) ?? null) : null;
