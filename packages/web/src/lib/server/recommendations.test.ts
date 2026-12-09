@@ -7,8 +7,10 @@ import {
   createRecommendation,
   deleteRecommendation,
   getPublicList,
+  listGodTier,
   listRecommendations,
   setConsumed,
+  setRating,
   updateNoteAndDescription,
   updateRecommendation,
   type Recommendation,
@@ -53,6 +55,7 @@ describe("createRecommendation", () => {
         tmdbId: 95396,
         releaseDate: "2022-02-17",
         consumedAt: null,
+        rating: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -84,6 +87,7 @@ describe("createRecommendation", () => {
         tmdbId: null,
         releaseDate: null,
         consumedAt: null,
+        rating: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -167,6 +171,43 @@ describe("database constraints", () => {
     });
   });
 
+  it("rejects a rating on To consume written without the app", async () => {
+    await expect(
+      ctx.db.insert(recommendation).values({
+        id: "raw",
+        userId: "user-a",
+        title: "Unwatched",
+        rating: 1,
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        message: "SQLITE_CONSTRAINT: CHECK constraint failed: recommendation_rating_consumed_check",
+      },
+    });
+  });
+
+  it("rejects moving a rated item back to To consume without clearing its rating", async () => {
+    await ctx.db.insert(recommendation).values({
+      id: "raw",
+      userId: "user-a",
+      title: "Watched",
+      rating: 1,
+      consumedAt: new Date(0),
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+    });
+
+    await expect(
+      ctx.db.update(recommendation).set({ consumedAt: null }).where(eq(recommendation.id, "raw")),
+    ).rejects.toMatchObject({
+      cause: {
+        message: "SQLITE_CONSTRAINT: CHECK constraint failed: recommendation_rating_consumed_check",
+      },
+    });
+  });
+
   it("rejects a second row for the same user, kind and TMDB id written without the app", async () => {
     const row = {
       userId: "user-a",
@@ -217,6 +258,7 @@ describe("listRecommendations", () => {
         tmdbId: null,
         releaseDate: null,
         consumedAt: null,
+        rating: null,
         createdAt: new Date("2026-01-01T00:00:02.000Z"),
         updatedAt: new Date("2026-01-01T00:00:02.000Z"),
       },
@@ -232,6 +274,7 @@ describe("listRecommendations", () => {
         tmdbId: null,
         releaseDate: null,
         consumedAt: null,
+        rating: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -267,28 +310,289 @@ describe("setConsumed", () => {
     await createRecommendation(ctx, "user-a", severance);
 
     const consumed = await setConsumed(ctx, "user-a", "id-1", true);
-    expect(consumed && [consumed.consumedAt, consumed.updatedAt]).toEqual([
-      new Date("2026-01-01T00:00:01.000Z"),
-      new Date("2026-01-01T00:00:01.000Z"),
-    ]);
+    expect(
+      consumed.ok && [consumed.recommendation.consumedAt, consumed.recommendation.updatedAt],
+    ).toEqual([new Date("2026-01-01T00:00:01.000Z"), new Date("2026-01-01T00:00:01.000Z")]);
 
     const unconsumed = await setConsumed(ctx, "user-a", "id-1", false);
-    expect(unconsumed && [unconsumed.consumedAt, unconsumed.updatedAt]).toEqual([
-      null,
-      new Date("2026-01-01T00:00:02.000Z"),
-    ]);
+    expect(
+      unconsumed.ok && [unconsumed.recommendation.consumedAt, unconsumed.recommendation.updatedAt],
+    ).toEqual([null, new Date("2026-01-01T00:00:02.000Z")]);
+  });
+
+  it("rates the item as it moves to Recommended", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    const result = await setConsumed(ctx, "user-a", "id-1", true, { rating: "2" });
+
+    expect(result.ok && result.recommendation.rating).toBe(2);
+  });
+
+  it("clears the rating when the item moves back to To consume", async () => {
+    await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "1" });
+
+    const result = await setConsumed(ctx, "user-a", "id-1", false, { rating: "1" });
+
+    expect(result.ok && result.recommendation.rating).toBeNull();
+  });
+
+  it("rejects a rating that isn't a tier and leaves the item where it was", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(await setConsumed(ctx, "user-a", "id-1", true, { rating: "4" })).toEqual({
+      ok: false,
+      reason: "invalid",
+      errors: { rating: "invalid" },
+    });
+    const [saved] = await listRecommendations(ctx, "user-a");
+    expect(saved?.consumedAt).toBeNull();
   });
 
   it("does not let another user move the item", async () => {
     await createRecommendation(ctx, "user-a", severance);
 
-    expect(await setConsumed(ctx, "user-b", "id-1", true)).toBeUndefined();
+    expect(await setConsumed(ctx, "user-b", "id-1", true)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
     const [saved] = await listRecommendations(ctx, "user-a");
     expect(saved?.consumedAt).toBeNull();
   });
 
-  it("returns undefined for an unknown id", async () => {
-    expect(await setConsumed(ctx, "user-a", "missing", true)).toBeUndefined();
+  it("returns not_found for an unknown id", async () => {
+    expect(await setConsumed(ctx, "user-a", "missing", true)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+  });
+});
+
+/** Adds `count` God-tier items of `kind` to Recommended, titled "tv 1", "tv 2", … */
+async function addGodTier(kind: "tv" | "movie", count: number) {
+  for (let n = 1; n <= count; n++) {
+    await createRecommendation(
+      ctx,
+      "user-a",
+      { title: `${kind} ${n}`, kind },
+      { consumed: true, rating: "1" },
+    );
+  }
+}
+
+const ratings = async () =>
+  Object.fromEntries(
+    (await listRecommendations(ctx, "user-a")).map((item) => [item.title, item.rating]),
+  );
+
+describe("rating", () => {
+  it("is saved on content added to Recommended", async () => {
+    const result = await createRecommendation(ctx, "user-a", severance, {
+      consumed: true,
+      rating: "3",
+    });
+
+    expect(result.ok && result.recommendation.rating).toBe(3);
+  });
+
+  it("is left off content added to To consume", async () => {
+    const result = await createRecommendation(ctx, "user-a", severance, { rating: "1" });
+
+    expect(result.ok && result.recommendation.rating).toBeNull();
+  });
+
+  it("is optional", async () => {
+    const result = await createRecommendation(ctx, "user-a", severance, {
+      consumed: true,
+      rating: "",
+    });
+
+    expect(result.ok && result.recommendation.rating).toBeNull();
+  });
+
+  it("must be a tier", async () => {
+    expect(
+      await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "0" }),
+    ).toEqual({ ok: false, reason: "invalid", errors: { rating: "invalid" } });
+    expect(await listRecommendations(ctx, "user-a")).toEqual([]);
+  });
+
+  it("allows five God-tier TV shows and five God-tier movies", async () => {
+    await addGodTier("tv", 5);
+    await addGodTier("movie", 5);
+
+    expect(await listGodTier(ctx, "user-a")).toHaveLength(10);
+  });
+
+  it("reports God-tier as full, with the items that are God-tier, and saves nothing", async () => {
+    await addGodTier("tv", 5);
+    await addGodTier("movie", 1);
+
+    expect(
+      await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "1" }),
+    ).toEqual({
+      ok: false,
+      reason: "god_tier_full",
+      kind: "tv",
+      godTier: [
+        { id: "id-1", title: "tv 1", kind: "tv" },
+        { id: "id-2", title: "tv 2", kind: "tv" },
+        { id: "id-3", title: "tv 3", kind: "tv" },
+        { id: "id-4", title: "tv 4", kind: "tv" },
+        { id: "id-5", title: "tv 5", kind: "tv" },
+      ],
+    });
+    expect(await listRecommendations(ctx, "user-a")).toHaveLength(6);
+  });
+
+  it("drops the chosen God-tier item to Close to Perfection to make room", async () => {
+    await addGodTier("tv", 5);
+
+    const result = await createRecommendation(ctx, "user-a", severance, {
+      consumed: true,
+      rating: "1",
+      demoteId: "id-3",
+    });
+
+    expect(result.ok && result.recommendation.rating).toBe(1);
+    expect(await ratings()).toEqual({
+      Severance: 1,
+      "tv 1": 1,
+      "tv 2": 1,
+      "tv 3": 2,
+      "tv 4": 1,
+      "tv 5": 1,
+    });
+  });
+
+  it("keeps the item to drop while God-tier has room", async () => {
+    await addGodTier("tv", 2);
+
+    await createRecommendation(ctx, "user-a", severance, {
+      consumed: true,
+      rating: "1",
+      demoteId: "id-1",
+    });
+
+    expect(await ratings()).toEqual({ Severance: 1, "tv 1": 1, "tv 2": 1 });
+  });
+
+  it("won't drop an item that isn't God-tier of the same kind", async () => {
+    await addGodTier("tv", 5);
+    await addGodTier("movie", 1);
+
+    const result = await createRecommendation(ctx, "user-a", severance, {
+      consumed: true,
+      rating: "1",
+      demoteId: "id-6",
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "god_tier_full" });
+    expect(await ratings()).toEqual({
+      "tv 1": 1,
+      "tv 2": 1,
+      "tv 3": 1,
+      "tv 4": 1,
+      "tv 5": 1,
+      "movie 1": 1,
+    });
+  });
+
+  it("does not let one user drop another user's God-tier item", async () => {
+    await addGodTier("tv", 5);
+    for (let n = 1; n <= 5; n++) {
+      await createRecommendation(
+        ctx,
+        "user-b",
+        { title: `b ${n}` },
+        { consumed: true, rating: "1" },
+      );
+    }
+
+    const result = await createRecommendation(ctx, "user-b", severance, {
+      consumed: true,
+      rating: "1",
+      demoteId: "id-1",
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "god_tier_full" });
+    expect((await ratings())["tv 1"]).toBe(1);
+  });
+});
+
+describe("setRating", () => {
+  it("rates an item on Recommended, and clears it", async () => {
+    await createRecommendation(ctx, "user-a", severance, { consumed: true });
+
+    const rated = await setRating(ctx, "user-a", "id-1", { rating: "3" });
+    expect(rated.ok && [rated.recommendation.rating, rated.recommendation.updatedAt]).toEqual([
+      3,
+      new Date("2026-01-01T00:00:01.000Z"),
+    ]);
+
+    const cleared = await setRating(ctx, "user-a", "id-1", { rating: "" });
+    expect(cleared.ok && cleared.recommendation.rating).toBeNull();
+  });
+
+  it("keeps an item God-tier when God-tier is full", async () => {
+    for (let n = 1; n <= 5; n++) {
+      await createRecommendation(
+        ctx,
+        "user-a",
+        { title: `tv ${n}` },
+        { consumed: true, rating: "1" },
+      );
+    }
+
+    const result = await setRating(ctx, "user-a", "id-2", { rating: "1" });
+
+    expect(result.ok && result.recommendation.rating).toBe(1);
+  });
+
+  it("swaps with the chosen God-tier item when God-tier is full", async () => {
+    for (let n = 1; n <= 5; n++) {
+      await createRecommendation(
+        ctx,
+        "user-a",
+        { title: `tv ${n}` },
+        { consumed: true, rating: "1" },
+      );
+    }
+    await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "2" });
+
+    expect(await setRating(ctx, "user-a", "id-6", { rating: "1" })).toMatchObject({
+      ok: false,
+      reason: "god_tier_full",
+    });
+    const result = await setRating(ctx, "user-a", "id-6", { rating: "1", demoteId: "id-5" });
+
+    expect(result.ok && result.recommendation.rating).toBe(1);
+    expect((await listGodTier(ctx, "user-a")).map((item) => item.title)).toEqual([
+      "Severance",
+      "tv 1",
+      "tv 2",
+      "tv 3",
+      "tv 4",
+    ]);
+  });
+
+  it("doesn't rate content on To consume", async () => {
+    await createRecommendation(ctx, "user-a", severance);
+
+    expect(await setRating(ctx, "user-a", "id-1", { rating: "1" })).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+  });
+
+  it("does not let another user rate the item", async () => {
+    await createRecommendation(ctx, "user-a", severance, { consumed: true });
+
+    expect(await setRating(ctx, "user-b", "id-1", { rating: "1" })).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    const [saved] = await listRecommendations(ctx, "user-a");
+    expect(saved?.rating).toBeNull();
   });
 });
 
@@ -312,6 +616,7 @@ describe("updateRecommendation", () => {
         tmdbId: null,
         releaseDate: null,
         consumedAt: null,
+        rating: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:01.000Z"),
       },
@@ -339,6 +644,7 @@ describe("updateRecommendation", () => {
         tmdbId: 95396,
         releaseDate: "2022-02-17",
         consumedAt: null,
+        rating: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -386,6 +692,7 @@ describe("updateNoteAndDescription", () => {
         tmdbId: 95396,
         releaseDate: "2022-02-17",
         consumedAt: null,
+        rating: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
         updatedAt: new Date("2026-01-01T00:00:01.000Z"),
       },
@@ -478,6 +785,7 @@ describe("getPublicList", () => {
           tmdbId: 95396,
           releaseDate: "2022-02-17",
           consumedAt: null,
+          rating: null,
           createdAt: new Date("2026-01-01T00:00:01.000Z"),
           updatedAt: new Date("2026-01-01T00:00:01.000Z"),
         },

@@ -5,9 +5,12 @@ import { data } from "#lib/server/db/index.ts";
 import {
   createRecommendation,
   deleteRecommendation,
+  listGodTier,
   listRecommendations,
   setConsumed,
+  setRating,
   updateNoteAndDescription,
+  type SaveResult,
 } from "#lib/server/recommendations.ts";
 import { showLookupDeps } from "#lib/server/show-lookup.ts";
 import { showDetails } from "#lib/server/shows/index.ts";
@@ -20,10 +23,11 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ params, url, locals, cookies }) => {
   const user = requireUser(locals);
   const consumed = params.list === "recommended";
-  const [profile, items, hiddenServices] = await Promise.all([
+  const [profile, items, hiddenServices, godTier] = await Promise.all([
     getProfile(data, user.id),
     listRecommendations(data, user.id, { consumed }),
     viewerHiddenServices(data, { locals, cookies }),
+    listGodTier(data, user.id),
   ]);
   if (!profile) redirect(303, "/welcome");
   const editing = items.find((item) => item.id === url.searchParams.get("edit"));
@@ -33,6 +37,7 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies }) => 
     consumed,
     items,
     hiddenServices,
+    godTier,
     editingId: editing?.id ?? null,
     // Not awaited, so the page renders while these are fetched.
     availability: whereToWatch(items),
@@ -73,13 +78,13 @@ export const actions = {
         tmdbId: text(form, "tmdbId"),
         releaseDate: text(form, "releaseDate"),
       },
-      { consumed },
+      { consumed, ...ratingChoice(form) },
     );
     if (result.ok) {
       const { title, kind } = result.recommendation;
       return { added: title, consumed, kind };
     }
-    return fail(result.reason === "duplicate" ? 409 : 400, { addFailed: result });
+    return fail(failureStatus(result), { addFailed: result });
   },
 
   update: async ({ locals, request, url }) => {
@@ -96,14 +101,27 @@ export const actions = {
     return fail(400, { updateFailed: result });
   },
 
-  /** Moves an item to Recommended (`consumed=true`) or back to To consume. */
+  /** Moves an item to Recommended (`consumed=true`), with a rating if chosen, or back to To consume. */
   consumed: async ({ locals, request }) => {
     const user = requireUser(locals);
     const form = await request.formData();
-    const id = text(form, "id");
-    if (!id || !(await setConsumed(data, user.id, id, text(form, "consumed") === "true"))) {
-      error(404);
-    }
+    const id = text(form, "id") ?? "";
+    const consumed = text(form, "consumed") === "true";
+    const result = await setConsumed(data, user.id, id, consumed, ratingChoice(form));
+    if (result.ok) return { moved: id };
+    if (result.reason === "not_found") error(404);
+    return fail(failureStatus(result), { moveFailed: { id, failed: result } });
+  },
+
+  /** Rates an item on Recommended, or clears its rating. */
+  rate: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    const form = await request.formData();
+    const id = text(form, "id") ?? "";
+    const result = await setRating(data, user.id, id, ratingChoice(form));
+    if (result.ok) return { rated: id };
+    if (result.reason === "not_found") error(404);
+    return fail(failureStatus(result), { rateFailed: { id, failed: result } });
   },
 
   delete: async ({ locals, request }) => {
@@ -112,6 +130,16 @@ export const actions = {
     if (!id || !(await deleteRecommendation(data, user.id, id))) error(404);
   },
 } satisfies Actions;
+
+/** The rating picker's fields: `rating`, and `demote` when God-tier is full. */
+function ratingChoice(form: FormData) {
+  return { rating: text(form, "rating"), demoteId: text(form, "demote") };
+}
+
+/** Conflicts with what's already on the list are 409s; the rest are the form's fault. */
+function failureStatus(result: Extract<SaveResult, { ok: false }>): number {
+  return result.reason === "duplicate" || result.reason === "god_tier_full" ? 409 : 400;
+}
 
 function text(form: FormData, name: string): string | undefined {
   const value = form.get(name);

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { CONTENT_KINDS } from "../../content";
+import type { Rating } from "../../rating";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -39,6 +40,8 @@ export const recommendation = sqliteTable(
     releaseDate: text("first_air_date"),
     /** When the user marked it consumed, which puts it on Recommended; null while it's To consume. */
     consumedAt: integer("consumed_at", { mode: "timestamp_ms" }),
+    /** Only on Recommended: content not yet consumed can't be rated. */
+    rating: integer("rating").$type<Rating>(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
@@ -50,6 +53,10 @@ export const recommendation = sqliteTable(
     // Stops `javascript:` and other schemes reaching an href even if app validation is bypassed.
     check("recommendation_url_scheme_check", httpUrlOrNull("url")),
     check("recommendation_image_url_scheme_check", httpUrlOrNull("image_url")),
+    check(
+      "recommendation_rating_consumed_check",
+      sql.raw("rating is null or consumed_at is not null"),
+    ),
   ],
 );
 

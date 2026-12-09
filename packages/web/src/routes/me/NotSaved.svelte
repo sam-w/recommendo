@@ -5,6 +5,7 @@
 <script lang="ts">
   import { DEFAULT_KIND, type ContentKind } from "#lib/content.ts";
   import { listHref, myListPath } from "#lib/list-view.ts";
+  import { GOD_TIER_LIMIT } from "#lib/rating.ts";
   import type { FieldError, FieldErrors, SaveResult } from "#lib/server/recommendations.ts";
   import { Notice } from "#lib/ui/index.ts";
 
@@ -33,6 +34,7 @@
     kind: "whether it's TV or a movie",
     tmdbId: "the TMDB id",
     releaseDate: "the release date",
+    rating: "the rating",
   } satisfies Record<keyof FieldErrors, string>;
 
   const PROBLEMS = {
@@ -63,6 +65,9 @@
       Already on your {failed.existingConsumed ? "Recommended" : "To consume"} list:
       <a {href}>see it{here ? " below" : ""}</a>.
     {/if}
+  {:else if failed.reason === "god_tier_full"}
+    Not saved: you already have {GOD_TIER_LIMIT} God-tier
+    {failed.kind === "movie" ? "movies" : "TV shows"}. Pick one to drop to Close to Perfection.
   {:else if failed.reason === "invalid"}
     Not saved: {explain(failed.errors)}.
   {:else}

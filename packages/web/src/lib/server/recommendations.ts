@@ -1,5 +1,7 @@
-import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { DEFAULT_KIND, isContentKind, type ContentKind } from "../content";
+import { CLOSE_TO_PERFECTION, GOD_TIER, GOD_TIER_LIMIT, isRating, type Rating } from "../rating";
 import type { DataContext } from "./context";
 import { profile, recommendation, user } from "./db/schema";
 import { normalizeHandle } from "./profiles";
@@ -20,7 +22,10 @@ export type RecommendationInput = {
   releaseDate?: string | null;
 };
 
-type Field = keyof RecommendationInput;
+/** A rating as it arrives from a form: "1" to "3", or missing or empty for none. */
+export type RatingInput = string | number | null | undefined;
+
+type Field = keyof RecommendationInput | "rating";
 export type FieldError = "required" | "too_long" | "invalid";
 export type FieldErrors = Partial<Record<Field, FieldError>>;
 
@@ -46,13 +51,26 @@ export type SaveResult =
       existingConsumed: boolean;
       existingKind: ContentKind;
     }
+  | { ok: false; reason: "god_tier_full"; kind: ContentKind; godTier: GodTierItem[] }
   | { ok: false; reason: "not_found" };
+
+/** A God-tier item on the user's Recommended list. */
+export type GodTierItem = { id: string; title: string; kind: ContentKind };
+
+/**
+ * A rating, and which God-tier item of the same kind drops to Close to Perfection to make room
+ * when God-tier is full.
+ */
+export type RatingChoice = { rating?: RatingInput; demoteId?: string | null };
 
 /** Which list to read: Recommended (`true`), To consume (`false`), or both when left out. */
 export type ListFilter = { consumed?: boolean };
 
-/** Whether a new item starts on Recommended; it goes on To consume unless `consumed` is true. */
-export type CreateOptions = { consumed?: boolean };
+/**
+ * Whether a new item starts on Recommended; it goes on To consume unless `consumed` is true. Only
+ * an item on Recommended keeps its rating.
+ */
+export type CreateOptions = RatingChoice & { consumed?: boolean };
 
 export type PublicList = {
   handle: string;
@@ -81,6 +99,7 @@ const columns = {
   tmdbId: recommendation.tmdbId,
   releaseDate: recommendation.releaseDate,
   consumedAt: recommendation.consumedAt,
+  rating: recommendation.rating,
   createdAt: recommendation.createdAt,
   updatedAt: recommendation.updatedAt,
 };
@@ -89,7 +108,8 @@ export function validateRecommendation(
   input: RecommendationInput,
 ): { ok: true; value: ValidInput } | { ok: false; errors: FieldErrors } {
   const errors: FieldErrors = {};
-  const text = (field: Exclude<Field, "tmdbId">): string | null => input[field]?.trim() || null;
+  const text = (field: Exclude<keyof RecommendationInput, "tmdbId">): string | null =>
+    input[field]?.trim() || null;
 
   const kind = text("kind") ?? DEFAULT_KIND;
   if (!isContentKind(kind)) errors.kind = "invalid";
@@ -158,27 +178,37 @@ export async function createRecommendation(
   ctx: DataContext,
   userId: string,
   input: RecommendationInput,
-  { consumed = false }: CreateOptions = {},
+  { consumed = false, ...choice }: CreateOptions = {},
 ): Promise<SaveResult> {
   const valid = validateRecommendation(input);
-  if (!valid.ok) return { ok: false, reason: "invalid", errors: valid.errors };
+  const errors: FieldErrors = valid.ok ? {} : { ...valid.errors };
+  const rating = consumed ? ratingFrom(choice.rating, errors) : null;
+  if (!valid.ok || Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
 
   const existing = await findSameShow(ctx, userId, valid.value);
   if (existing) return duplicate(existing);
 
+  const room = await roomFor(ctx, userId, { kind: valid.value.kind, rating }, choice.demoteId);
+  if (!room.ok) return room.full;
+
   const now = ctx.now();
   try {
-    const [saved] = await ctx.db
-      .insert(recommendation)
-      .values({
-        ...valid.value,
-        id: ctx.newId(),
-        userId,
-        consumedAt: consumed ? now : null,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning(columns);
+    const [saved] = await writeAfter(
+      ctx,
+      room.demote,
+      ctx.db
+        .insert(recommendation)
+        .values({
+          ...valid.value,
+          id: ctx.newId(),
+          userId,
+          consumedAt: consumed ? now : null,
+          rating,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning(columns),
+    );
     if (!saved) throw new Error("Recommendation insert returned no row");
     return { ok: true, recommendation: saved };
   } catch (error) {
@@ -235,22 +265,82 @@ export async function updateNoteAndDescription(
 }
 
 /**
- * Moves the item to Recommended (`consumed`) or back to To consume. Returns undefined if the item
- * doesn't exist or belongs to someone else.
+ * Moves the item to Recommended (`consumed`) with the chosen rating, or back to To consume, which
+ * clears its rating. Only the owner can move it; anyone else gets `not_found`.
  */
 export async function setConsumed(
   ctx: DataContext,
   userId: string,
   id: string,
   consumed: boolean,
-): Promise<Recommendation | undefined> {
+  choice: RatingChoice = {},
+): Promise<SaveResult> {
+  const errors: FieldErrors = {};
+  const rating = consumed ? ratingFrom(choice.rating, errors) : null;
+  if (Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
+
+  const item = await findOwn(ctx, userId, id);
+  if (!item) return { ok: false, reason: "not_found" };
+  const room = await roomFor(ctx, userId, { id, kind: item.kind, rating }, choice.demoteId);
+  if (!room.ok) return room.full;
+
   const now = ctx.now();
-  const [saved] = await ctx.db
-    .update(recommendation)
-    .set({ consumedAt: consumed ? now : null, updatedAt: now })
-    .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
-    .returning(columns);
-  return saved;
+  const [saved] = await writeAfter(
+    ctx,
+    room.demote,
+    ctx.db
+      .update(recommendation)
+      .set({ consumedAt: consumed ? now : null, rating, updatedAt: now })
+      .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
+      .returning(columns),
+  );
+  return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
+}
+
+/**
+ * Rates an item on Recommended, or clears its rating. Only the owner can rate it; anyone else, or
+ * an item on To consume, gets `not_found`.
+ */
+export async function setRating(
+  ctx: DataContext,
+  userId: string,
+  id: string,
+  choice: RatingChoice,
+): Promise<SaveResult> {
+  const errors: FieldErrors = {};
+  const rating = ratingFrom(choice.rating, errors);
+  if (Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
+
+  const item = await findOwn(ctx, userId, id);
+  if (!item?.consumed) return { ok: false, reason: "not_found" };
+  const room = await roomFor(ctx, userId, { id, kind: item.kind, rating }, choice.demoteId);
+  if (!room.ok) return room.full;
+
+  const [saved] = await writeAfter(
+    ctx,
+    room.demote,
+    ctx.db
+      .update(recommendation)
+      .set({ rating, updatedAt: ctx.now() })
+      .where(
+        and(
+          eq(recommendation.id, id),
+          eq(recommendation.userId, userId),
+          isNotNull(recommendation.consumedAt),
+        ),
+      )
+      .returning(columns),
+  );
+  return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
+}
+
+/** The user's God-tier items, both kinds, by title. */
+export async function listGodTier(ctx: DataContext, userId: string): Promise<GodTierItem[]> {
+  return ctx.db
+    .select({ id: recommendation.id, title: recommendation.title, kind: recommendation.kind })
+    .from(recommendation)
+    .where(and(eq(recommendation.userId, userId), eq(recommendation.rating, GOD_TIER)))
+    .orderBy(asc(recommendation.title), asc(recommendation.id));
 }
 
 /** Returns false if the item doesn't exist or belongs to someone else. */
@@ -316,6 +406,62 @@ function duplicate(existing: SameShow): SaveResult {
   };
 }
 
+async function findOwn(
+  ctx: DataContext,
+  userId: string,
+  id: string,
+): Promise<{ kind: ContentKind; consumed: boolean } | undefined> {
+  const [row] = await ctx.db
+    .select({ kind: recommendation.kind, consumedAt: recommendation.consumedAt })
+    .from(recommendation)
+    .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)));
+  return row && { kind: row.kind, consumed: row.consumedAt !== null };
+}
+
+type Room =
+  | { ok: true; demote: BatchItem<"sqlite"> | null }
+  | { ok: false; full: Extract<SaveResult, { reason: "god_tier_full" }> };
+
+/**
+ * Whether the item (`id`, or a new one) can have `rating`. God-tier allows `GOD_TIER_LIMIT` items
+ * of each kind; when full, `demoteId` must name one of them, and `demote` drops it to Close to
+ * Perfection.
+ */
+async function roomFor(
+  ctx: DataContext,
+  userId: string,
+  item: { id?: string; kind: ContentKind; rating: Rating | null },
+  demoteId: string | null | undefined,
+): Promise<Room> {
+  if (item.rating !== GOD_TIER) return { ok: true, demote: null };
+  const others = (await listGodTier(ctx, userId)).filter(
+    (other) => other.kind === item.kind && other.id !== item.id,
+  );
+  if (others.length < GOD_TIER_LIMIT) return { ok: true, demote: null };
+  if (others.length > GOD_TIER_LIMIT || !others.some((other) => other.id === demoteId)) {
+    return {
+      ok: false,
+      full: { ok: false, reason: "god_tier_full", kind: item.kind, godTier: others },
+    };
+  }
+  const demote = ctx.db
+    .update(recommendation)
+    .set({ rating: CLOSE_TO_PERFECTION, updatedAt: ctx.now() })
+    .where(and(eq(recommendation.id, demoteId ?? ""), eq(recommendation.userId, userId)));
+  return { ok: true, demote };
+}
+
+/** Runs `write`, after `demote` in the same batch when there is one, so neither happens alone. */
+async function writeAfter(
+  ctx: DataContext,
+  demote: BatchItem<"sqlite"> | null,
+  write: BatchItem<"sqlite"> & PromiseLike<Recommendation[]>,
+): Promise<Recommendation[]> {
+  if (!demote) return await write;
+  const [, saved] = await ctx.db.batch([demote, write]);
+  return saved;
+}
+
 /** Another request saved the same show between the duplicate check and this write. */
 async function duplicateAfterRace(
   ctx: DataContext,
@@ -350,6 +496,16 @@ function optionalText(
   const value = input[field]?.trim() || null;
   if (value && value.length > MAX_LENGTH[field]) errors[field] = "too_long";
   return value;
+}
+
+/** A rating from a form, null when empty; records `invalid` in `errors`. */
+function ratingFrom(value: RatingInput, errors: FieldErrors): Rating | null {
+  const text = String(value ?? "").trim();
+  if (text === "") return null;
+  const rating = Number(text);
+  if (isRating(rating)) return rating;
+  errors.rating = "invalid";
+  return null;
 }
 
 const INVALID = Symbol("invalid");

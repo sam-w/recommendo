@@ -8,9 +8,11 @@
   import {
     SORTS,
     groupItems,
+    groupRating,
     groupServiceId,
     groupingsFor,
     isComedy,
+    isRecommendedPath,
     listHref,
     parseView,
     showKey,
@@ -20,6 +22,7 @@
     type ItemGroup,
     type View,
   } from "#lib/list-view.ts";
+  import { RATING_NAMES } from "#lib/rating.ts";
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ShowDetails } from "#lib/server/shows/details.ts";
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
@@ -32,6 +35,7 @@
     Loading,
     Marquee,
     Poster,
+    RatingStars,
     Segmented,
     Tip,
   } from "#lib/ui/index.ts";
@@ -70,7 +74,7 @@
 
   type Shown = { items: Recommendation[]; hidden: ReturnType<typeof splitHidden> | null };
 
-  const view = $derived(parseView(page.url.searchParams));
+  const view = $derived(parseView(page.url));
   const ofKind = $derived(items.filter((item) => item.kind === view.kind));
   const sorted = $derived(sortItems(ofKind, view.sort));
   const visibleAvailability = $derived.by(() => {
@@ -102,6 +106,8 @@
   function grouped(list: Recommendation[]): Group[] | Promise<Group[]> {
     const grouping = view.group;
     if (grouping === "none") return ungrouped(list);
+    // Ratings are on the items, so there's nothing to wait for.
+    if (grouping === "rating") return groupItems(list, grouping, { availability: {}, details: {} });
     return Promise.all([visibleAvailability, details]).then(([byShow, detailsByShow]) =>
       groupItems(list, grouping, { availability: byShow, details: detailsByShow }),
     );
@@ -186,6 +192,11 @@
         <div class="flex min-w-0 flex-1 flex-col gap-2.5">
           <h3 class="pr-4 font-display text-xl leading-snug">
             {item.title}
+            {#if item.rating !== null}
+              <Tip label={RATING_NAMES[item.rating]} class="align-[-0.1em]">
+                <RatingStars rating={item.rating} class="text-(--accent)" />
+              </Tip>
+            {/if}
             {#if key !== null}
               {#await details then byShow}
                 {#if isComedy(byShow[key])}
@@ -243,8 +254,10 @@
       <section>
         {#if group.label}
           {@const serviceId = groupServiceId(group.key)}
+          {@const rating = groupRating(group.key)}
           <div class="mb-4 flex flex-wrap items-center gap-3">
             <Marquee level={3} size="sm" icon={group.icon} count={group.items.length}>
+              {#if rating !== null}<RatingStars {rating} class="mr-1.5 align-[-0.1em]" />{/if}
               {group.label}
             </Marquee>
             <!-- Unknown (undefined) while rendering on the server, which is only ever online. -->
@@ -280,7 +293,13 @@
   {:else}
     <div class="mb-6 flex flex-wrap justify-between gap-4">
       <Segmented label="Sort" options={viewOptions("sort", SORTS)} />
-      <Segmented label="Group" options={viewOptions("group", groupingsFor(view.kind))} />
+      <Segmented
+        label="Group"
+        options={viewOptions(
+          "group",
+          groupingsFor(view.kind, isRecommendedPath(page.url.pathname)),
+        )}
+      />
     </div>
 
     {#await shown}

@@ -36,6 +36,8 @@ Most comments go stale. Review what you've written to ensure a good balance betw
 
 Start with Tailwind. Leave it for the component's `<style>` block when it stops being readable, typically for materials such as layered gradients, shadows and textures. Layout and spacing usually stay in Tailwind.
 
+The user doesn't like Claude's hand-drawn SVG style. Check in with the user before starting visual work such as SVG icons or illustrations, and again whenever there is something for them to review visually.
+
 ## Implementation tasks
 
 For any implementation task, always create a TODO list. Always include these as the final steps:

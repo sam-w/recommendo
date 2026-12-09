@@ -1,6 +1,7 @@
 import type { BatchItem } from "drizzle-orm/batch";
 import { and, eq } from "drizzle-orm";
 import { DEFAULT_KIND, type ContentKind } from "../content";
+import { GOD_TIER, GOD_TIER_LIMIT, isRating, type Rating } from "../rating";
 import type { DataContext } from "./context";
 import { recommendation } from "./db/schema";
 import {
@@ -11,9 +12,12 @@ import {
 
 /** Identifies an export file and its shape; bump `version` if the shape changes. */
 const FORMAT = "recommendo-lists";
-const VERSION = 2;
-/** Version 1 files have no `kind` (everything is TV) and call `releaseDate` `firstAirDate`. */
-const READABLE_VERSIONS: unknown[] = [1, VERSION];
+const VERSION = 3;
+/**
+ * Version 1 files have no `kind` (everything is TV) and call `releaseDate` `firstAirDate`.
+ * Versions 1 and 2 have no `rating`.
+ */
+const READABLE_VERSIONS: unknown[] = [1, 2, VERSION];
 const MAX_ITEMS = 5000;
 
 /** One show as exported. Dates are ISO 8601; `consumedAt` null means it's on To consume. */
@@ -27,6 +31,8 @@ export type ExportedItem = {
   tmdbId: number | null;
   releaseDate: string | null;
   consumedAt: string | null;
+  /** Only on Recommended. */
+  rating: Rating | null;
   createdAt: string;
 };
 
@@ -40,7 +46,8 @@ export type ListExport = {
 export type ImportResult =
   | { ok: true; added: number; updated: number }
   | { ok: false; reason: "unreadable" | "too_many" }
-  | { ok: false; reason: "invalid_item" | "duplicate_item"; index: number; title: string | null };
+  | { ok: false; reason: "invalid_item" | "duplicate_item"; index: number; title: string | null }
+  | { ok: false; reason: "too_many_god_tier"; kind: ContentKind };
 
 /** Both of the user's lists, without ids, so the file can be imported into another environment. */
 export async function exportLists(ctx: DataContext, userId: string): Promise<ListExport> {
@@ -59,6 +66,7 @@ export async function exportLists(ctx: DataContext, userId: string): Promise<Lis
       tmdbId: item.tmdbId,
       releaseDate: item.releaseDate,
       consumedAt: item.consumedAt?.toISOString() ?? null,
+      rating: item.rating,
       createdAt: item.createdAt.toISOString(),
     })),
   };
@@ -67,7 +75,8 @@ export async function exportLists(ctx: DataContext, userId: string): Promise<Lis
 /**
  * Merges an export into the user's lists. A show already on them (same kind and TMDB id, or same
  * title when neither has one) takes the file's version; the rest are added; nothing is deleted. The
- * whole file is checked before anything is written, and written in one batch.
+ * whole file is checked before anything is written, including that the merged lists keep within
+ * the God-tier limit, and written in one batch.
  */
 export async function importLists(
   ctx: DataContext,
@@ -87,6 +96,7 @@ export async function importLists(
       kind: recommendation.kind,
       tmdbId: recommendation.tmdbId,
       title: recommendation.title,
+      rating: recommendation.rating,
     })
     .from(recommendation)
     .where(eq(recommendation.userId, userId));
@@ -94,6 +104,10 @@ export async function importLists(
 
   const now = ctx.now();
   const seen = new Set<string>();
+  const godTier = new Map<ContentKind, number>();
+  const countGodTier = (item: { kind: ContentKind; rating: Rating | null }) => {
+    if (item.rating === GOD_TIER) godTier.set(item.kind, (godTier.get(item.kind) ?? 0) + 1);
+  };
   const writes: BatchItem<"sqlite">[] = [];
   let added = 0;
 
@@ -108,8 +122,14 @@ export async function importLists(
       return { ok: false, reason: "duplicate_item", index, title: item.value.title };
     }
     seen.add(key);
+    countGodTier({ kind: item.value.kind, rating: item.rating });
 
-    const values = { ...item.value, consumedAt: item.consumedAt, createdAt: item.createdAt ?? now };
+    const values = {
+      ...item.value,
+      consumedAt: item.consumedAt,
+      rating: item.rating,
+      createdAt: item.createdAt ?? now,
+    };
     const id = existingIds.get(key);
     if (id) {
       writes.push(
@@ -128,6 +148,11 @@ export async function importLists(
     }
   }
 
+  for (const row of existing) if (!seen.has(matchKey(row))) countGodTier(row);
+  for (const [kind, count] of godTier) {
+    if (count > GOD_TIER_LIMIT) return { ok: false, reason: "too_many_god_tier", kind };
+  }
+
   const [first, ...rest] = writes;
   if (first) await ctx.db.batch([first, ...rest]);
   return { ok: true, added, updated: writes.length - added };
@@ -136,6 +161,7 @@ export async function importLists(
 type ParsedItem = {
   value: Exclude<ReturnType<typeof validateRecommendation>, { ok: false }>["value"];
   consumedAt: Date | null;
+  rating: Rating | null;
   createdAt: Date | null;
 };
 
@@ -158,11 +184,15 @@ function parseItem(raw: unknown, version1: boolean): ParsedItem | undefined {
   if (tmdbId !== undefined && tmdbId !== null && typeof tmdbId !== "number") return undefined;
   input.tmdbId = tmdbId === undefined || tmdbId === null ? null : String(tmdbId);
 
+  const rating = raw.rating ?? null;
+  if (rating !== null && !isRating(rating)) return undefined;
+
   const valid = validateRecommendation(input);
   const consumedAt = date(raw.consumedAt);
   const createdAt = date(raw.createdAt);
   if (!valid.ok || consumedAt === INVALID || createdAt === INVALID) return undefined;
-  return { value: valid.value, consumedAt, createdAt };
+  // Content on To consume can't be rated.
+  return { value: valid.value, consumedAt, rating: consumedAt ? rating : null, createdAt };
 }
 
 /** How an imported show is matched to one already on the user's lists. */

@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import type { ContentKind } from "#lib/content.ts";
-  import type { SaveResult } from "#lib/server/recommendations.ts";
+  import type { GodTierItem, SaveResult } from "#lib/server/recommendations.ts";
   import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
   import {
     Button,
@@ -18,17 +18,21 @@
   import TvIcon from "#lib/ui/TvIcon.svelte";
   import DescriptionInput, { sourceChoice } from "./DescriptionInput.svelte";
   import NotSaved from "./NotSaved.svelte";
+  import RatingPicker from "./RatingPicker.svelte";
 
   let {
     lookup,
     showingRecommended,
     showingKind,
+    godTier,
   }: {
     lookup: Extract<ShowLookup, { ok: true }>;
     /** Whether this page shows Recommended, which is where the form adds to unless changed. */
     showingRecommended: boolean;
     /** The kind this page shows, which content TMDB couldn't match is added as unless changed. */
     showingKind: ContentKind;
+    /** The user's God-tier items, for the rating picker. */
+    godTier: GodTierItem[];
   } = $props();
 
   const KIND_NAMES = { tv: "TV", movie: "Movie" } satisfies Record<ContentKind, string>;
@@ -115,6 +119,12 @@
         <input type="hidden" name="releaseDate" value={show.releaseDate ?? ""} />
 
         <Checkbox name="consumed" bind:checked={consumed}>I've consumed it</Checkbox>
+        {#if consumed}
+          <RatingPicker
+            {kind}
+            godTier={failed?.reason === "god_tier_full" ? failed.godTier : godTier}
+          />
+        {/if}
 
         {#if failed}
           <NotSaved {failed} {showingRecommended} {showingKind} addingConsumed={consumed} />

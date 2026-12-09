@@ -15,7 +15,7 @@
     { value: "movie", label: "Movies", icon: FilmIcon },
   ];
 
-  const kind = $derived(parseView(page.url.searchParams).kind);
+  const kind = $derived(parseView(page.url).kind);
 </script>
 
 <Segmented

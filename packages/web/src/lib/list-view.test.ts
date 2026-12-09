@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import sadClown from "#lib/assets/sad-clown.svg";
 import type { ContentKind } from "#lib/content.ts";
+import type { Rating } from "#lib/rating.ts";
 import {
   groupItems,
   groupServiceId,
+  groupRating,
   groupingsFor,
   isComedy,
+  isRecommendedPath,
   listHref,
   myListPath,
   parseView,
@@ -21,6 +24,7 @@ type TestItem = {
   kind: ContentKind;
   tmdbId: number | null;
   releaseDate: string | null;
+  rating: Rating | null;
 };
 
 const item = (
@@ -28,7 +32,8 @@ const item = (
   tmdbId: number | null,
   releaseDate: string | null = null,
   kind: ContentKind = "tv",
-): TestItem => ({ id, kind, tmdbId, releaseDate });
+  rating: Rating | null = null,
+): TestItem => ({ id, kind, tmdbId, releaseDate, rating });
 
 const ids = (items: TestItem[]) => items.map((i) => i.id);
 
@@ -46,9 +51,16 @@ const option = (serviceId: string, name: string, logoUrl: string | null = null) 
   logoUrl,
 });
 
+/** The groupings offered for `kind` on Recommended or To consume. */
+const values = (kind: ContentKind, recommended: boolean) =>
+  groupingsFor(kind, recommended).map((grouping) => grouping.value);
+
+/** The view at `path`, e.g. "/me?group=genre". */
+const viewAt = (path: string) => parseView(new URL(path, "http://localhost"));
+
 describe("parseView", () => {
   it("reads kind, sort and group", () => {
-    expect(parseView(new URLSearchParams("kind=movie&sort=released&group=genre"))).toEqual({
+    expect(viewAt("/me?kind=movie&sort=released&group=genre")).toEqual({
       kind: "movie",
       sort: "released",
       group: "genre",
@@ -56,12 +68,12 @@ describe("parseView", () => {
   });
 
   it("falls back to TV, recently added, grouped by service, for missing or unknown values", () => {
-    expect(parseView(new URLSearchParams("kind=podcast&sort=rating&group=decade"))).toEqual({
+    expect(viewAt("/me?kind=podcast&sort=rating&group=decade")).toEqual({
       kind: "tv",
       sort: "added",
       group: "service",
     });
-    expect(parseView(new URLSearchParams())).toEqual({
+    expect(viewAt("/me")).toEqual({
       kind: "tv",
       sort: "added",
       group: "service",
@@ -69,28 +81,40 @@ describe("parseView", () => {
   });
 
   it("groups movies by service when asked for status, which movies don't have", () => {
-    expect(parseView(new URLSearchParams("kind=movie&group=status"))).toEqual({
+    expect(viewAt("/me?kind=movie&group=status")).toEqual({
       kind: "movie",
       sort: "added",
       group: "service",
     });
-    expect(parseView(new URLSearchParams("group=status")).group).toBe("status");
+    expect(viewAt("/me?group=status").group).toBe("status");
+  });
+
+  it("groups by rating on Recommended lists only", () => {
+    expect(viewAt("/me/recommended?group=rating").group).toBe("rating");
+    expect(viewAt("/@ada?group=rating").group).toBe("rating");
+    expect(viewAt("/me?group=rating").group).toBe("service");
+    expect(viewAt("/@ada/to-consume?group=rating").group).toBe("service");
+  });
+});
+
+describe("isRecommendedPath", () => {
+  it("is true for the user's own and public Recommended lists", () => {
+    expect(isRecommendedPath("/me/recommended")).toBe(true);
+    expect(isRecommendedPath("/@ada")).toBe(true);
+    expect(isRecommendedPath("/me")).toBe(false);
+    expect(isRecommendedPath("/@ada/to-consume")).toBe(false);
   });
 });
 
 describe("groupingsFor", () => {
   it("offers status for TV only", () => {
-    expect(groupingsFor("tv").map((grouping) => grouping.value)).toEqual([
-      "none",
-      "service",
-      "genre",
-      "status",
-    ]);
-    expect(groupingsFor("movie").map((grouping) => grouping.value)).toEqual([
-      "none",
-      "service",
-      "genre",
-    ]);
+    expect(values("tv", false)).toEqual(["none", "service", "genre", "status"]);
+    expect(values("movie", false)).toEqual(["none", "service", "genre"]);
+  });
+
+  it("offers rating on Recommended only", () => {
+    expect(values("tv", true)).toEqual(["none", "service", "genre", "status", "rating"]);
+    expect(values("movie", true)).toEqual(["none", "service", "genre", "rating"]);
   });
 });
 
@@ -121,6 +145,12 @@ describe("listHref", () => {
 
     expect(listHref(url, { sort: "released" })).toBe("/@test?kind=movie&sort=released&group=genre");
     expect(listHref(url, { kind: "tv" })).toBe("/@test?group=genre");
+  });
+
+  it("drops grouping by rating when linking to To consume", () => {
+    const url = new URL("http://localhost/me/recommended?group=rating&sort=released");
+
+    expect(listHref({ pathname: myListPath(false), search: url.search })).toBe("/me?sort=released");
   });
 
   it("drops grouping by status when switching to movies", () => {
@@ -363,6 +393,32 @@ describe("groupItems", () => {
     expect(summary(groupItems(items, "service", data))).toEqual([
       "Binge: chernobyl",
       "Netflix: the-movie",
+    ]);
+  });
+
+  it("groups by rating, best first, then unrated, whether or not TMDB matched", () => {
+    const items = [
+      item("silo", 1, null, "tv", 3),
+      item("home-movie", null),
+      item("severance", 2, null, "tv", 1),
+      item("shogun", 3, null, "tv", 1),
+      item("andor", 4, null, "tv", 2),
+    ];
+
+    expect(summary(groupItems(items, "rating", noData))).toEqual([
+      "God-tier: severance, shogun",
+      "Close to Perfection: andor",
+      "Premium-quality Entertainment: silo",
+      "Unrated: home-movie",
+    ]);
+  });
+
+  it("names each rating group's tier, for its stars", () => {
+    const items = [item("severance", 1, null, "tv", 1), item("silo", 2)];
+
+    expect(groupItems(items, "rating", noData).map((group) => groupRating(group.key))).toEqual([
+      1,
+      null,
     ]);
   });
 

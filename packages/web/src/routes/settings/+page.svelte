@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import { GOD_TIER_LIMIT } from "#lib/rating.ts";
   import { Button, Notice, Panel } from "#lib/ui/index.ts";
   import Notifications from "./Notifications.svelte";
   import type { PageProps } from "./$types";
@@ -24,6 +25,8 @@
         return `${item(imported.index, imported.title)} isn't valid. Nothing was imported.`;
       case "duplicate_item":
         return `${item(imported.index, imported.title)} is in the file twice. Nothing was imported.`;
+      case "too_many_god_tier":
+        return `That would make more than ${GOD_TIER_LIMIT} God-tier ${imported.kind === "movie" ? "movies" : "TV shows"}. Nothing was imported.`;
     }
   });
 </script>

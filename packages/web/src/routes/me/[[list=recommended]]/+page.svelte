@@ -9,13 +9,14 @@
   import AddShow from "../AddShow.svelte";
   import EditRecommendation from "../EditRecommendation.svelte";
   import ItemAction from "../ItemAction.svelte";
+  import RateForm from "../RateForm.svelte";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
   const listName = (consumed: boolean) => (consumed ? "Recommended" : "To consume");
   const KIND_NAMES = { tv: "TV", movie: "movies" } as const;
-  const kind = $derived(parseView(page.url.searchParams).kind);
+  const kind = $derived(parseView(page.url).kind);
   // A link to the other list, with the same sort and grouping.
   const otherList = $derived(
     listHref({ pathname: myListPath(!data.consumed), search: page.url.search }, { edit: null }),
@@ -86,7 +87,12 @@
     {:else if form?.lookup}
       <div class="mt-6">
         {#key form.lookup}
-          <AddShow lookup={form.lookup} showingRecommended={data.consumed} showingKind={kind} />
+          <AddShow
+            lookup={form.lookup}
+            showingRecommended={data.consumed}
+            showingKind={kind}
+            godTier={data.godTier}
+          />
         {/key}
       </div>
     {/if}
@@ -126,10 +132,26 @@
             Edit
           </Button>
         {/if}
+        {@const failed = [form?.moveFailed, form?.rateFailed].find((f) => f?.id === item.id)}
         {#if data.consumed}
+          <RateForm
+            action="?/rate"
+            {item}
+            godTier={data.godTier}
+            label={item.rating === null ? "Rate" : "Change rating"}
+            submitLabel="Save"
+            failed={failed?.failed}
+          />
           {@render move(item.id, false, "Not consumed yet")}
         {:else}
-          {@render move(item.id, true, "Consumed and recommended")}
+          <RateForm
+            action="?/consumed"
+            {item}
+            godTier={data.godTier}
+            label="Consumed and recommended"
+            submitLabel="Move to Recommended"
+            failed={failed?.failed}
+          />
           {@render remove(item.id, "Consumed and didn't like")}
         {/if}
         {@render remove(item.id, "Delete")}

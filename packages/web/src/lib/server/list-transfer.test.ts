@@ -28,13 +28,13 @@ beforeEach(async () => {
 
 describe("exportLists", () => {
   it("exports both lists with dates as ISO strings and without ids", async () => {
-    await createRecommendation(ctx, "user-a", severance, { consumed: true });
+    await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "1" });
     await createRecommendation(ctx, "user-a", { title: "Silo" });
     await createRecommendation(ctx, "user-b", { title: "Andor" });
 
     expect(await exportLists(ctx, "user-a")).toEqual({
       format: "recommendo-lists",
-      version: 2,
+      version: 3,
       exportedAt: "2026-01-01T00:00:03.000Z", // after three saves, one clock tick each
       items: [
         {
@@ -47,11 +47,13 @@ describe("exportLists", () => {
           tmdbId: null,
           releaseDate: null,
           consumedAt: null,
+          rating: null,
           createdAt: "2026-01-01T00:00:01.000Z",
         },
         {
           ...severance,
           consumedAt: "2026-01-01T00:00:00.000Z",
+          rating: 1,
           createdAt: "2026-01-01T00:00:00.000Z",
         },
       ],
@@ -61,7 +63,7 @@ describe("exportLists", () => {
 
 describe("importLists", () => {
   it("round-trips an export into another user's empty lists", async () => {
-    await createRecommendation(ctx, "user-a", severance, { consumed: true });
+    await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "2" });
     await createRecommendation(ctx, "user-a", { title: "Silo", note: "Watch it" });
     const exported = await exportLists(ctx, "user-a");
 
@@ -147,7 +149,7 @@ describe("importLists", () => {
   it.each([
     ["not JSON", "{"],
     ["another format", JSON.stringify({ format: "other", version: 1, items: [] })],
-    ["a newer version", JSON.stringify({ format: "recommendo-lists", version: 3, items: [] })],
+    ["a newer version", JSON.stringify({ format: "recommendo-lists", version: 4, items: [] })],
     ["items that aren't a list", JSON.stringify({ format: "recommendo-lists", version: 2 })],
   ])("rejects %s as unreadable", async (_, json) => {
     expect(await importLists(ctx, "user-a", json)).toEqual({ ok: false, reason: "unreadable" });
@@ -173,6 +175,59 @@ describe("importLists", () => {
       reason: "duplicate_item",
       index: 1,
       title: "Severance",
+    });
+  });
+
+  it("reads a version 2 file as unrated", async () => {
+    await importLists(
+      ctx,
+      "user-a",
+      file([{ title: "Silo", consumedAt: "2025-06-01T00:00:00.000Z" }], 2),
+    );
+    expect(await listRecommendations(ctx, "user-a")).toMatchObject([{ rating: null }]);
+  });
+
+  it("leaves content on To consume unrated", async () => {
+    await importLists(ctx, "user-a", file([{ title: "Silo", rating: 1 }], 3));
+    expect(await listRecommendations(ctx, "user-a")).toMatchObject([{ rating: null }]);
+  });
+
+  it("rejects a rating that isn't a tier", async () => {
+    const consumedAt = "2025-06-01T00:00:00.000Z";
+    expect(
+      await importLists(ctx, "user-a", file([{ title: "Silo", consumedAt, rating: 4 }], 3)),
+    ).toEqual({ ok: false, reason: "invalid_item", index: 0, title: "Silo" });
+  });
+
+  it("rejects a file that would make more than five God-tier TV shows", async () => {
+    for (const title of ["tv 1", "tv 2", "tv 3"]) {
+      await createRecommendation(ctx, "user-a", { title }, { consumed: true, rating: "1" });
+    }
+    const consumedAt = "2025-06-01T00:00:00.000Z";
+    const items = ["tv 4", "tv 5", "tv 6"].map((title) => ({ title, consumedAt, rating: 1 }));
+    // Movies have a limit of their own.
+    items.push({ title: "movie 1", consumedAt, rating: 1, kind: "movie" } as (typeof items)[0]);
+
+    expect(await importLists(ctx, "user-a", file(items, 3))).toEqual({
+      ok: false,
+      reason: "too_many_god_tier",
+      kind: "tv",
+    });
+    expect(await listRecommendations(ctx, "user-a")).toHaveLength(3);
+  });
+
+  it("counts a God-tier show the file replaces once", async () => {
+    const titles = ["tv 1", "tv 2", "tv 3", "tv 4", "tv 5"];
+    for (const title of titles) {
+      await createRecommendation(ctx, "user-a", { title }, { consumed: true, rating: "1" });
+    }
+    const consumedAt = "2025-06-01T00:00:00.000Z";
+    const items = titles.map((title) => ({ title, consumedAt, rating: 1 }));
+
+    expect(await importLists(ctx, "user-a", file(items, 3))).toEqual({
+      ok: true,
+      added: 0,
+      updated: 5,
     });
   });
 

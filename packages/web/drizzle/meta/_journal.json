@@ -36,6 +36,13 @@
       "when": 1796777866408,
       "tag": "0004_content_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796788756803,
+      "tag": "0005_rating",
+      "breakpoints": true
     }
   ]
 }

@@ -13,12 +13,14 @@
     Panel,
     Poster,
     Radio,
+    RatingStars,
     Segmented,
     Textarea,
     Tip,
   } from "#lib/ui/index.ts";
 
   import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
+  import { RATING_NAMES, RATINGS } from "#lib/rating.ts";
   import FilmIcon from "#lib/ui/FilmIcon.svelte";
   import TvIcon from "#lib/ui/TvIcon.svelte";
   import sadClown from "#lib/assets/sad-clown.svg";
@@ -166,6 +168,15 @@
   <Poster src={null} />
 </div>
 
+{@render section("RatingStars")}
+<div class="flex flex-wrap items-center gap-6">
+  {#each RATINGS as rating (rating)}
+    <Marquee level={3} size="sm" count={2}>
+      <RatingStars {rating} class="mr-1.5 align-[-0.1em]" />{RATING_NAMES[rating]}
+    </Marquee>
+  {/each}
+</div>
+
 {@render section("Billboard and Card")}
 <Billboard>
   {#snippet title()}<Marquee level={3} lit>Now showing</Marquee>{/snippet}
@@ -175,7 +186,11 @@
         <Poster src={null} width={72} />
         <div class="flex min-w-0 flex-col gap-2">
           <h3 class="font-display text-xl leading-snug">
-            A Comedy <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip> (2024)
+            A Comedy
+            <Tip label="God-tier" class="align-[-0.1em]">
+              <RatingStars rating={1} class="text-(--accent)" />
+            </Tip>
+            <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip> (2024)
           </h3>
           <p class="text-sm">A short description sits here.</p>
           <div class="flex flex-wrap items-center gap-1.5 text-sm">

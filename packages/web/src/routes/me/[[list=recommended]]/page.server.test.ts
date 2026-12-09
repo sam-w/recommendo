@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { data } from "#lib/server/db/index.ts";
 import { setServiceHidden } from "#lib/server/preferences.ts";
 import { setHandle } from "#lib/server/profiles.ts";
-import { createRecommendation, listRecommendations } from "#lib/server/recommendations.ts";
+import {
+  createRecommendation,
+  listGodTier,
+  listRecommendations,
+} from "#lib/server/recommendations.ts";
 import {
   createTestContext,
   insertUser,
@@ -31,6 +35,18 @@ function runLoad(locals: App.Locals, list?: "recommended") {
 }
 
 const titles = (items: { title: string }[]) => items.map((item) => item.title);
+
+/** Adds `count` God-tier TV shows to Ada's Recommended, titled "tv 1", "tv 2", … */
+async function addGodTierShows(count: number) {
+  for (let n = 1; n <= count; n++) {
+    await createRecommendation(
+      data,
+      "user-a",
+      { title: `tv ${n}` },
+      { consumed: true, rating: "1" },
+    );
+  }
+}
 
 type ActionName = keyof typeof actions;
 
@@ -79,6 +95,15 @@ describe("load", () => {
     });
   });
 
+  it("returns the user's God-tier items, for the rating picker to offer a swap", async () => {
+    await setHandle(data, "user-a", "ada");
+    await addGodTierShows(1);
+
+    expect(await runLoad(ada)).toMatchObject({
+      godTier: [{ id: "id-1", title: "tv 1", kind: "tv" }],
+    });
+  });
+
   it("returns the services the user has hidden", async () => {
     await setHandle(data, "user-a", "ada");
     await setServiceHidden(data, "user-a", "binge", true);
@@ -106,6 +131,7 @@ describe("actions", () => {
     ["update", { id: "id-1", note: "changed" }],
     ["delete", { id: "id-1" }],
     ["consumed", { id: "id-1", consumed: "true" }],
+    ["rate", { id: "id-1", rating: "1" }],
   ])("%s rejects anonymous requests without writing", async (name, fields) => {
     await createRecommendation(data, "user-a", { title: "Severance", note: "original" });
 
@@ -135,6 +161,30 @@ describe("actions", () => {
     expect(titles(await listRecommendations(data, "user-a", { consumed: true }))).toEqual(["Silo"]);
   });
 
+  it("adds to Recommended with a rating", async () => {
+    await submit("add", ada, { title: "Silo", consumed: "on", rating: "2" });
+    expect(await listRecommendations(data, "user-a")).toMatchObject([{ rating: 2 }]);
+  });
+
+  it("adds a sixth God-tier show only in place of one of the five", async () => {
+    await addGodTierShows(5);
+
+    expect(await submit("add", ada, { title: "Silo", consumed: "on", rating: "1" })).toMatchObject({
+      status: 409,
+      data: { addFailed: { reason: "god_tier_full", kind: "tv" } },
+    });
+    expect(
+      await submit("add", ada, { title: "Silo", consumed: "on", rating: "1", demote: "id-2" }),
+    ).toEqual({ added: "Silo", consumed: true, kind: "tv" });
+    expect((await listGodTier(data, "user-a")).map((item) => item.title)).toEqual([
+      "Silo",
+      "tv 1",
+      "tv 3",
+      "tv 4",
+      "tv 5",
+    ]);
+  });
+
   it("adds a movie, with its release date", async () => {
     expect(
       await submit("add", ada, {
@@ -161,6 +211,60 @@ describe("actions", () => {
     expect(titles(await listRecommendations(data, "user-a", { consumed: false }))).toEqual([
       "Severance",
     ]);
+  });
+
+  it("rates the item as it moves to Recommended", async () => {
+    await createRecommendation(data, "user-a", { title: "Severance" });
+
+    await submit("consumed", ada, { id: "id-1", consumed: "true", rating: "3" });
+    expect(await listRecommendations(data, "user-a")).toMatchObject([{ rating: 3 }]);
+  });
+
+  it("keeps the item on To consume when God-tier is full", async () => {
+    await addGodTierShows(5);
+    await createRecommendation(data, "user-a", { title: "Severance" });
+
+    expect(
+      await submit("consumed", ada, { id: "id-6", consumed: "true", rating: "1" }),
+    ).toMatchObject({
+      status: 409,
+      data: { moveFailed: { id: "id-6", failed: { reason: "god_tier_full" } } },
+    });
+    expect(titles(await listRecommendations(data, "user-a", { consumed: false }))).toEqual([
+      "Severance",
+    ]);
+  });
+
+  it("rates an item on Recommended, in place of a God-tier one when full", async () => {
+    await addGodTierShows(5);
+    await createRecommendation(data, "user-a", { title: "Severance" }, { consumed: true });
+
+    expect(await submit("rate", ada, { id: "id-6", rating: "1" })).toMatchObject({
+      status: 409,
+      data: { rateFailed: { id: "id-6", failed: { reason: "god_tier_full" } } },
+    });
+    expect(await submit("rate", ada, { id: "id-6", rating: "1", demote: "id-1" })).toEqual({
+      rated: "id-6",
+    });
+    expect((await listGodTier(data, "user-a")).map((item) => item.title)).toEqual([
+      "Severance",
+      "tv 2",
+      "tv 3",
+      "tv 4",
+      "tv 5",
+    ]);
+  });
+
+  it("cannot rate another user's item", async () => {
+    await createRecommendation(data, "user-b", { title: "Severance" }, { consumed: true });
+
+    const error = await submit("rate", ada, { id: "id-1", rating: "1" }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+
+    expect(isHttpError(error, 404)).toBe(true);
+    expect(await listRecommendations(data, "user-b")).toMatchObject([{ rating: null }]);
   });
 
   it("cannot move another user's item", async () => {

@@ -1,12 +1,13 @@
 import sadClown from "#lib/assets/sad-clown.svg";
 import { CONTENT_KINDS, DEFAULT_KIND, contentKey, type ContentKind } from "#lib/content.ts";
 import { assignToLargest, genreCandidates, type Candidate, type Group } from "#lib/grouping.ts";
+import { RATING_NAMES, RATINGS, isRating, type Rating } from "#lib/rating.ts";
 import type { Recommendation } from "#lib/server/recommendations.ts";
 import type { ShowDetails } from "#lib/server/shows/details.ts";
 import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
 
 export type Sort = "added" | "released";
-export type Grouping = "none" | "service" | "genre" | "status";
+export type Grouping = "none" | "service" | "genre" | "status" | "rating";
 export type View = { kind: ContentKind; sort: Sort; group: Grouping };
 
 export const SORTS: { value: Sort; label: string }[] = [
@@ -19,16 +20,27 @@ export const GROUPINGS: { value: Grouping; label: string }[] = [
   { value: "service", label: "Service" },
   { value: "genre", label: "Genre" },
   { value: "status", label: "Status" },
+  { value: "rating", label: "Rating" },
 ];
 
-/** The groupings that make sense for `kind`: movies have no Ongoing or Ended. */
-export function groupingsFor(kind: ContentKind): { value: Grouping; label: string }[] {
-  return kind === "movie" ? GROUPINGS.filter((option) => option.value !== "status") : GROUPINGS;
+/**
+ * The groupings that make sense for `kind` on Recommended (`recommended`) or To consume: movies
+ * have no Ongoing or Ended, and only Recommended has ratings.
+ */
+export function groupingsFor(
+  kind: ContentKind,
+  recommended: boolean,
+): { value: Grouping; label: string }[] {
+  return GROUPINGS.filter(
+    (option) =>
+      !(kind === "movie" && option.value === "status") &&
+      !(!recommended && option.value === "rating"),
+  );
 }
 
 const DEFAULT_VIEW: View = { kind: DEFAULT_KIND, sort: "added", group: "service" };
 
-type Item = Pick<Recommendation, "kind" | "tmdbId" | "releaseDate">;
+type Item = Pick<Recommendation, "kind" | "tmdbId" | "releaseDate" | "rating">;
 
 export type ItemGroup<T> = Group<T>;
 
@@ -58,23 +70,34 @@ export function publicListPath(handle: string, consumed: boolean): string {
   return consumed ? `/@${handle}` : `/@${handle}/to-consume`;
 }
 
+/** Whether the list at `pathname` is a Recommended list, the user's own or someone's public one. */
+export function isRecommendedPath(pathname: string): boolean {
+  return (
+    pathname === myListPath(true) ||
+    (pathname.startsWith("/@") && !pathname.endsWith("/to-consume"))
+  );
+}
+
 /**
- * The view chosen in the URL (`?kind=movie&sort=released&group=genre`); unknown values, and
- * groupings that don't suit the kind, mean the default.
+ * The view chosen in the list's URL (`?kind=movie&sort=released&group=genre`); unknown values, and
+ * groupings that don't suit the kind or list, mean the default.
  */
-export function parseView(params: { get(name: string): string | null }): View {
+export function parseView(url: Pick<URL, "pathname" | "search">): View {
+  const params = new URLSearchParams(url.search);
   const kind = CONTENT_KINDS.find((value) => value === params.get("kind"));
   const sort = SORTS.find((option) => option.value === params.get("sort"));
   const group = GROUPINGS.find((option) => option.value === params.get("group"));
-  return suited({
+  return suited(url.pathname, {
     kind: kind ?? DEFAULT_VIEW.kind,
     sort: sort?.value ?? DEFAULT_VIEW.sort,
     group: group?.value ?? DEFAULT_VIEW.group,
   });
 }
 
-function suited(view: View): View {
-  const fits = groupingsFor(view.kind).some((option) => option.value === view.group);
+function suited(pathname: string, view: View): View {
+  const fits = groupingsFor(view.kind, isRecommendedPath(pathname)).some(
+    (option) => option.value === view.group,
+  );
   return fits ? view : { ...view, group: DEFAULT_VIEW.group };
 }
 
@@ -88,7 +111,7 @@ export function listHref(
   change: Partial<View> & { edit?: string | null } = {},
 ): string {
   const current = new URLSearchParams(url.search);
-  const view = suited({ ...parseView(current), ...change });
+  const view = suited(url.pathname, { ...parseView(url), ...change });
   const edit = change.edit === undefined ? current.get("edit") : change.edit;
   const params = new URLSearchParams();
   for (const key of ["kind", "sort", "group"] as const) {
@@ -184,14 +207,32 @@ const ONGOING: Candidate = { key: "status:ongoing", label: "Ongoing" };
 const ENDED: Candidate = { key: "status:ended", label: "Ended" };
 const CANCELLED: Candidate = { key: "status:cancelled", label: "Cancelled", icon: sadClown };
 
-const UNKNOWN: Record<Exclude<Grouping, "none">, Candidate> = {
+const RATING_KEY_PREFIX = "rating:";
+
+/** The tier a rating group is for, or null for other groups, including Unrated. */
+export function groupRating(key: string): Rating | null {
+  if (!key.startsWith(RATING_KEY_PREFIX)) return null;
+  const rating = Number(key.slice(RATING_KEY_PREFIX.length));
+  return isRating(rating) ? rating : null;
+}
+
+const ratingGroup = (rating: Rating): Candidate => ({
+  key: `${RATING_KEY_PREFIX}${rating}`,
+  label: RATING_NAMES[rating],
+});
+const UNRATED: Candidate = { key: "unrated", label: "Unrated" };
+
+const UNKNOWN: Record<Exclude<Grouping, "none" | "rating">, Candidate> = {
   service: { key: "unknown", label: "Where to watch unknown" },
   genre: { key: "unknown", label: "Genre unknown" },
   status: { key: "unknown", label: "Status unknown" },
 };
 
-// Status groups have a fixed order; the rest are alphabetical, before the groups for missing data.
+// Status and rating groups have a fixed order; the rest are alphabetical, before the groups for
+// missing data. Ranks only need to differ within one grouping.
 const RANK: Record<string, number> = {
+  ...Object.fromEntries(RATINGS.map((rating, index) => [ratingGroup(rating).key, index])),
+  [UNRATED.key]: RATINGS.length,
   [ONGOING.key]: 0,
   [ENDED.key]: 1,
   [CANCELLED.key]: 2,
@@ -208,6 +249,7 @@ function candidatesFor(
   grouping: Exclude<Grouping, "none">,
   data: ShowData,
 ): Candidate[] {
+  if (grouping === "rating") return [item.rating === null ? UNRATED : ratingGroup(item.rating)];
   const unknown = [UNKNOWN[grouping]];
   const key = showKey(item);
   if (key === null) return unknown;
