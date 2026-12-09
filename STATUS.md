@@ -6,7 +6,7 @@
 
 <!-- One line per active session: - <what> — branch `<branch>` — started YYYY-MM-DD -->
 
-- One group per item when grouping by service or genre — branch `main` — started 2026-12-09
+_Nothing in progress._
 
 ## Next
 
@@ -20,8 +20,8 @@
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
-- Movies alongside TV: Add content searches both, a TV / Movies switch (wood-type TV and clapperboard icons) in each list's sign, no Status grouping for movies; data keyed by kind and TMDB id — 2026-12-09
-- Marquee bulbs light each half of the chase with one layer per kind again, not split into bands: a third of the composited layers, for phones' scroll flicker — 2026-12-09
-- pnpm runs scripts on Node 24 whatever the shell's Node (`devEngines.runtime`) — 2026-12-09
-- `pnpm lint` clean: four warnings in `lib/ui` (Stage, Bulbs, bulbs, curtain) fixed — 2026-12-09
-- Installable PWA: Recommend-o icon and manifest; service worker keeps own lists readable offline (write controls hidden, cleared on sign-out); notification opt-in on `/settings` with a test notification — 2026-12-08
+- A card's "Where to watch" link is now a ☞, named "All ways to watch, on TMDB" — 2026-12-09
+- Card action buttons line up: Edit, move and Delete share a top edge (`routes/me/ItemAction`) — 2026-12-09
+- Sad clown group icon (`assets/sad-clown.svg`) redrawn as a painted bust: tilted white face, drooping blue eyes, tiny green top hat, ruff and bow tie — 2026-12-09
+- Comedy content has a carved, tilted comedy theatre mask (`ui/ComedyIcon`) next to its title, labelled "Comedy" on hover, focus or tap (`ui/Tip`) — 2026-12-09
+- One group per item: by genre, basic genres only when alone; by service or genre, the group the most items share. Algorithm in `lib/grouping.ts` — 2026-12-09

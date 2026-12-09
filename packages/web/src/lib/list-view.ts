@@ -1,5 +1,6 @@
 import sadClown from "#lib/assets/sad-clown.svg";
 import { CONTENT_KINDS, DEFAULT_KIND, contentKey, type ContentKind } from "#lib/content.ts";
+import { assignToLargest, genreCandidates, type Candidate, type Group } from "#lib/grouping.ts";
 import type { Recommendation } from "#lib/server/recommendations.ts";
 import type { ShowDetails } from "#lib/server/shows/details.ts";
 import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
@@ -29,8 +30,7 @@ const DEFAULT_VIEW: View = { kind: DEFAULT_KIND, sort: "added", group: "service"
 
 type Item = Pick<Recommendation, "kind" | "tmdbId" | "releaseDate">;
 
-/** `icon` is a logo for the group, e.g. its service's. */
-export type ItemGroup<T> = { key: string; label: string; icon: string | null; items: T[] };
+export type ItemGroup<T> = Group<T>;
 
 /** Data about each show, by `contentKey`. */
 export type ShowData = {
@@ -41,6 +41,11 @@ export type ShowData = {
 /** The key for `item`'s data in `ShowData`, or null without a TMDB match. */
 export function showKey(item: Pick<Recommendation, "kind" | "tmdbId">): string | null {
   return item.tmdbId === null ? null : contentKey(item.kind, item.tmdbId);
+}
+
+/** Whether TMDB tags the content as Comedy, which earns its card a comedy mask. */
+export function isComedy(details: ShowDetails | null | undefined): boolean {
+  return details?.genres.includes("Comedy") ?? false;
 }
 
 /** The signed-in user's list: To consume, or Recommended when `consumed`. */
@@ -104,24 +109,17 @@ export function sortItems<T extends Item>(items: T[], sort: Sort): T[] {
 }
 
 /**
- * Splits items into groups, keeping their order within each. A show on several services or in
- * several genres appears in each of those groups. Groups for missing data come last.
+ * Splits items into groups, keeping their order within each. A show that could go in several
+ * service or genre groups goes in just one (see `assignToLargest`). Groups for missing data come
+ * last.
  */
 export function groupItems<T extends Item>(
   items: T[],
   grouping: Exclude<Grouping, "none">,
   data: ShowData,
 ): ItemGroup<T>[] {
-  const groups = new Map<string, ItemGroup<T>>();
-  for (const item of items) {
-    const keys = new Map(groupsFor(item, grouping, data).map((group) => [group.key, group]));
-    for (const { key, label, icon } of keys.values()) {
-      const group = groups.get(key) ?? { key, label, icon: icon ?? null, items: [] };
-      group.items.push(item);
-      groups.set(key, group);
-    }
-  }
-  return [...groups.values()].toSorted(
+  const entries = items.map((item) => ({ item, candidates: candidatesFor(item, grouping, data) }));
+  return assignToLargest(entries).toSorted(
     (a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label),
   );
 }
@@ -177,18 +175,16 @@ export function groupServiceId(key: string): string | null {
   return key.startsWith(SERVICE_KEY_PREFIX) ? key.slice(SERVICE_KEY_PREFIX.length) : null;
 }
 
-type GroupKey = { key: string; label: string; icon?: string | null };
-
-const NOT_STREAMING: GroupKey = {
+const NOT_STREAMING: Candidate = {
   key: "not-streaming",
   label: "Not streaming in Australia",
   icon: sadClown,
 };
-const ONGOING: GroupKey = { key: "status:ongoing", label: "Ongoing" };
-const ENDED: GroupKey = { key: "status:ended", label: "Ended" };
-const CANCELLED: GroupKey = { key: "status:cancelled", label: "Cancelled", icon: sadClown };
+const ONGOING: Candidate = { key: "status:ongoing", label: "Ongoing" };
+const ENDED: Candidate = { key: "status:ended", label: "Ended" };
+const CANCELLED: Candidate = { key: "status:cancelled", label: "Cancelled", icon: sadClown };
 
-const UNKNOWN: Record<Exclude<Grouping, "none">, GroupKey> = {
+const UNKNOWN: Record<Exclude<Grouping, "none">, Candidate> = {
   service: { key: "unknown", label: "Where to watch unknown" },
   genre: { key: "unknown", label: "Genre unknown" },
   status: { key: "unknown", label: "Status unknown" },
@@ -207,7 +203,11 @@ function rank(key: string): number {
   return RANK[key] ?? -1;
 }
 
-function groupsFor(item: Item, grouping: Exclude<Grouping, "none">, data: ShowData): GroupKey[] {
+function candidatesFor(
+  item: Item,
+  grouping: Exclude<Grouping, "none">,
+  data: ShowData,
+): Candidate[] {
   const unknown = [UNKNOWN[grouping]];
   const key = showKey(item);
   if (key === null) return unknown;
@@ -227,14 +227,17 @@ function groupsFor(item: Item, grouping: Exclude<Grouping, "none">, data: ShowDa
   const details = data.details[key];
   if (grouping === "genre") {
     if (!details || details.genres.length === 0) return unknown;
-    return details.genres.map((genre) => ({ key: `genre:${genre}`, label: genre }));
+    return genreCandidates(details.genres).map((genre) => ({
+      key: `genre:${genre}`,
+      label: genre,
+    }));
   }
   const status = statusGroup(details?.status ?? null);
   return status ? [status] : unknown;
 }
 
 /** TMDB's status values: https://developer.themoviedb.org/reference/tv-series-details */
-function statusGroup(status: string | null): GroupKey | undefined {
+function statusGroup(status: string | null): Candidate | undefined {
   switch (status) {
     case "Returning Series":
     case "In Production":

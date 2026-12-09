@@ -1,27 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#3b2a4a"/>
-  <g fill="#e8742a">
-    <circle cx="13" cy="27" r="7"/>
-    <circle cx="10" cy="37" r="6"/>
-    <circle cx="51" cy="27" r="7"/>
-    <circle cx="54" cy="37" r="6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 3.5 52.9 52.9" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <radialGradient id="backdrop" cx="0.62" cy="0.3" r="0.85">
+      <stop offset="0" stop-color="#4a3a30"/>
+      <stop offset="1" stop-color="#140f0d"/>
+    </radialGradient>
+    <radialGradient id="skin" gradientUnits="userSpaceOnUse" cx="35.6" cy="24.8" r="25">
+      <stop offset="0" stop-color="#fdfaf5"/>
+      <stop offset="0.6" stop-color="#ece5dc"/>
+      <stop offset="1" stop-color="#b9aea3"/>
+    </radialGradient>
+    <radialGradient id="nose" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#ff7a68"/>
+      <stop offset="0.45" stop-color="#d0202a"/>
+      <stop offset="1" stop-color="#6e0a10"/>
+    </radialGradient>
+    <linearGradient id="hat">
+      <stop offset="0" stop-color="#1f6a35"/>
+      <stop offset="0.55" stop-color="#4cbc68"/>
+      <stop offset="1" stop-color="#2b8644"/>
+    </linearGradient>
+    <radialGradient id="ruff" gradientUnits="userSpaceOnUse" cx="32" cy="54" r="31">
+      <stop offset="0.2" stop-color="#8a7f75"/>
+      <stop offset="1" stop-color="#f1ebe2"/>
+    </radialGradient>
+    <linearGradient id="bow" x2="0" y2="1">
+      <stop offset="0" stop-color="#d82a2e"/>
+      <stop offset="1" stop-color="#7c0e14"/>
+    </linearGradient>
+    <path id="head" d="M32 12C42.5 12 47.5 20 47.5 30C47.5 43 45 50.5 32 50.5C19 50.5 16.5 43 16.5 30C16.5 20 21.5 12 32 12Z"/>
+    <clipPath id="head-clip"><use href="#head"/></clipPath>
+    <!-- The left eyeball, below its drooping lid -->
+    <clipPath id="eyeball"><circle cx="25" cy="29" r="4.3"/></clipPath>
+    <clipPath id="eye" clip-path="url(#eyeball)"><path d="M19 31.2Q23.6 25.4 30 27.6V34H19Z"/></clipPath>
+    <filter id="soft" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="0.5"/></filter>
+  </defs>
+
+  <rect width="64" height="64" fill="url(#backdrop)"/>
+
+  <path d="M0 64L1 62Q-0.7 57.5 4.5 54Q4 49.8 10 48.5Q10.8 44.5 17 45Q18.9 41.2 24.5 43.4Q27.6 39.7 32 43Q36.4 39.7 39.5 43.4Q45.1 41.2 47 45Q53.2 44.5 54 48.5Q60 49.8 59.5 54Q64.7 57.5 63 62L64 64Z"
+    fill="url(#ruff)" stroke="#3a2f2a" stroke-width="0.6"/>
+  <path d="M4.5 54L13 57M10 48.5L17.5 52.5M17 45L21.5 49.5M47 45L42.5 49.5M54 48.5L46.5 52.5M59.5 54L51 57"
+    fill="none" stroke="#6f655c" stroke-width="0.6"/>
+
+  <!-- Head, tilted wistfully towards the hat -->
+  <g transform="rotate(12 32 34)">
+    <g fill="url(#skin)" stroke="#3a2f2a" stroke-width="0.6">
+      <ellipse cx="16.4" cy="32" rx="3.1" ry="4.6"/>
+      <ellipse cx="47.6" cy="32" rx="3.1" ry="4.6"/>
+    </g>
+    <path d="M16.6 29.5q-1.6 2.5 0 5M47.4 29.5q1.6 2.5 0 5" fill="none" stroke="#c98f86" stroke-width="1"/>
+
+    <use href="#head" fill="url(#skin)"/>
+
+    <!-- Face paint stays on the face -->
+    <g clip-path="url(#head-clip)">
+      <ellipse cx="34.9" cy="16.1" rx="7.4" ry="1.5" fill="#3a2f2a" opacity="0.3" filter="url(#soft)" transform="rotate(17 34.9 16.1)"/>
+
+      <!-- The left half: brow, big blue eye under a heavy lid, painted tear streak. Mirrored for the right. -->
+      <g id="face-half">
+        <path d="M19.6 23.6Q22 19.6 28.2 18.8" fill="none" stroke="#1a1414" stroke-width="0.9"/>
+        <g clip-path="url(#eye)">
+          <circle cx="25" cy="29" r="4.3" fill="#f4f1ee"/>
+          <circle cx="25.4" cy="30.4" r="3.2" fill="#4f86c9" stroke="#1d3c66" stroke-width="0.6"/>
+          <circle cx="25.4" cy="30.6" r="1.4" fill="#10161f"/>
+        </g>
+        <path d="M19.4 31.4Q23.6 25.4 29.8 27.6" fill="none" stroke="#1a1414" stroke-width="1.1"/>
+        <path d="M21.6 32.8Q25 34.6 28.4 32.4" fill="none" stroke="#7a6e68" stroke-width="0.5"/>
+        <path d="M22.6 33.8Q21.9 36.4 22.5 38.2Q23.6 39.4 23.9 37.8Q23.4 36.2 23.4 34Z" fill="#1a1414"/>
+      </g>
+      <use href="#face-half" transform="matrix(-1 0 0 1 64 0)"/>
+      <!-- Catchlights aren't mirrored: the light comes from one side -->
+      <g fill="#fff">
+        <circle cx="26.5" cy="29.4" r="0.9"/>
+        <circle cx="39.7" cy="29.4" r="0.9"/>
+      </g>
+
+      <path d="M24 47.6C25.6 41 38.4 41 40 47.6C38 43.9 26 43.9 24 47.6Z" fill="#c4161f" stroke="#c4161f" stroke-width="1.4"/>
+      <path d="M26.2 46Q32 42.8 37.8 46" fill="none" stroke="#5e0a0e" stroke-width="0.5"/>
+
+      <circle cx="32" cy="36.4" r="4.8" fill="url(#nose)"/>
+      <ellipse cx="30.4" cy="34.5" rx="1.6" ry="1.1" fill="#fff" opacity="0.75" transform="rotate(-30 30.4 34.5)"/>
+    </g>
+    <use href="#head" fill="none" stroke="#3a2f2a" stroke-width="0.6"/>
+
+    <!-- A tiny top hat, set square to the scalp. Drawn about the middle of its brim. -->
+    <g transform="translate(35.3 14.9) rotate(17) scale(1.15)">
+      <path d="M-7.2-1.2C-5.2-3.1 5.2-3.1 7.2-1.2C6.8 1.6-6.8 1.6-7.2-1.2Z" fill="url(#hat)" stroke="#0f3a1e" stroke-width="0.5"/>
+      <path d="M-4.5-0.3L-5.2-9.5H5.2L4.5-0.3A4.5 1 0 0 1-4.5-0.3Z" fill="url(#hat)"/>
+      <path d="M-4.5-0.3L-4.66-2.5A4.66 1.05 0 0 0 4.66-2.5L4.5-0.3A4.5 1 0 0 1-4.5-0.3Z" fill="#17502a"/>
+      <ellipse cy="-9.5" rx="5.2" ry="1.3" fill="#7fd796"/>
+    </g>
   </g>
-  <path d="M8 64c4-6 10-8 14-6 3-5 7-6 10-6s7 1 10 6c4-2 10 0 14 6z" fill="#e9d36a"/>
-  <ellipse cx="32" cy="36" rx="17" ry="19" fill="#f6efe6"/>
-  <g fill="#3d6fb5">
-    <path d="M24 24l3.5 8-3.5 8-3.5-8z"/>
-    <path d="M40 24l3.5 8-3.5 8-3.5-8z"/>
+
+  <!-- Bow tie, drawn about its knot and tilted with the head -->
+  <g transform="translate(27.6 54.2) rotate(12) scale(0.85)">
+    <g id="bow-half">
+      <path d="M-2-1C-6-3.8-10.6-5.6-11.8-4C-13.2-1.4-12.6 3-11.4 5.2L-2 1.8Z" fill="url(#bow)"/>
+      <path d="M-4-0.8Q-8-1.4-10 0.2" fill="none" stroke="#5a080d" stroke-width="0.5"/>
+    </g>
+    <use href="#bow-half" transform="scale(-1 1)"/>
+    <rect x="-2.6" y="-2.6" width="5.2" height="5.2" rx="1.6" fill="#a8141b"/>
   </g>
-  <g fill="#1a1414">
-    <circle cx="24" cy="32" r="1.8"/>
-    <circle cx="40" cy="32" r="1.8"/>
-  </g>
-  <g stroke="#1a1414" stroke-width="2" stroke-linecap="round" fill="none">
-    <path d="M19 25l9-4"/>
-    <path d="M45 25l-9-4"/>
-  </g>
-  <path d="M41 41q-3 5 0 7.5q3-2.5 0-7.5z" fill="#6fb7e8"/>
-  <circle cx="32" cy="41" r="5" fill="#d4282c"/>
-  <circle cx="30.5" cy="39.5" r="1.4" fill="#fff" opacity="0.8"/>
-  <path d="M24 52q8-7 16 0" stroke="#d4282c" stroke-width="3" stroke-linecap="round" fill="none"/>
 </svg>

@@ -15,8 +15,10 @@
     Radio,
     Segmented,
     Textarea,
+    Tip,
   } from "#lib/ui/index.ts";
 
+  import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
   import FilmIcon from "#lib/ui/FilmIcon.svelte";
   import TvIcon from "#lib/ui/TvIcon.svelte";
   import sadClown from "#lib/assets/sad-clown.svg";
@@ -172,11 +174,19 @@
       <div class="flex gap-4">
         <Poster src={null} width={72} />
         <div class="flex min-w-0 flex-col gap-2">
-          <h3 class="font-display text-xl leading-snug">A Show (2024)</h3>
+          <h3 class="font-display text-xl leading-snug">
+            A Comedy <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip> (2024)
+          </h3>
           <p class="text-sm">A short description sits here.</p>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 text-sm">
             <Badge tone="free">ABC iview</Badge>
             <Badge tone="subscription">Stan</Badge>
+            <a
+              href="#tmdb"
+              aria-label="All ways to watch"
+              title="All ways to watch"
+              class="text-xl leading-none no-underline">☞</a
+            >
           </div>
           <a href="#tmdb" class="text-sm">A link on parchment</a>
           <div class="flex gap-2">

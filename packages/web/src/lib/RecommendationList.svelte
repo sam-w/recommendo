@@ -10,6 +10,7 @@
     groupItems,
     groupServiceId,
     groupingsFor,
+    isComedy,
     listHref,
     parseView,
     showKey,
@@ -22,6 +23,7 @@
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ShowDetails } from "#lib/server/shows/details.ts";
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
+  import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
   import {
     Badge,
     Billboard,
@@ -31,6 +33,7 @@
     Marquee,
     Poster,
     Segmented,
+    Tip,
   } from "#lib/ui/index.ts";
 
   let {
@@ -128,15 +131,6 @@
       current: value === view[key],
     }));
   }
-
-  /** The group each item first appears in, which carries its `id` for links to it. */
-  function firstGroups(groups: Group[]): Map<string, string> {
-    const first = new Map<string, string>();
-    for (const group of groups) {
-      for (const item of group.items) if (!first.has(item.id)) first.set(item.id, group.key);
-    }
-    return first;
-  }
 </script>
 
 {#snippet services(options: WatchOption[], tone: "free" | "subscription")}
@@ -173,18 +167,34 @@
       {@render services(where.subscription, "subscription")}
     {/if}
   {/if}
-  {#if where?.tmdbLink}<a href={where.tmdbLink}>Where to watch</a>{/if}
+  {#if where?.tmdbLink}
+    <a
+      href={where.tmdbLink}
+      aria-label="All ways to watch, on TMDB"
+      title="All ways to watch, on TMDB"
+      class="text-xl leading-none no-underline">☞</a
+    >
+  {/if}
 {/snippet}
 
-{#snippet entry(item: Recommendation, anchor: boolean)}
+{#snippet entry(item: Recommendation)}
   {@const key = showKey(item)}
-  <li id={anchor ? item.id : undefined} class="scroll-mt-6">
+  <li id={item.id} class="scroll-mt-6">
     <Card>
       <div class="flex gap-4">
         <Poster src={item.imageUrl} width={80} />
         <div class="flex min-w-0 flex-1 flex-col gap-2.5">
           <h3 class="pr-4 font-display text-xl leading-snug">
             {item.title}
+            {#if key !== null}
+              {#await details then byShow}
+                {#if isComedy(byShow[key])}
+                  <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip>
+                {/if}
+              {:catch}
+                <!-- Without details there's no telling. -->
+              {/await}
+            {/if}
             {#if item.releaseDate}
               <span class="font-serif text-sm font-normal opacity-60">
                 {item.releaseDate.slice(0, 4)}
@@ -228,7 +238,6 @@
 {/snippet}
 
 {#snippet list(groups: Group[])}
-  {@const first = firstGroups(groups)}
   <div class="flex flex-col gap-10">
     {#each groups as group (group.key)}
       <section>
@@ -256,7 +265,7 @@
         {/if}
         <ul class="flex flex-col gap-5">
           {#each group.items as item (item.id)}
-            {@render entry(item, first.get(item.id) === group.key)}
+            {@render entry(item)}
           {/each}
         </ul>
       </section>

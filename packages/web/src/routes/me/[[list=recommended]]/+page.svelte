@@ -8,6 +8,7 @@
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
   import AddShow from "../AddShow.svelte";
   import EditRecommendation from "../EditRecommendation.svelte";
+  import ItemAction from "../ItemAction.svelte";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
@@ -32,18 +33,11 @@
 <h1 class="sr-only">{heading}</h1>
 
 {#snippet move(id: string, consumed: boolean, label: string)}
-  <form method="POST" action="?/consumed" use:enhance>
-    <input type="hidden" name="id" value={id} />
-    <input type="hidden" name="consumed" value={String(consumed)} />
-    <Button size="sm" variant="secondary">{label}</Button>
-  </form>
+  <ItemAction action="?/consumed" {id} {consumed} variant="secondary" {label} />
 {/snippet}
 
 {#snippet remove(id: string, label: string)}
-  <form method="POST" action="?/delete" use:enhance>
-    <input type="hidden" name="id" value={id} />
-    <Button size="sm" variant="danger">{label}</Button>
-  </form>
+  <ItemAction action="?/delete" {id} variant="danger" {label} />
 {/snippet}
 
 <Panel heading="Add content">

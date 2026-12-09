@@ -5,6 +5,7 @@ import {
   groupItems,
   groupServiceId,
   groupingsFor,
+  isComedy,
   listHref,
   myListPath,
   parseView,
@@ -186,8 +187,14 @@ describe("sortItems", () => {
 });
 
 describe("groupItems", () => {
-  it("puts a show in a group for each service, free or subscription, by name", () => {
-    const items = [item("chernobyl", 1), item("silo", 2), item("final-space", 3), item("x", 4)];
+  it("puts each show in one service group, free or subscription, the one most shows share", () => {
+    const items = [
+      item("chernobyl", 1),
+      item("silo", 2),
+      item("bluey", 3),
+      item("final-space", 4),
+      item("x", 5),
+    ];
     const data: ShowData = {
       availability: {
         "tv:1": {
@@ -195,21 +202,53 @@ describe("groupItems", () => {
           subscription: [option("netflix", "Netflix"), option("hbo-max", "HBO Max")],
           tmdbLink: null,
         },
-        "tv:2": { free: [], subscription: [option("apple-tv", "Apple TV")], tmdbLink: null },
-        "tv:3": { free: [], subscription: [], tmdbLink: null },
-        "tv:4": null,
+        "tv:2": {
+          free: [],
+          subscription: [option("apple-tv", "Apple TV"), option("netflix", "Netflix")],
+          tmdbLink: null,
+        },
+        "tv:3": { free: [option("abc-iview", "ABC iview")], subscription: [], tmdbLink: null },
+        "tv:4": { free: [], subscription: [], tmdbLink: null },
+        "tv:5": null,
       },
       details: {},
     };
 
+    // ABC iview and Netflix have two shows each, so chernobyl, on both, goes to ABC iview by name.
     expect(summary(groupItems(items, "service", data))).toEqual([
-      "ABC iview: chernobyl",
-      "Apple TV: silo",
-      "HBO Max: chernobyl",
-      "Netflix: chernobyl",
+      "ABC iview: chernobyl, bluey",
+      "Netflix: silo",
       "Not streaming in Australia: final-space",
       "Where to watch unknown: x",
     ]);
+  });
+
+  it("leaves hidden services out of the choice of group", () => {
+    const items = [item("a", 1), item("c", 2)];
+    const availability = {
+      "tv:1": {
+        free: [],
+        subscription: [option("binge", "Binge"), option("stan", "Stan")],
+        tmdbLink: null,
+      },
+      "tv:2": {
+        free: [],
+        subscription: [option("binge", "Binge"), option("netflix", "Netflix")],
+        tmdbLink: null,
+      },
+    };
+
+    expect(summary(groupItems(items, "service", { availability, details: {} }))).toEqual([
+      "Binge: a, c",
+    ]);
+    expect(
+      summary(
+        groupItems(items, "service", {
+          availability: withoutServices(availability, ["binge"]),
+          details: {},
+        }),
+      ),
+    ).toEqual(["Netflix: c", "Stan: a"]);
   });
 
   it("gives service groups the service's logo, and not streaming the sad clown", () => {
@@ -245,21 +284,27 @@ describe("groupItems", () => {
     ]);
   });
 
-  it("puts a show in a group for each genre, keeping the given order within groups", () => {
-    const items = [item("ldr", 1), item("final-space", 2), item("no-genres", 3), item("x", 4)];
+  it("puts each show in one genre group, leaving out basic genres when it has others", () => {
+    const items = [
+      item("ldr", 1),
+      item("final-space", 2),
+      item("silo", 3),
+      item("no-genres", 4),
+      item("x", 5),
+    ];
     const data: ShowData = {
       availability: {},
       details: {
         "tv:1": { genres: ["Animation", "Sci-Fi & Fantasy", "Comedy"], status: "Returning Series" },
         "tv:2": { genres: ["Comedy", "Animation"], status: "Canceled" },
-        "tv:3": { genres: [], status: null },
+        "tv:3": { genres: ["Drama", "Sci-Fi & Fantasy"], status: "Returning Series" },
+        "tv:4": { genres: [], status: null },
       },
     };
 
     expect(summary(groupItems(items, "genre", data))).toEqual([
-      "Animation: ldr, final-space",
-      "Comedy: ldr, final-space",
-      "Sci-Fi & Fantasy: ldr",
+      "Animation: final-space",
+      "Sci-Fi & Fantasy: ldr, silo",
       "Genre unknown: no-genres, x",
     ]);
   });
@@ -391,5 +436,19 @@ describe("groupServiceId", () => {
     expect(groupServiceId(group?.key ?? "")).toBe("binge");
     expect(groupServiceId("not-streaming")).toBeNull();
     expect(groupServiceId("genre:Drama")).toBeNull();
+  });
+});
+
+describe("isComedy", () => {
+  it("is true for content with Comedy among its genres", () => {
+    expect(isComedy({ genres: ["Comedy"], status: null })).toBe(true);
+    expect(isComedy({ genres: ["Sci-Fi & Fantasy", "Comedy"], status: null })).toBe(true);
+  });
+
+  it("is false without Comedy, or without details", () => {
+    expect(isComedy({ genres: ["Drama", "Romance"], status: null })).toBe(false);
+    expect(isComedy({ genres: [], status: null })).toBe(false);
+    expect(isComedy(null)).toBe(false);
+    expect(isComedy(undefined)).toBe(false);
   });
 });
