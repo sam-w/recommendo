@@ -20,8 +20,8 @@ export const RATING_NAMES = {
   3: "Premium-quality Entertainment",
 } as const satisfies Record<Rating, string>;
 
-/** How many stars each tier shows. */
-export const RATING_STARS = { 1: 3, 2: 2, 3: 1 } as const satisfies Record<Rating, number>;
+/** How many hearts each tier shows. */
+export const RATING_HEARTS = { 1: 3, 2: 2, 3: 1 } as const satisfies Record<Rating, number>;
 
 export function isRating(value: unknown): value is Rating {
   return RATINGS.some((rating) => rating === value);

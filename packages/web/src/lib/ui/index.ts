@@ -11,7 +11,7 @@ export { default as Notice } from "./Notice.svelte";
 export { default as Panel } from "./Panel.svelte";
 export { default as Poster } from "./Poster.svelte";
 export { default as Radio } from "./Radio.svelte";
-export { default as RatingStars } from "./RatingStars.svelte";
+export { default as RatingHearts } from "./RatingHearts.svelte";
 export { default as Recommendo } from "./Recommendo.svelte";
 export { default as Segmented } from "./Segmented.svelte";
 export { default as Stage } from "./Stage.svelte";

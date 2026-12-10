@@ -27,3 +27,14 @@ export const option = (serviceId: string, name: string, logoUrl: string | null =
   link: null,
   logoUrl,
 });
+
+/** The opening tag of the server-rendered button labelled `label`, if there is one. */
+export function buttonTag(body: string, label: string): string | undefined {
+  const button = body.split("<button").find((part) => part.split("</button>")[0].includes(label));
+  return button && `<button${button.slice(0, button.indexOf(">") + 1)}`;
+}
+
+/** Whether a tag has the `disabled` attribute, as opposed to Tailwind's `disabled:` classes. */
+export function isDisabled(tag: string | undefined): boolean {
+  return tag !== undefined && /\sdisabled(?=[\s>=])/.test(tag);
+}

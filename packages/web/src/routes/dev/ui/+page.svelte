@@ -13,7 +13,7 @@
     Panel,
     Poster,
     Radio,
-    RatingStars,
+    RatingHearts,
     Segmented,
     Textarea,
     Tip,
@@ -22,6 +22,8 @@
   import Bulbs from "#lib/ui/Bulbs.svelte";
   import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
   import GroupIcon from "#lib/ui/GroupIcon.svelte";
+  import HeartIcon from "#lib/ui/HeartIcon.svelte";
+  import PenIcon from "#lib/ui/PenIcon.svelte";
   import { RATING_NAMES, RATINGS } from "#lib/rating.ts";
   import FilmIcon from "#lib/ui/FilmIcon.svelte";
   import TvIcon from "#lib/ui/TvIcon.svelte";
@@ -190,11 +192,11 @@
   <Poster src="https://image.tmdb.org/t/p/w342/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg" />
 </div>
 
-{@render section("RatingStars")}
+{@render section("RatingHearts")}
 <div class="flex flex-wrap items-center gap-6">
   {#each RATINGS as rating (rating)}
     <Marquee level={3} size="sm" count={2}>
-      <RatingStars {rating} class="mr-1.5 align-[-0.1em]" />{RATING_NAMES[rating]}
+      <RatingHearts {rating} class="mr-1.5 align-[-0.1em]" />{RATING_NAMES[rating]}
     </Marquee>
   {/each}
 </div>
@@ -210,7 +212,7 @@
           <h3 class="font-display text-xl leading-snug">
             A Comedy
             <Tip label="God-tier" class="align-[-0.1em]">
-              <RatingStars rating={1} class="text-(--accent)" />
+              <RatingHearts rating={1} class="text-(--accent)" />
             </Tip>
             <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip> (2024)
           </h3>
@@ -227,8 +229,9 @@
           </div>
           <a href="#tmdb" class="text-sm">A link on parchment</a>
           <div class="flex gap-2">
-            <Button size="sm" variant="secondary">Edit</Button>
-            <Button size="sm" variant="danger">Delete</Button>
+            <Button variant="secondary"><PenIcon /> Edit</Button>
+            <Button variant="secondary"><HeartIcon /> Consumed and recommended</Button>
+            <Button variant="danger">Delete</Button>
           </div>
         </div>
       </div>

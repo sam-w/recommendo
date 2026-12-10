@@ -8,7 +8,7 @@
   import { page } from "$app/state";
   import { online } from "svelte/reactivity/window";
   import type { Group } from "#lib/grouping.ts";
-  import { Button, Marquee, RatingStars } from "#lib/ui/index.ts";
+  import { Button, Marquee, RatingHearts } from "#lib/ui/index.ts";
 
   let { group }: { group: Group<unknown> } = $props();
 
@@ -24,7 +24,7 @@
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
   <Marquee level={3} size="sm" icon={group.icon} count={group.items.length}>
-    {#if group.rating}<RatingStars rating={group.rating} class="mr-1.5 align-[-0.1em]" />{/if}
+    {#if group.rating}<RatingHearts rating={group.rating} class="mr-1.5 align-[-0.1em]" />{/if}
     {group.label}
   </Marquee>
   <!-- Unknown (undefined) while rendering on the server, which is only ever online. -->

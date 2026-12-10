@@ -30,9 +30,9 @@
     danger: "raised border-red-900/80 bg-linear-to-b from-red-950 to-[#1a0303] text-red-200",
   };
   const sizes = {
-    sm: "gap-1.5 px-3 py-1 text-xs",
-    md: "gap-2 px-5 py-2 text-sm",
-    lg: "gap-2.5 px-7 py-3 text-base",
+    sm: "gap-1.5 px-2 py-1 text-xs",
+    md: "gap-2 px-2.5 py-1.5 text-sm",
+    lg: "gap-2.5 px-5 py-3 text-base",
   };
   const classes = $derived([
     "group inline-flex cursor-pointer items-center justify-center rounded-md border font-mono tracking-widest uppercase no-underline transition select-none disabled:cursor-not-allowed disabled:opacity-50",

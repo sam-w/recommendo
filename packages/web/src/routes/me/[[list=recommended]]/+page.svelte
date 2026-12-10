@@ -6,6 +6,7 @@
   import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
+  import PenIcon from "#lib/ui/PenIcon.svelte";
   import AddContent from "../AddContent.svelte";
   import EditRecommendation from "../EditRecommendation.svelte";
   import ItemAction from "../ItemAction.svelte";
@@ -33,10 +34,6 @@
 
 {#snippet move(id: string, consumed: boolean, label: string)}
   <ItemAction action="?/consumed" {id} {consumed} variant="secondary" {label} />
-{/snippet}
-
-{#snippet remove(id: string, label: string)}
-  <ItemAction action="?/delete" {id} variant="danger" {label} />
 {/snippet}
 
 <Panel heading="Add content">
@@ -122,12 +119,11 @@
           <!-- Opening the form fetches the item's linked page and TMDB, too much to do on hover. -->
           <Button
             href="{listHref(page.url, { edit: item.id })}#{item.id}"
-            size="sm"
             variant="secondary"
             data-sveltekit-reset={false}
             data-sveltekit-preload-data="tap"
           >
-            Edit
+            <PenIcon /> Edit
           </Button>
         {/if}
         {@const failed = [form?.moveFailed, form?.rateFailed].find((f) => f?.id === item.id)}
@@ -150,9 +146,13 @@
             submitLabel="Move to Recommended"
             failed={failed?.failed}
           />
-          {@render remove(item.id, "Consumed and didn't like")}
         {/if}
-        {#if !editing}{@render remove(item.id, "Delete")}{/if}
+        {#if !editing}<ItemAction
+            action="?/delete"
+            id={item.id}
+            variant="danger"
+            label="Delete"
+          />{/if}
       {/if}
     {/snippet}
   </RecommendationList>

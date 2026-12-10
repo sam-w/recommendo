@@ -19,8 +19,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
-- Edit mode hides the Consumed and Delete buttons and all description panels; Copy TMDB beside Clear fetches TMDB's description on click (`/me/tmdb-description`) — 2026-12-10
-- Bulb ring draws above the board's content, so cards stay out of their own compositor layer (they vanished mid-chase on Android Chrome) — 2026-12-10
-- Show → Content rename for code covering TV and movies: `AddContent`, `lib/server/content/details.ts`, `TmdbContent`, `ContentDetails`, add-form field `query` — 2026-12-10
-- `/dev/ui` previews every component prop (Panel `above`, Billboard `cover`, Loading `delay`, GroupIcon `size`, Bulbs `animated={false}`, …); unused `app.css` colours removed — 2026-12-10
-- Readability refactor: shared server helpers, validation in `recommendation-input.ts`, live clients in `server/live.ts`, `list-view.ts` split into `grouping.ts` and `streaming.ts`, `RecommendationCard` and `GroupHeading` out of `RecommendationList` — 2026-12-10
+- Ratings show anatomical hearts (`RatingHearts`), each slightly larger than the last, instead of stars — 2026-12-10
+- To consume cards drop "Consumed and didn't like"; Edit has a fountain pen nib icon and "Consumed and recommended" an anatomical heart, both traced from reference images; card action buttons are medium size; buttons and icons tightened (less padding, icons cropped to content) — 2026-12-10
+- Skull icon on destructive buttons traced from a reference image (three-quarter profile, single path) — 2026-12-10
+- Comedy mask icon traced from a reference image: upright, flat, single path — 2026-12-10
+- Card layout: where to watch above the description without Free/Subscription labels, poster 100px and links to TMDB (TMDB text link removed) — 2026-12-10

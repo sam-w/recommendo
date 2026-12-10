@@ -1,7 +1,7 @@
 <!--
   @component
-  One item on a list: poster, title with its rating and comedy mask, note, description, where to
-  watch, links, and the owner's `actions`.
+  One item on a list: poster (linking to TMDB), title with its rating and comedy mask, note, where
+  to watch, description, link, and the owner's `actions`.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -13,7 +13,7 @@
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
   import { streamingOptions } from "#lib/streaming.ts";
   import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
-  import { Badge, Card, Loading, Poster, RatingStars, Tip } from "#lib/ui/index.ts";
+  import { Badge, Card, Loading, Poster, RatingHearts, Tip } from "#lib/ui/index.ts";
 
   let {
     item,
@@ -44,14 +44,8 @@
   {:else if streamingOptions(where).length === 0}
     <span class="opacity-70">Not streaming in Australia</span>
   {:else}
-    {#if where.free.length > 0}
-      <span class="text-xs font-semibold tracking-wide uppercase opacity-70">Free</span>
-      {@render services(where.free, "free")}
-    {/if}
-    {#if where.subscription.length > 0}
-      <span class="text-xs font-semibold tracking-wide uppercase opacity-70">Subscription</span>
-      {@render services(where.subscription, "subscription")}
-    {/if}
+    {@render services(where.free, "free")}
+    {@render services(where.subscription, "subscription")}
   {/if}
   {#if where?.tmdbLink}
     <a
@@ -66,13 +60,24 @@
 <li id={item.id} class="scroll-mt-6">
   <Card>
     <div class="flex gap-4">
-      <Poster src={item.imageUrl} width={80} />
+      {#if item.tmdbId}
+        <a
+          href={tmdbPageUrl(item.kind, item.tmdbId)}
+          aria-label="{item.title} on TMDB"
+          title="{item.title} on TMDB"
+          class="shrink-0 self-start"
+        >
+          <Poster src={item.imageUrl} width={100} />
+        </a>
+      {:else}
+        <Poster src={item.imageUrl} width={100} />
+      {/if}
       <div class="flex min-w-0 flex-1 flex-col gap-2.5">
         <h3 class="pr-4 font-display text-xl leading-snug">
           {item.title}
           {#if item.rating !== null}
             <Tip label={RATING_NAMES[item.rating]} class="align-[-0.1em]">
-              <RatingStars rating={item.rating} class="text-(--accent)" />
+              <RatingHearts rating={item.rating} class="text-(--accent)" />
             </Tip>
           {/if}
           {#if key !== null}
@@ -95,9 +100,6 @@
             “{item.note}”
           </blockquote>
         {/if}
-        {#if item.description}
-          <p class="text-sm leading-relaxed opacity-85">{item.description}</p>
-        {/if}
         {#if key !== null}
           <!-- At least as tall as the loading bulb or a row of badges, so the card keeps its height
                when the services arrive, and the billboard's bulbs needn't be rebuilt. -->
@@ -111,12 +113,14 @@
             {/await}
           </div>
         {/if}
-        <p class="flex flex-wrap gap-x-3 text-xs">
-          {#if item.url}
+        {#if item.description}
+          <p class="text-sm leading-relaxed opacity-85">{item.description}</p>
+        {/if}
+        {#if item.url}
+          <p class="text-xs">
             <a href={item.url} rel="noreferrer">{item.service ?? "Link"}</a>
-          {/if}
-          {#if item.tmdbId}<a href={tmdbPageUrl(item.kind, item.tmdbId)}>TMDB</a>{/if}
-        </p>
+          </p>
+        {/if}
         {#if actions}
           <div class="mt-1 flex flex-wrap items-start gap-2">{@render actions(item)}</div>
         {/if}

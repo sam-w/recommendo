@@ -7,6 +7,7 @@
   import { enhance } from "$app/forms";
   import type { GodTierItem, Recommendation, SaveFailure } from "#lib/server/recommendations.ts";
   import { Button } from "#lib/ui/index.ts";
+  import HeartIcon from "#lib/ui/HeartIcon.svelte";
   import NotSaved from "./NotSaved.svelte";
   import RatingPicker from "./RatingPicker.svelte";
 
@@ -31,16 +32,17 @@
   let open = $state(false);
 </script>
 
-<Button size="sm" variant="secondary" type="button" onclick={() => (open = !open)}>
+<Button variant="secondary" type="button" onclick={() => (open = !open)}>
+  {#if action === "?/consumed"}<HeartIcon />{/if}
   {label}
 </Button>
 
 {#if open}
-  <!-- Full width, so it wraps onto a line of its own below the buttons. -->
+  <!-- Full width and last, so it wraps onto a line of its own below every button in the row. -->
   <form
     method="POST"
     {action}
-    class="flex w-full flex-col gap-4"
+    class="order-last flex w-full flex-col gap-4"
     use:enhance={() =>
       async ({ result, update }) => {
         if (result.type === "success") open = false;
@@ -57,8 +59,8 @@
     />
     {#if failed}<NotSaved {failed} />{/if}
     <div class="flex gap-2">
-      <Button size="sm">{submitLabel}</Button>
-      <Button size="sm" variant="ghost" type="button" onclick={() => (open = false)}>Cancel</Button>
+      <Button>{submitLabel}</Button>
+      <Button variant="ghost" type="button" onclick={() => (open = false)}>Cancel</Button>
     </div>
   </form>
 {/if}

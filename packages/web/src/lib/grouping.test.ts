@@ -341,7 +341,7 @@ describe("groupItems", () => {
     ]);
   });
 
-  it("names each rating group's tier, for its stars", () => {
+  it("names each rating group's tier, for its hearts", () => {
     const items = [item("severance", 1, null, "tv", 1), item("silo", 2)];
 
     expect(groupItems(items, "rating", noData).map((group) => group.rating)).toEqual([

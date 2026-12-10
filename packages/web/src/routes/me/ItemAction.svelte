@@ -30,5 +30,5 @@
   {#if consumed !== undefined}
     <input type="hidden" name="consumed" value={String(consumed)} />
   {/if}
-  <Button size="sm" {variant}>{label}</Button>
+  <Button {variant}>{label}</Button>
 </form>

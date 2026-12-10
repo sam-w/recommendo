@@ -8,7 +8,7 @@
   import type { ContentKind } from "#lib/content.ts";
   import { GOD_TIER, GOD_TIER_LIMIT, RATING_NAMES, RATINGS, type Rating } from "#lib/rating.ts";
   import type { GodTierItem } from "#lib/server/recommendations.ts";
-  import { Radio, RatingStars } from "#lib/ui/index.ts";
+  import { Radio, RatingHearts } from "#lib/ui/index.ts";
 
   let {
     kind,
@@ -38,7 +38,7 @@
     {#each RATINGS.toReversed() as tier (tier)}
       <Radio name="rating" bind:group={chosen} value={String(tier)}>
         <span class="inline-flex items-center gap-2">
-          <RatingStars rating={tier} class="text-(--accent)" />
+          <RatingHearts rating={tier} class="text-(--accent)" />
           {RATING_NAMES[tier]}
         </span>
       </Radio>
