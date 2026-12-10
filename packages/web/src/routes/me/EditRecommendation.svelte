@@ -23,9 +23,13 @@
   // The starting text. Held here rather than in DescriptionInput so typing while the choices load
   // survives the swap below.
   let description = $state(untrack(() => item.description ?? ""));
-  const saved: Choice[] = $derived(
-    item.description ? [{ label: "Saved", text: item.description }] : [],
-  );
+
+  // A source's text is only worth offering when it differs from what is already saved.
+  function newChoices(lookup: Awaited<typeof descriptions>): Choice[] {
+    if (!lookup.ok) return [];
+    const savedText = item.description?.trim() ?? "";
+    return lookup.choices.map(sourceChoice).filter((choice) => choice.text.trim() !== savedText);
+  }
 </script>
 
 <!-- The page's query goes along with the form, so saving keeps the list's sort and grouping. -->
@@ -37,14 +41,11 @@
 >
   <input type="hidden" name="id" value={item.id} />
   {#await descriptions}
-    <DescriptionInput bind:value={description} choices={saved}>
+    <DescriptionInput bind:value={description} choices={[]}>
       <Loading>Fetching descriptions from the link and TMDB…</Loading>
     </DescriptionInput>
   {:then lookup}
-    <DescriptionInput
-      bind:value={description}
-      choices={[...saved, ...(lookup.ok ? lookup.choices.map(sourceChoice) : [])]}
-    >
+    <DescriptionInput bind:value={description} choices={newChoices(lookup)}>
       {#if !lookup.ok}<Notice tone="error">Could not fetch descriptions: {lookup.error}</Notice
         >{/if}
     </DescriptionInput>

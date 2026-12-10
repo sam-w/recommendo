@@ -115,7 +115,8 @@
     {/snippet}
     {#snippet actions(item)}
       {#if !offline}
-        {#if item.id === data.editingId && data.descriptions}
+        {@const editing = item.id === data.editingId && !!data.descriptions}
+        {#if editing && data.descriptions}
           <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
         {:else}
           <!-- Opening the form fetches the item's linked page and TMDB, too much to do on hover. -->
@@ -140,7 +141,7 @@
             failed={failed?.failed}
           />
           {@render move(item.id, false, "Not consumed yet")}
-        {:else}
+        {:else if !editing}
           <RateForm
             action="?/consumed"
             {item}
@@ -151,7 +152,7 @@
           />
           {@render remove(item.id, "Consumed and didn't like")}
         {/if}
-        {@render remove(item.id, "Delete")}
+        {#if !editing}{@render remove(item.id, "Delete")}{/if}
       {/if}
     {/snippet}
   </RecommendationList>
