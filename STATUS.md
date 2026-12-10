@@ -23,4 +23,4 @@ _Nothing in progress._
 - To consume cards drop "Consumed and didn't like"; Edit has a fountain pen nib icon and "Consumed and recommended" an anatomical heart, both traced from reference images; card action buttons are medium size; buttons and icons tightened (less padding, icons cropped to content) — 2026-12-10
 - Skull icon on destructive buttons traced from a reference image (three-quarter profile, single path) — 2026-12-10
 - Comedy mask icon traced from a reference image: upright, flat, single path — 2026-12-10
-- Card layout: where to watch above the description without Free/Subscription labels, poster 100px and links to TMDB (TMDB text link removed) — 2026-12-10
+- Card layout: where to watch above the description without Free/Subscription labels; on phones the description and buttons span the card under the poster; poster 125px (75px on phones) and links to TMDB (TMDB text link removed) — 2026-12-10

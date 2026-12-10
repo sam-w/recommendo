@@ -142,7 +142,7 @@
             action="?/consumed"
             {item}
             godTier={data.godTier}
-            label="Consumed and recommended"
+            label="Recommended"
             submitLabel="Move to Recommended"
             failed={failed?.failed}
           />

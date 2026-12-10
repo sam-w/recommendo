@@ -1,7 +1,7 @@
 const TMDB_IMAGE = /^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+(\/.+)$/;
 
 /** Poster widths TMDB serves, each at `/t/p/w{width}/…`. Up to 3x the largest poster we show. */
-const TMDB_POSTER_WIDTHS = [92, 154, 185, 342];
+const TMDB_POSTER_WIDTHS = [92, 154, 185, 342, 500];
 
 /**
  * A `srcset` for a TMDB poster at every size TMDB serves, so the browser fetches the smallest that

@@ -230,7 +230,7 @@
           <a href="#tmdb" class="text-sm">A link on parchment</a>
           <div class="flex gap-2">
             <Button variant="secondary"><PenIcon /> Edit</Button>
-            <Button variant="secondary"><HeartIcon /> Consumed and recommended</Button>
+            <Button variant="secondary"><HeartIcon /> Recommended</Button>
             <Button variant="danger">Delete</Button>
           </div>
         </div>

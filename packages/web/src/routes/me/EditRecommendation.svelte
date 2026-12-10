@@ -64,10 +64,9 @@
 
   {#if failed}<NotSaved {failed} />{/if}
   <div class="flex gap-2">
-    <Button size="sm">Save</Button>
+    <Button>Save</Button>
     <Button
       href="{listHref(page.url, { edit: null })}#{item.id}"
-      size="sm"
       variant="ghost"
       data-sveltekit-reset={false}
     >

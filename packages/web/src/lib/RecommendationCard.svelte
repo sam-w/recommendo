@@ -59,20 +59,23 @@
 
 <li id={item.id} class="scroll-mt-6">
   <Card>
-    <div class="flex gap-4">
+    <!-- On a phone in portrait the description and what follows it span the card under the poster;
+         from sm up the poster spans both rows, and the last row takes any spare height so the rows
+         stay together at the top. -->
+    <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 sm:grid-rows-[auto_1fr]">
       {#if item.tmdbId}
         <a
           href={tmdbPageUrl(item.kind, item.tmdbId)}
           aria-label="{item.title} on TMDB"
           title="{item.title} on TMDB"
-          class="shrink-0 self-start"
+          class="self-start sm:row-span-2"
         >
-          <Poster src={item.imageUrl} width={100} />
+          <Poster src={item.imageUrl} width={125} mobileWidth={75} />
         </a>
       {:else}
-        <Poster src={item.imageUrl} width={100} />
+        <Poster src={item.imageUrl} width={125} mobileWidth={75} class="sm:row-span-2" />
       {/if}
-      <div class="flex min-w-0 flex-1 flex-col gap-2.5">
+      <div class="flex flex-col gap-2.5">
         <h3 class="pr-4 font-display text-xl leading-snug">
           {item.title}
           {#if item.rating !== null}
@@ -113,18 +116,22 @@
             {/await}
           </div>
         {/if}
-        {#if item.description}
-          <p class="text-sm leading-relaxed opacity-85">{item.description}</p>
-        {/if}
-        {#if item.url}
-          <p class="text-xs">
-            <a href={item.url} rel="noreferrer">{item.service ?? "Link"}</a>
-          </p>
-        {/if}
-        {#if actions}
-          <div class="mt-1 flex flex-wrap items-start gap-2">{@render actions(item)}</div>
-        {/if}
       </div>
+      {#if item.description || item.url || actions}
+        <div class="col-span-2 flex flex-col gap-2.5 sm:col-span-1">
+          {#if item.description}
+            <p class="text-sm leading-relaxed opacity-85">{item.description}</p>
+          {/if}
+          {#if item.url}
+            <p class="text-xs">
+              <a href={item.url} rel="noreferrer">{item.service ?? "Link"}</a>
+            </p>
+          {/if}
+          {#if actions}
+            <div class="mt-1 flex flex-wrap items-start gap-2">{@render actions(item)}</div>
+          {/if}
+        </div>
+      {/if}
     </div>
   </Card>
 </li>
