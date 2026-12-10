@@ -11,13 +11,12 @@ import {
   setConsumed,
   setRating,
   updateNoteAndDescription,
-  type Recommendation,
   type SaveFailure,
 } from "#lib/server/recommendations.ts";
 import { listData, contentLookupDeps } from "#lib/server/live.ts";
 import { viewerHiddenServices } from "#lib/server/preferences.ts";
 import { getProfile } from "#lib/server/profiles.ts";
-import { lookUpDescriptions, lookUpContent } from "#lib/server/tmdb/lookup.ts";
+import { lookUpContent } from "#lib/server/tmdb/lookup.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, url, locals, cookies }) => {
@@ -40,16 +39,8 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies }) => 
     godTier,
     editingId: editing?.id ?? null,
     ...listData(items),
-    descriptions: editing ? descriptionsFor(editing) : null,
   };
 };
-
-/** The descriptions the edit form offers, not awaited. */
-function descriptionsFor(item: Recommendation) {
-  if (!contentLookupDeps)
-    return Promise.resolve({ ok: false, error: "tmdb_not_configured" } as const);
-  return lookUpDescriptions(item, contentLookupDeps);
-}
 
 export const actions = {
   find: async ({ locals, request }) => {

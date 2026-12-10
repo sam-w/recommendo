@@ -1,8 +1,12 @@
 import type { ContentKind } from "../../content";
 import type { TmdbContent } from "./client";
 import { mergeContent, type MergedContent } from "./merge";
-import { resolveContent, type ResolveDeps, type ResolveResult } from "./resolve";
-import { primarySourceFor } from "./sources";
+import {
+  resolveContent,
+  type ResolveDeps,
+  type ResolveResult,
+  type TmdbContentLookup,
+} from "./resolve";
 
 export type ContentChoice = { tmdb: TmdbContent | null; details: MergedContent };
 
@@ -27,25 +31,18 @@ export async function lookUpContent(input: string, deps: ResolveDeps): Promise<C
   return { ok: true, url: result.source === "text" ? null : input.trim(), choices };
 }
 
-export type DescriptionLookup =
-  | { ok: true; choices: MergedContent["overviewChoices"] }
+export type TmdbDescriptionLookup =
+  | { ok: true; text: string | null }
   | { ok: false; error: "tmdb_unavailable" };
 
-/**
- * Fetches a saved item's descriptions again, from its link's page and its TMDB entry, default
- * first. A page that can't be read is skipped.
- */
-export async function lookUpDescriptions(
-  item: { url: string | null; kind: ContentKind; tmdbId: number | null },
-  deps: ResolveDeps,
-): Promise<DescriptionLookup> {
+/** TMDB's current description of a saved item; null when TMDB has none or doesn't know the id. */
+export async function lookUpTmdbDescription(
+  kind: ContentKind,
+  tmdbId: number,
+  tmdb: Pick<TmdbContentLookup, "getContent">,
+): Promise<TmdbDescriptionLookup> {
   try {
-    const [tmdb, page] = await Promise.all([
-      item.tmdbId === null ? undefined : deps.tmdb.getContent(item.kind, item.tmdbId),
-      item.url === null ? null : deps.unfurl(item.url).then((r) => (r.ok ? r.metadata : null)),
-    ]);
-    const primarySource = item.url ? (primarySourceFor(new URL(item.url)) ?? null) : null;
-    return { ok: true, choices: mergeContent(tmdb, page, primarySource)?.overviewChoices ?? [] };
+    return { ok: true, text: (await tmdb.getContent(kind, tmdbId))?.overview ?? null };
   } catch {
     return { ok: false, error: "tmdb_unavailable" };
   }

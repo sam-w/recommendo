@@ -4,31 +4,34 @@
   import { page } from "$app/state";
   import { listHref } from "#lib/list-view.ts";
   import type { Recommendation, SaveFailure } from "#lib/server/recommendations.ts";
-  import type { DescriptionLookup } from "#lib/server/tmdb/lookup.ts";
+  import type { TmdbDescriptionLookup } from "#lib/server/tmdb/lookup.ts";
   import { keepScroll } from "#lib/forms.ts";
-  import { Button, Field, Loading, Notice, Textarea } from "#lib/ui/index.ts";
-  import DescriptionInput, { sourceChoice, type Choice } from "./DescriptionInput.svelte";
+  import { Button, Field, Notice, Textarea } from "#lib/ui/index.ts";
+  import DescriptionInput from "./DescriptionInput.svelte";
   import NotSaved from "./NotSaved.svelte";
 
-  let {
-    item,
-    descriptions,
-    failed,
-  }: {
-    item: Recommendation;
-    descriptions: Promise<DescriptionLookup | { ok: false; error: "tmdb_not_configured" }>;
-    failed?: SaveFailure;
-  } = $props();
+  let { item, failed }: { item: Recommendation; failed?: SaveFailure } = $props();
 
-  // The starting text. Held here rather than in DescriptionInput so typing while the choices load
-  // survives the swap below.
   let description = $state(untrack(() => item.description ?? ""));
+  let copying = $state(false);
+  let copyProblem: string | null = $state(null);
 
-  // A source's text is only worth offering when it differs from what is already saved.
-  function newChoices(lookup: Awaited<typeof descriptions>): Choice[] {
-    if (!lookup.ok) return [];
-    const savedText = item.description?.trim() ?? "";
-    return lookup.choices.map(sourceChoice).filter((choice) => choice.text.trim() !== savedText);
+  /** Fetches TMDB's description now rather than with the page, as most edits never need it. */
+  async function copyTmdb() {
+    if (item.tmdbId === null) return;
+    copying = true;
+    copyProblem = null;
+    try {
+      const response = await fetch(`/me/tmdb-description?kind=${item.kind}&tmdbId=${item.tmdbId}`);
+      const lookup: TmdbDescriptionLookup | { ok: false; error: string } = await response.json();
+      if (!lookup.ok) copyProblem = `Could not reach TMDB: ${lookup.error}`;
+      else if (lookup.text === null) copyProblem = "TMDB has no description for this title.";
+      else description = lookup.text;
+    } catch {
+      copyProblem = "Could not reach TMDB.";
+    } finally {
+      copying = false;
+    }
   }
 </script>
 
@@ -40,16 +43,20 @@
   class="flex w-full flex-col gap-4"
 >
   <input type="hidden" name="id" value={item.id} />
-  {#await descriptions}
-    <DescriptionInput bind:value={description} choices={[]}>
-      <Loading>Fetching descriptions from the link and TMDB…</Loading>
-    </DescriptionInput>
-  {:then lookup}
-    <DescriptionInput bind:value={description} choices={newChoices(lookup)}>
-      {#if !lookup.ok}<Notice tone="error">Could not fetch descriptions: {lookup.error}</Notice
-        >{/if}
-    </DescriptionInput>
-  {/await}
+  <DescriptionInput bind:value={description}>
+    {#snippet actions()}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={item.tmdbId === null || copying}
+        onclick={copyTmdb}
+      >
+        Copy TMDB
+      </Button>
+    {/snippet}
+  </DescriptionInput>
+  {#if copyProblem}<Notice tone="error">{copyProblem}</Notice>{/if}
 
   <Field label="Note">
     <Textarea name="note" rows={3} value={item.note ?? ""} />

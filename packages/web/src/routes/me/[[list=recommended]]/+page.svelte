@@ -115,9 +115,9 @@
     {/snippet}
     {#snippet actions(item)}
       {#if !offline}
-        {@const editing = item.id === data.editingId && !!data.descriptions}
-        {#if editing && data.descriptions}
-          <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
+        {@const editing = item.id === data.editingId}
+        {#if editing}
+          <EditRecommendation {item} failed={form?.updateFailed} />
         {:else}
           <!-- Opening the form fetches the item's linked page and TMDB, too much to do on hover. -->
           <Button

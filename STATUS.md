@@ -14,13 +14,12 @@ _Nothing in progress._
 - Set VAPID keys in Pulumi config and `.env`, then `pulumi up` (architecture.md, one-time setup step 6)
 - Check install, offline and a test notification on iPhone and Android against production
 - Notification triggers: what recommendo notifies about
-- Check on Android Chrome (dark mode) that scrolling no longer shears or flickers, cards no longer vanish mid-chase, and the bulb glare over the board's edge looks right
 
 ## Recently done
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
-- Edit mode hides the Consumed and Delete buttons and the Saved description; source descriptions show only when they differ from the saved one — 2026-12-10
+- Edit mode hides the Consumed and Delete buttons and all description panels; Copy TMDB beside Clear fetches TMDB's description on click (`/me/tmdb-description`) — 2026-12-10
 - Bulb ring draws above the board's content, so cards stay out of their own compositor layer (they vanished mid-chase on Android Chrome) — 2026-12-10
 - Show → Content rename for code covering TV and movies: `AddContent`, `lib/server/content/details.ts`, `TmdbContent`, `ContentDetails`, add-form field `query` — 2026-12-10
 - `/dev/ui` previews every component prop (Panel `above`, Billboard `cover`, Loading `delay`, GroupIcon `size`, Bulbs `animated={false}`, …); unused `app.css` colours removed — 2026-12-10

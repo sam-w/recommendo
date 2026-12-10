@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
+  import { page } from "$app/state";
   import type { ContentKind } from "#lib/content.ts";
+  import { listHref } from "#lib/list-view.ts";
   import type { GodTierItem, SaveFailure } from "#lib/server/recommendations.ts";
   import type { ContentLookup } from "#lib/server/tmdb/lookup.ts";
   import {
@@ -16,7 +18,7 @@
   } from "#lib/ui/index.ts";
   import FilmIcon from "#lib/ui/FilmIcon.svelte";
   import TvIcon from "#lib/ui/TvIcon.svelte";
-  import DescriptionInput, { sourceChoice } from "./DescriptionInput.svelte";
+  import DescriptionInput from "./DescriptionInput.svelte";
   import NotSaved from "./NotSaved.svelte";
   import RatingPicker from "./RatingPicker.svelte";
 
@@ -42,6 +44,15 @@
   let unmatchedKind = $state(untrack(() => showingKind));
   let failed = $state<SaveFailure>();
   const choice = $derived(lookup.choices[chosen]);
+  const overviews = $derived(choice?.details.overviewChoices ?? []);
+  // Starts as the preferred source's text, and starts again when another title is picked.
+  let description = $derived(overviews[0]?.text ?? "");
+  const tmdbText = $derived(overviews.find((overview) => overview.from === "tmdb")?.text ?? null);
+  const pageChoices = $derived(
+    overviews
+      .filter((overview) => overview.from === "page")
+      .map(({ text }) => ({ label: "From the linked page", text })),
+  );
 </script>
 
 {#snippet kindIcon(kind: ContentKind)}
@@ -108,9 +119,21 @@
         </div>
 
         <DescriptionInput
-          value={content.overviewChoices[0]?.text ?? ""}
-          choices={content.overviewChoices.map(sourceChoice)}
-        />
+          bind:value={() => description, (value) => (description = value)}
+          choices={pageChoices}
+        >
+          {#snippet actions()}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={tmdbText === null}
+              onclick={() => (description = tmdbText ?? description)}
+            >
+              Copy TMDB
+            </Button>
+          {/snippet}
+        </DescriptionInput>
 
         <Field label="Note"><Textarea name="note" rows={3} /></Field>
 
@@ -129,7 +152,12 @@
         {#if failed}
           <NotSaved {failed} {showingRecommended} {showingKind} addingConsumed={consumed} />
         {/if}
-        <div><Button size="lg">Add to my list</Button></div>
+        <div class="flex gap-2">
+          <Button size="lg">Add to my list</Button>
+          <!-- Navigating clears the page's form result, closing this form and emptying the search. -->
+          <Button href={listHref(page.url, { edit: null })} size="lg" variant="ghost">Cancel</Button
+          >
+        </div>
       </form>
     {/key}
   {/if}

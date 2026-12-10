@@ -1,11 +1,5 @@
 <script lang="ts" module>
-  import type { MergedContent } from "#lib/server/tmdb/merge.ts";
-
   export type Choice = { label: string; text: string };
-
-  export function sourceChoice({ from, text }: MergedContent["overviewChoices"][number]): Choice {
-    return { label: from === "page" ? "From the linked page" : "From TMDB", text };
-  }
 </script>
 
 <script lang="ts">
@@ -14,9 +8,16 @@
 
   let {
     value = $bindable(),
-    choices,
+    choices = [],
     children,
-  }: { value: string; choices: Choice[]; children?: Snippet } = $props();
+    actions,
+  }: {
+    value: string;
+    choices?: Choice[];
+    children?: Snippet;
+    /** More buttons beside Clear. */
+    actions?: Snippet;
+  } = $props();
 </script>
 
 <fieldset class="flex flex-col gap-3">
@@ -32,7 +33,8 @@
   {/each}
   {@render children?.()}
   <Textarea name="description" rows={4} aria-label="Description" bind:value />
-  <div>
+  <div class="flex gap-2">
     <Button type="button" size="sm" variant="ghost" onclick={() => (value = "")}>Clear</Button>
+    {@render actions?.()}
   </div>
 </fieldset>

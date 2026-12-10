@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { UnfurlResult } from "../unfurl/unfurl";
 import type { TmdbContent } from "./client";
 import type { TmdbContentLookup } from "./resolve";
-import { lookUpDescriptions, lookUpContent } from "./lookup";
+import { lookUpContent, lookUpTmdbDescription } from "./lookup";
 
 const silo: TmdbContent = {
   kind: "tv",
@@ -151,98 +151,33 @@ describe("lookUpContent", () => {
   });
 });
 
-/** Knows only Silo on TMDB; records the links it unfurls. */
-function descriptionDeps(page: UnfurlResult = { ok: false, error: "fetch_failed" }) {
-  const requested: string[] = [];
-  const tmdb: TmdbContentLookup = {
-    search: async () => [],
-    getContent: async (kind, id) => (kind === "tv" && id === silo.tmdbId ? silo : undefined),
-    findByImdbId: async () => undefined,
+describe("lookUpTmdbDescription", () => {
+  /** Knows only Silo, as a series. */
+  const tmdb = {
+    getContent: async (kind: string, id: number) =>
+      kind === "tv" && id === silo.tmdbId ? silo : undefined,
   };
-  const unfurl = async (url: string) => {
-    requested.push(url);
-    return page;
-  };
-  return { lookupDeps: { tmdb, unfurl }, requested };
-}
 
-describe("lookUpDescriptions", () => {
-  const appleTvUrl = "https://tv.apple.com/au/show/silo/umc.cmc.3yksgc857px0k0rqe5zd4jice";
-
-  it("offers a primary source's page description first, then TMDB's", async () => {
-    const { lookupDeps } = descriptionDeps(appleTvPage);
-
-    expect(
-      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: 125988 }, lookupDeps),
-    ).toEqual({
+  it("gives TMDB's description", async () => {
+    expect(await lookUpTmdbDescription("tv", 125988, tmdb)).toEqual({
       ok: true,
-      choices: [
-        { from: "page", text: "Watch Silo on Apple TV." },
-        {
-          from: "tmdb",
-          text: "In a ruined and toxic future, thousands live in a giant silo deep underground.",
-        },
-      ],
-    });
-  });
-
-  it("offers TMDB's description when the title has no link", async () => {
-    const { lookupDeps, requested } = descriptionDeps();
-
-    expect(await lookUpDescriptions({ url: null, kind: "tv", tmdbId: 125988 }, lookupDeps)).toEqual(
-      {
-        ok: true,
-        choices: [
-          {
-            from: "tmdb",
-            text: "In a ruined and toxic future, thousands live in a giant silo deep underground.",
-          },
-        ],
-      },
-    );
-    expect(requested).toEqual([]);
-  });
-
-  it("offers the page's description when the title has no TMDB id", async () => {
-    const { lookupDeps } = descriptionDeps(appleTvPage);
-
-    expect(
-      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: null }, lookupDeps),
-    ).toEqual({
-      ok: true,
-      choices: [{ from: "page", text: "Watch Silo on Apple TV." }],
+      text: "In a ruined and toxic future, thousands live in a giant silo deep underground.",
     });
   });
 
   it("asks TMDB for the item's own kind", async () => {
-    const { lookupDeps } = descriptionDeps();
-
     // Silo's id as a movie is some other title, which this TMDB doesn't know.
-    expect(
-      await lookUpDescriptions({ url: null, kind: "movie", tmdbId: 125988 }, lookupDeps),
-    ).toEqual({ ok: true, choices: [] });
-  });
-
-  it("offers nothing when neither source has the title", async () => {
-    const { lookupDeps } = descriptionDeps();
-
-    expect(
-      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: 999 }, lookupDeps),
-    ).toEqual({
-      ok: true,
-      choices: [],
-    });
+    expect(await lookUpTmdbDescription("movie", 125988, tmdb)).toEqual({ ok: true, text: null });
   });
 
   it("reports TMDB failures", async () => {
-    const { lookupDeps } = descriptionDeps(appleTvPage);
-    lookupDeps.tmdb.getContent = async () => {
-      throw new Error("TMDB is down");
+    const down = {
+      getContent: async () => {
+        throw new Error("TMDB is down");
+      },
     };
 
-    expect(
-      await lookUpDescriptions({ url: appleTvUrl, kind: "tv", tmdbId: 125988 }, lookupDeps),
-    ).toEqual({
+    expect(await lookUpTmdbDescription("tv", 125988, down)).toEqual({
       ok: false,
       error: "tmdb_unavailable",
     });
