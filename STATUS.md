@@ -6,7 +6,7 @@
 
 <!-- One line per active session: - <what> — branch `<branch>` — started YYYY-MM-DD -->
 
-- Refactor for readability: shared helpers, split `recommendations.ts`, `list-view.ts` and `RecommendationList.svelte` — branch `main` — started 2026-12-10
+_Nothing in progress._
 
 ## Next
 
@@ -20,8 +20,8 @@
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- `/dev/ui` previews every component prop (Panel `above`, Billboard `cover`, Loading `delay`, GroupIcon `size`, Bulbs `animated={false}`, …); unused `app.css` colours removed — 2026-12-10
+- Readability refactor: shared server helpers, validation in `recommendation-input.ts`, live clients in `server/live.ts`, `list-view.ts` split into `grouping.ts` and `streaming.ts`, `RecommendationCard` and `GroupHeading` out of `RecommendationList` — 2026-12-10
 - Optional star ratings on Recommended, at most 5 God-tier per kind with a swap, and Group by Rating (`lib/rating.ts`, `routes/me/RatingPicker`) — 2026-12-09
 - A card's "Where to watch" link is now a ☞, named "All ways to watch, on TMDB" — 2026-12-09
 - Card action buttons line up: Edit, move and Delete share a top edge (`routes/me/ItemAction`) — 2026-12-09
-- Sad clown group icon (`assets/sad-clown.svg`) redrawn as a painted bust: tilted white face, drooping blue eyes, tiny green top hat, ruff and bow tie — 2026-12-09
-- Comedy content has a carved, tilted comedy theatre mask (`ui/ComedyIcon`) next to its title, labelled "Comedy" on hover, focus or tap (`ui/Tip`) — 2026-12-09

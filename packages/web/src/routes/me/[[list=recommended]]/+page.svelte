@@ -2,7 +2,7 @@
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import { online } from "svelte/reactivity/window";
-  import { listHref, myListPath, parseView } from "#lib/list-view.ts";
+  import { listHref, listName, myListPath, parseView } from "#lib/list-view.ts";
   import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
@@ -14,8 +14,6 @@
 
   let { data, form }: PageProps = $props();
 
-  const listName = (consumed: boolean) => (consumed ? "Recommended" : "To consume");
-  const KIND_NAMES = { tv: "TV", movie: "movies" } as const;
   const kind = $derived(parseView(page.url).kind);
   // A link to the other list, with the same sort and grouping.
   const otherList = $derived(
@@ -81,7 +79,7 @@
         {#if form.consumed === data.consumed && form.kind === kind}
           {list}
         {:else}
-          <a {href}>{list}{form.kind === kind ? "" : ` (${KIND_NAMES[form.kind]})`}</a>
+          <a {href}>{list}</a>
         {/if}.
       </Notice>
     {:else if form?.lookup}
@@ -108,7 +106,6 @@
     availability={data.availability}
     details={data.details}
     hiddenServices={data.hiddenServices}
-    empty={data.consumed ? "No recommendations yet." : "Nothing to consume yet."}
   >
     {#snippet title()}
       <Marquee>

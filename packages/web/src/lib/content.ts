@@ -25,6 +25,11 @@ export function contentKey(kind: ContentKind, tmdbId: number): string {
   return `${kind}:${tmdbId}`;
 }
 
+/** The key for an item's data about its title, or null without a TMDB match. */
+export function showKey(item: { kind: ContentKind; tmdbId: number | null }): string | null {
+  return item.tmdbId === null ? null : contentKey(item.kind, item.tmdbId);
+}
+
 /** The title's page on TMDB's website. */
 export function tmdbPageUrl(kind: ContentKind, tmdbId: number): string {
   return `https://www.themoviedb.org/${kind}/${tmdbId}`;

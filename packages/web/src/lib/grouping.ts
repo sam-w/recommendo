@@ -3,7 +3,13 @@
  * groups goes in the one most items could go in.
  */
 
-import type { Rating } from "./rating";
+import sadClown from "./assets/sad-clown.svg";
+import { showKey, type ContentKind } from "./content";
+import type { Grouping } from "./list-view";
+import { RATING_NAMES, RATINGS, type Rating } from "./rating";
+import type { ShowDetails } from "./server/shows/details";
+import type { Availability } from "./server/watch/availability";
+import { streamingOptions } from "./streaming";
 
 /**
  * A group an item could go in. `icon` is a logo for the group, e.g. its service's. Service and
@@ -32,6 +38,11 @@ export const BASIC_GENRES: ReadonlySet<string> = new Set([
   "Action",
   "Adventure",
 ]);
+
+/** Whether TMDB tags the content as Comedy, which earns its card a comedy mask. */
+export function isComedy(details: ShowDetails | null | undefined): boolean {
+  return details?.genres.includes("Comedy") ?? false;
+}
 
 /** The genres a show could be grouped by: its genres that aren't basic, or all of them if none. */
 export function genreCandidates(genres: string[]): string[] {
@@ -70,4 +81,118 @@ export function assignToLargest<T>(entries: { item: T; candidates: Candidate[] }
 /** Negative when `a` should be chosen over `b`: more entries, then earlier label. */
 function compare(a: Candidate, b: Candidate, counts: Map<string, number>): number {
   return (counts.get(b.key) ?? 0) - (counts.get(a.key) ?? 0) || a.label.localeCompare(b.label);
+}
+
+/** Data about each show, by `contentKey`. */
+export type ShowData = {
+  availability: Record<string, Availability | null>;
+  details: Record<string, ShowDetails | null>;
+};
+
+type Item = { kind: ContentKind; tmdbId: number | null; rating: Rating | null };
+
+/**
+ * Splits items into groups, keeping their order within each. A show that could go in several
+ * service or genre groups goes in just one (see `assignToLargest`). Groups for missing data come
+ * last.
+ */
+export function groupItems<T extends Item>(
+  items: T[],
+  grouping: Exclude<Grouping, "none">,
+  data: ShowData,
+): Group<T>[] {
+  const entries = items.map((item) => ({ item, candidates: candidatesFor(item, grouping, data) }));
+  return assignToLargest(entries).toSorted(
+    (a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label),
+  );
+}
+
+const NOT_STREAMING: Candidate = {
+  key: "not-streaming",
+  label: "Not streaming in Australia",
+  icon: sadClown,
+};
+const ONGOING: Candidate = { key: "status:ongoing", label: "Ongoing" };
+const ENDED: Candidate = { key: "status:ended", label: "Ended" };
+const CANCELLED: Candidate = { key: "status:cancelled", label: "Cancelled", icon: sadClown };
+
+const ratingGroup = (rating: Rating): Candidate => ({
+  key: `rating:${rating}`,
+  label: RATING_NAMES[rating],
+  rating,
+});
+const UNRATED: Candidate = { key: "unrated", label: "Unrated" };
+
+const UNKNOWN: Record<Exclude<Grouping, "none" | "rating">, Candidate> = {
+  service: { key: "unknown", label: "Where to watch unknown" },
+  genre: { key: "unknown", label: "Genre unknown" },
+  status: { key: "unknown", label: "Status unknown" },
+};
+
+// Status and rating groups have a fixed order; the rest are alphabetical, before the groups for
+// missing data. Ranks only need to differ within one grouping.
+const RANK: Record<string, number> = {
+  ...Object.fromEntries(RATINGS.map((rating, index) => [ratingGroup(rating).key, index])),
+  [UNRATED.key]: RATINGS.length,
+  [ONGOING.key]: 0,
+  [ENDED.key]: 1,
+  [CANCELLED.key]: 2,
+  [NOT_STREAMING.key]: 3,
+  unknown: 4,
+};
+
+function rank(key: string): number {
+  return RANK[key] ?? -1;
+}
+
+function candidatesFor(
+  item: Item,
+  grouping: Exclude<Grouping, "none">,
+  data: ShowData,
+): Candidate[] {
+  if (grouping === "rating") return [item.rating === null ? UNRATED : ratingGroup(item.rating)];
+  const unknown = [UNKNOWN[grouping]];
+  const key = showKey(item);
+  if (key === null) return unknown;
+
+  if (grouping === "service") {
+    const where = data.availability[key];
+    if (!where) return unknown;
+    const options = streamingOptions(where);
+    if (options.length === 0) return [NOT_STREAMING];
+    return options.map((option) => ({
+      key: `service:${option.serviceId}`,
+      label: option.name,
+      icon: option.logoUrl,
+      serviceId: option.serviceId,
+    }));
+  }
+
+  const details = data.details[key];
+  if (grouping === "genre") {
+    if (!details || details.genres.length === 0) return unknown;
+    return genreCandidates(details.genres).map((genre) => ({
+      key: `genre:${genre}`,
+      label: genre,
+    }));
+  }
+  const status = statusGroup(details?.status ?? null);
+  return status ? [status] : unknown;
+}
+
+/** TMDB's status values: https://developer.themoviedb.org/reference/tv-series-details */
+function statusGroup(status: string | null): Candidate | undefined {
+  switch (status) {
+    case "Returning Series":
+    case "In Production":
+    case "Planned":
+    case "Pilot":
+      return ONGOING;
+    case "Ended":
+      return ENDED;
+    case "Canceled":
+      return CANCELLED;
+    default:
+      return undefined;
+  }
 }

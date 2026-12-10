@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { listHref, publicListPath } from "#lib/list-view.ts";
+  import { listHref, listName, publicListPath } from "#lib/list-view.ts";
   import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Marquee } from "#lib/ui/index.ts";
@@ -26,7 +26,6 @@
   details={data.details}
   hiddenServices={data.hiddenServices}
   owner={handle}
-  empty={data.consumed ? "No recommendations yet." : "Nothing to consume yet."}
 >
   {#snippet title()}
     <!-- The caption hangs below, so the sign alone is centred on the bulb track. -->
@@ -38,7 +37,7 @@
       <p
         class="absolute top-full left-1/2 mt-2 -translate-x-1/2 text-xs font-semibold tracking-widest whitespace-nowrap text-brass-300 uppercase"
       >
-        {data.consumed ? "Recommended" : "To consume"}
+        {listName(data.consumed)}
       </p>
     </div>
   {/snippet}

@@ -77,3 +77,55 @@ export function roundedRectPath(
     "Z",
   ].join("");
 }
+
+/** CSS background values for one layer of light: one gradient per bulb. */
+export type LightLayer = { image: string; position: string; size: string };
+
+/**
+ * One radial gradient of `glowRadius` px per bulb, coloured by the custom property `stops` and
+ * centred on the bulb moved by `shift`. Each gradient is sized to its own square rather than the
+ * whole layer, so painting a tile draws only the few that reach it.
+ */
+export function lightLayer(
+  bulbs: Bulb[],
+  glowRadius: number,
+  stops: string,
+  shift: (bulb: Bulb) => Bulb,
+): LightLayer {
+  const gradient = `radial-gradient(circle ${glowRadius}px var(--interp,), var(${stops}))`;
+  return {
+    image: bulbs.map(() => gradient).join(", ") || "none",
+    position: bulbs
+      .map(shift)
+      .map(({ x, y }) => `${x - glowRadius}px ${y - glowRadius}px`)
+      .join(", "),
+    size: `${glowRadius * 2}px ${glowRadius * 2}px`,
+  };
+}
+
+/**
+ * A CSS mask image for a layer of `width` × `height` px holding a channel `channelWidth` px wide,
+ * whose outer edge sits `outset` px in from the layer's edges. Its outer and inner corners are
+ * rounded to `outerRadius` and `innerRadius`. It shows the channel, or with `outside` everything
+ * but it.
+ */
+export function channelMask(mask: {
+  width: number;
+  height: number;
+  outset: number;
+  channelWidth: number;
+  outerRadius: number;
+  innerRadius: number;
+  outside?: boolean;
+}): string {
+  const { width, height, outset, channelWidth } = mask;
+  const inset = (offset: number, r: number) =>
+    roundedRectPath(offset, offset, width - 2 * offset, height - 2 * offset, r);
+  const path = [
+    mask.outside ? `M0 0H${width}V${height}H0Z` : "",
+    inset(outset, mask.outerRadius),
+    inset(outset + channelWidth, mask.innerRadius),
+  ].join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><path fill-rule="evenodd" d="${path}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}

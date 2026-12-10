@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { bulbPositions, outward, pullCorners, randomWait, roundedRectPath } from "./bulbs.ts";
+import {
+  bulbPositions,
+  channelMask,
+  lightLayer,
+  outward,
+  pullCorners,
+  randomWait,
+  roundedRectPath,
+} from "./bulbs.ts";
 
 describe("bulbPositions", () => {
   it("puts one bulb on each corner and spaces the rest evenly, clockwise", () => {
@@ -75,5 +83,50 @@ describe("pullCorners", () => {
       { x: 50, y: 50 },
       { x: 3, y: 47 },
     ]);
+  });
+});
+
+describe("lightLayer", () => {
+  it("places one gradient per bulb, each sized to its glow and centred on the shifted bulb", () => {
+    const bulbs = [
+      { x: 0, y: 0 },
+      { x: 40, y: 10 },
+    ];
+    const layer = lightLayer(bulbs, 20, "--spill", ({ x, y }) => ({ x: x + 5, y: y + 5 }));
+
+    const gradient = "radial-gradient(circle 20px var(--interp,), var(--spill))";
+    expect(layer).toEqual({
+      image: `${gradient}, ${gradient}`,
+      // Bulb plus 5 px shift, less the 20 px radius.
+      position: "-15px -15px, 25px -5px",
+      size: "40px 40px",
+    });
+  });
+
+  it("paints nothing without bulbs", () => {
+    expect(lightLayer([], 20, "--spill", (bulb) => bulb).image).toBe("none");
+  });
+});
+
+/** The SVG inside a data-URL mask image. */
+const decode = (mask: string) =>
+  decodeURIComponent(mask.slice('url("data:image/svg+xml,'.length, -'")'.length));
+
+describe("channelMask", () => {
+  const channel = { width: 100, height: 60, outset: 10, channelWidth: 8 };
+
+  it("cuts the channel between its outer and inner edges", () => {
+    const svg = decode(channelMask({ ...channel, outerRadius: 6, innerRadius: 4 }));
+
+    expect(svg).toContain('width="100" height="60"');
+    expect(svg).toContain(
+      `d="${roundedRectPath(10, 10, 80, 40, 6)}${roundedRectPath(18, 18, 64, 24, 4)}"`,
+    );
+  });
+
+  it("covers everything but the channel when outside", () => {
+    const svg = decode(channelMask({ ...channel, outerRadius: 6, innerRadius: 4, outside: true }));
+
+    expect(svg).toContain('d="M0 0H100V60H0Z');
   });
 });

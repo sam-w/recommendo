@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { DEFAULT_KIND, type ContentKind } from "#lib/content.ts";
-  import { listHref, myListPath } from "#lib/list-view.ts";
+  import { listHref, listName, myListPath } from "#lib/list-view.ts";
   import { GOD_TIER_LIMIT } from "#lib/rating.ts";
   import type { FieldError, FieldErrors } from "#lib/server/recommendation-input.ts";
   import type { SaveFailure } from "#lib/server/recommendations.ts";
@@ -63,12 +63,12 @@
     {#if failed.existingConsumed && !addingConsumed}
       Memory like a goldfish? You already consumed this and recommended it: <a {href}>see it</a>.
     {:else}
-      Already on your {failed.existingConsumed ? "Recommended" : "To consume"} list:
+      Already on your {listName(failed.existingConsumed)} list:
       <a {href}>see it{here ? " below" : ""}</a>.
     {/if}
   {:else if failed.reason === "god_tier_full"}
     Not saved: you already have {GOD_TIER_LIMIT} God-tier
-    {failed.kind === "movie" ? "movies" : "TV shows"}. Pick one to drop to Close to Perfection.
+    {failed.kind === "movie" ? "movies" : "TV shows"}. Pick one to drop down a level.
   {:else if failed.reason === "invalid"}
     Not saved: {explain(failed.errors)}.
   {:else}

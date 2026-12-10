@@ -8,9 +8,7 @@
   --default-font-family: var(--font-serif);
 
   --color-night-950: #080607;
-  --color-night-900: #0e0a0b;
   --color-night-800: #171112;
-  --color-night-700: #231a1b;
 
   --color-burgundy-950: #240610;
   --color-burgundy-900: #3f0b19;
@@ -38,12 +36,10 @@
   --color-wood-800: #3d2513;
   --color-wood-700: #54331a;
   --color-wood-600: #6e4424;
-  --color-wood-500: #8b5a33;
 
   --color-parchment-50: #fdf8ec;
   --color-parchment-100: #f6ebd0;
   --color-parchment-200: #ebd8ad;
-  --color-parchment-300: #d9bd84;
 
   --color-ink: #2a1a12;
 

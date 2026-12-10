@@ -10,11 +10,11 @@
 <script lang="ts">
   import {
     bulbPositions,
+    channelMask,
+    lightLayer,
     outward,
     pullCorners,
     randomWait,
-    roundedRectPath,
-    type Bulb,
   } from "./bulbs.ts";
 
   let {
@@ -85,30 +85,6 @@
     return () => clearTimeout(timer);
   });
 
-  type LightLayer = { image: string; position: string; size: string };
-
-  /**
-   * One radial gradient of `glowRadius` px per bulb in a half of the chase, centred on the bulb moved
-   * by `shift`. Each gradient is sized to its own square rather than the whole layer, so painting
-   * a tile draws only the few that reach it.
-   */
-  function lightLayer(
-    half: Bulb[],
-    glowRadius: number,
-    stops: string,
-    shift: (bulb: Bulb) => Bulb,
-  ): LightLayer {
-    const gradient = `radial-gradient(circle ${glowRadius}px var(--interp,), var(${stops}))`;
-    return {
-      image: half.map(() => gradient).join(", ") || "none",
-      position: half
-        .map(shift)
-        .map(({ x, y }) => `${x - glowRadius}px ${y - glowRadius}px`)
-        .join(", "),
-      size: `${glowRadius * 2}px ${glowRadius * 2}px`,
-    };
-  }
-
   const spillRadius = $derived(Math.round(spacing * 1.9));
   // How far the spill layers reach past the host box, so light from bulbs near its edge fades out
   // over the backdrop instead of stopping at the box's square bounds.
@@ -135,33 +111,29 @@
     ),
   );
 
-  /**
-   * A mask for a layer of `layerWidth` × `layerHeight` px whose channel's outer edge sits `outset`
-   * px in from the layer's edges. It shows the channel, or with `outside` everything but it.
-   */
-  function channelMask(layerWidth: number, layerHeight: number, outset: number, outside = false) {
-    const edge = (offset: number, r: number) =>
-      roundedRectPath(offset, offset, layerWidth - 2 * offset, layerHeight - 2 * offset, r);
-    const path = [
-      outside ? `M0 0H${layerWidth}V${layerHeight}H0Z` : "",
-      edge(outset, outerRadius),
-      edge(outset + channelWidth, INNER_RADIUS),
-    ].join("");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${layerWidth}" height="${layerHeight}"><path fill-rule="evenodd" d="${path}"/></svg>`;
-    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-  }
-
   // The mirror's backing fills the channel, which overhangs the bulb centres by half its width.
-  const mirrorMask = $derived(channelMask(width + channelWidth, height + channelWidth, 0));
+  const mirrorMask = $derived(
+    channelMask({
+      width: width + channelWidth,
+      height: height + channelWidth,
+      outset: 0,
+      channelWidth,
+      outerRadius,
+      innerRadius: INNER_RADIUS,
+    }),
+  );
 
   // A mirror reflects rather than scatters, so the spill skips the channel.
   const spillMask = $derived(
-    channelMask(
-      width + 2 * (inset + bloom),
-      height + 2 * (inset + bloom),
-      bloom + inset - channelWidth / 2,
-      true,
-    ),
+    channelMask({
+      width: width + 2 * (inset + bloom),
+      height: height + 2 * (inset + bloom),
+      outset: bloom + inset - channelWidth / 2,
+      channelWidth,
+      outerRadius,
+      innerRadius: INNER_RADIUS,
+      outside: true,
+    }),
   );
 </script>
 

@@ -19,11 +19,15 @@
     Tip,
   } from "#lib/ui/index.ts";
 
+  import Bulbs from "#lib/ui/Bulbs.svelte";
   import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
+  import GroupIcon from "#lib/ui/GroupIcon.svelte";
   import { RATING_NAMES, RATINGS } from "#lib/rating.ts";
   import FilmIcon from "#lib/ui/FilmIcon.svelte";
   import TvIcon from "#lib/ui/TvIcon.svelte";
   import sadClown from "#lib/assets/sad-clown.svg";
+
+  const NETFLIX_LOGO = "https://image.tmdb.org/t/p/w92/rK1KljqmbvO9HQa1PBFLILWah72.png";
 
   let picked = $state("one");
   let consumed = $state(false);
@@ -128,12 +132,20 @@
   {/each}
 </div>
 
+{@render section("GroupIcon sizes")}
+<div class="flex flex-wrap items-center gap-4 text-brass-200">
+  <GroupIcon src={NETFLIX_LOGO} />
+  <GroupIcon src={NETFLIX_LOGO} size="2.5em" />
+  <GroupIcon src={sadClown} size="2.5em" />
+</div>
+
 {@render section("Notice and Loading")}
 <div class="flex flex-col gap-3">
   <Notice>Recommend-o is consulting the spirits.</Notice>
   <Notice tone="success">Added Severance.</Notice>
   <Notice tone="error">Lookup failed: no matching content.</Notice>
   <Loading>Fetching where to watch…</Loading>
+  <Loading delay={1500}>Shown only after 1.5s, so quick loads don't flash…</Loading>
 </div>
 
 {@render section("Panel and form fields")}
@@ -158,14 +170,24 @@
   </form>
 </Panel>
 
+{@render section("Panel without a heading, with content above")}
+<Panel>
+  {#snippet above()}
+    <p class="mb-5 border-b border-brass-700/40 pb-4 text-sm">Above the panel's content</p>
+  {/snippet}
+  <p>A panel's content with no heading.</p>
+</Panel>
+
 {@render section("Badge and Poster")}
 <div class="flex flex-wrap items-end gap-6">
   <div class="flex flex-wrap gap-2">
     <Badge tone="free" href="#sbs">SBS On Demand</Badge>
     <Badge tone="subscription" href="#netflix">Netflix</Badge>
     <Badge>Drama</Badge>
+    <Badge href="#plain">Plain, as a link</Badge>
   </div>
   <Poster src={null} />
+  <Poster src="https://image.tmdb.org/t/p/w342/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg" />
 </div>
 
 {@render section("RatingStars")}
@@ -218,3 +240,25 @@
     </Card>
   </div>
 </Billboard>
+
+{@render section("Billboard without a title, with a cover")}
+<Billboard class="group mx-auto max-w-md">
+  {#snippet cover()}
+    <a href="#cover" class="absolute inset-0 z-20 rounded-[inherit]">
+      <span class="sr-only">The whole board is a link</span>
+    </a>
+  {/snippet}
+  <Card class="text-center">The whole board is a link.</Card>
+</Billboard>
+
+{@render section("Bulbs: chasing, and still")}
+<div class="flex flex-wrap gap-10">
+  {#each [true, false] as animated (animated)}
+    <div
+      class="relative grid h-28 w-56 place-items-center rounded-[18px] bg-wood-800 text-brass-200"
+    >
+      <Bulbs inset={14} radius={18} cornerPull={2} {animated} />
+      {animated ? "animated" : "animated={false}"}
+    </div>
+  {/each}
+</div>
