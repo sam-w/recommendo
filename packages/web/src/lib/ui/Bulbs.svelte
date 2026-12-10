@@ -431,14 +431,24 @@
       0 0 calc(var(--size) * 1.2) calc(var(--size) * 0.2) rgb(255 170 70 / 0.35);
   }
 
+  /* The whole ring sits above the host's content. Below the animated layers, the content would be
+     lifted onto a compositor layer of its own (Chrome's "overlap"), and Android Chrome drops parts
+     of it mid-chase. The z-index goes on each part, not on .bulbs, so .bulbs makes no stacking
+     context and the spill still blends with the content. */
+  .mirror,
+  .lips,
+  .bulb,
+  .glow,
+  .spill {
+    z-index: 1;
+  }
+
   /* Light thrown onto everything around. color-dodge scales what is beneath rather than adding
-     to it, as light does to a surface: dark grain stays dark and pale wood glows. Above the
-     host's content (z-index 1) so it falls on that too, and past the host's edges onto the
-     backdrop. */
+     to it, as light does to a surface: dark grain stays dark and pale wood glows. It falls on the
+     host's content too, and past the host's edges onto the backdrop. */
   .spill {
     position: absolute;
     inset: calc((var(--inset) + var(--bloom)) * -1);
-    z-index: 1;
     mix-blend-mode: color-dodge;
     opacity: var(--bulb-dim);
     mask-size: 100% 100%;
