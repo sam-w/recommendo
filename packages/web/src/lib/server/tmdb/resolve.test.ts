@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ContentKind } from "../../content";
 import type { UnfurlResult } from "../unfurl/unfurl";
-import type { TmdbShow } from "./client";
-import { resolveShow, titleFromPage, titleFromSlug, type TmdbShowLookup } from "./resolve";
+import type { TmdbContent } from "./client";
+import { resolveContent, titleFromPage, titleFromSlug, type TmdbContentLookup } from "./resolve";
 
-const show = (tmdbId: number, name: string, kind: ContentKind = "tv"): TmdbShow => ({
+const tmdbContent = (tmdbId: number, name: string, kind: ContentKind = "tv"): TmdbContent => ({
   kind,
   tmdbId,
   name,
@@ -15,27 +15,27 @@ const show = (tmdbId: number, name: string, kind: ContentKind = "tv"): TmdbShow 
   tmdbUrl: `https://www.themoviedb.org/${kind}/${tmdbId}`,
 });
 
-/** A TMDB client that records calls; search returns one show named after the query. */
+/** A TMDB client that records calls; search returns one title named after the query. */
 function fakeDeps(
   pages: Record<string, UnfurlResult> = {},
-  overrides: Partial<TmdbShowLookup> = {},
+  overrides: Partial<TmdbContentLookup> = {},
 ) {
   const calls: string[] = [];
-  const tmdb: TmdbShowLookup = {
+  const tmdb: TmdbContentLookup = {
     search: async (query) => {
       calls.push(`search ${query}`);
-      return [show(1, query)];
+      return [tmdbContent(1, query)];
     },
-    getShow: async (kind, tmdbId) => {
-      calls.push(`getShow ${kind} ${tmdbId}`);
-      if (kind === "tv" && tmdbId === 95396) return show(95396, "Severance");
-      if (kind === "movie" && tmdbId === 438631) return show(438631, "Dune", "movie");
+    getContent: async (kind, tmdbId) => {
+      calls.push(`getContent ${kind} ${tmdbId}`);
+      if (kind === "tv" && tmdbId === 95396) return tmdbContent(95396, "Severance");
+      if (kind === "movie" && tmdbId === 438631) return tmdbContent(438631, "Dune", "movie");
       return undefined;
     },
     findByImdbId: async (imdbId) => {
       calls.push(`findByImdbId ${imdbId}`);
-      if (imdbId === "tt11280740") return show(95396, "Severance");
-      if (imdbId === "tt1160419") return show(438631, "Dune", "movie");
+      if (imdbId === "tt11280740") return tmdbContent(95396, "Severance");
+      if (imdbId === "tt1160419") return tmdbContent(438631, "Dune", "movie");
       return undefined;
     },
     ...overrides,
@@ -60,17 +60,17 @@ const page = (url: string, title: string | null): UnfurlResult => ({
   },
 });
 
-describe("resolveShow", () => {
+describe("resolveContent", () => {
   it("searches typed text as-is", async () => {
     const { deps, calls } = fakeDeps();
 
-    expect(await resolveShow("  slow horses ", deps)).toEqual({
+    expect(await resolveContent("  slow horses ", deps)).toEqual({
       ok: true,
       source: "text",
       query: "slow horses",
       page: null,
       primarySource: null,
-      candidates: [show(1, "slow horses")],
+      candidates: [tmdbContent(1, "slow horses")],
     });
     expect(calls).toEqual(["search slow horses"]);
   });
@@ -79,30 +79,30 @@ describe("resolveShow", () => {
     const { deps, calls } = fakeDeps();
 
     expect(
-      await resolveShow("https://www.themoviedb.org/tv/95396-severance?language=en", deps),
+      await resolveContent("https://www.themoviedb.org/tv/95396-severance?language=en", deps),
     ).toEqual({
       ok: true,
       source: "tmdb_link",
       query: "95396",
       page: null,
       primarySource: null,
-      candidates: [show(95396, "Severance")],
+      candidates: [tmdbContent(95396, "Severance")],
     });
-    expect(calls).toEqual(["getShow tv 95396"]);
+    expect(calls).toEqual(["getContent tv 95396"]);
   });
 
   it("looks up a TMDB movie link by id", async () => {
     const { deps, calls } = fakeDeps();
 
-    expect(await resolveShow("https://www.themoviedb.org/movie/438631-dune", deps)).toEqual({
+    expect(await resolveContent("https://www.themoviedb.org/movie/438631-dune", deps)).toEqual({
       ok: true,
       source: "tmdb_link",
       query: "438631",
       page: null,
       primarySource: null,
-      candidates: [show(438631, "Dune", "movie")],
+      candidates: [tmdbContent(438631, "Dune", "movie")],
     });
-    expect(calls).toEqual(["getShow movie 438631"]);
+    expect(calls).toEqual(["getContent movie 438631"]);
   });
 
   it.each([
@@ -112,13 +112,13 @@ describe("resolveShow", () => {
   ])("looks up IMDb link %s by IMDb id", async (url) => {
     const { deps, calls } = fakeDeps();
 
-    expect(await resolveShow(url, deps)).toEqual({
+    expect(await resolveContent(url, deps)).toEqual({
       ok: true,
       source: "imdb_link",
       query: "tt11280740",
       page: null,
       primarySource: null,
-      candidates: [show(95396, "Severance")],
+      candidates: [tmdbContent(95396, "Severance")],
     });
     expect(calls).toEqual(["findByImdbId tt11280740"]);
   });
@@ -126,20 +126,20 @@ describe("resolveShow", () => {
   it("looks up a movie's IMDb link", async () => {
     const { deps } = fakeDeps();
 
-    expect(await resolveShow("https://www.imdb.com/title/tt1160419/", deps)).toEqual({
+    expect(await resolveContent("https://www.imdb.com/title/tt1160419/", deps)).toEqual({
       ok: true,
       source: "imdb_link",
       query: "tt1160419",
       page: null,
       primarySource: null,
-      candidates: [show(438631, "Dune", "movie")],
+      candidates: [tmdbContent(438631, "Dune", "movie")],
     });
   });
 
   it("returns no candidates for an IMDb id TMDB doesn't know", async () => {
     const { deps } = fakeDeps();
 
-    expect(await resolveShow("https://www.imdb.com/title/tt0000001/", deps)).toEqual({
+    expect(await resolveContent("https://www.imdb.com/title/tt0000001/", deps)).toEqual({
       ok: true,
       source: "imdb_link",
       query: "tt0000001",
@@ -157,7 +157,7 @@ describe("resolveShow", () => {
       ),
     });
 
-    expect(await resolveShow("https://www.netflix.com/title/80057281", deps)).toEqual({
+    expect(await resolveContent("https://www.netflix.com/title/80057281", deps)).toEqual({
       ok: true,
       source: "page_title",
       query: "Stranger Things",
@@ -171,7 +171,7 @@ describe("resolveShow", () => {
         type: null,
       },
       primarySource: { id: "netflix", name: "Netflix" },
-      candidates: [show(1, "Stranger Things")],
+      candidates: [tmdbContent(1, "Stranger Things")],
     });
     expect(calls).toEqual([
       "unfurl https://www.netflix.com/title/80057281",
@@ -182,13 +182,13 @@ describe("resolveShow", () => {
   it("falls back to the URL slug when the page can't be read", async () => {
     const { deps, calls } = fakeDeps();
 
-    expect(await resolveShow("https://trakt.tv/shows/the-bear", deps)).toEqual({
+    expect(await resolveContent("https://trakt.tv/shows/the-bear", deps)).toEqual({
       ok: true,
       source: "url_slug",
       query: "the bear",
       page: null,
       primarySource: null,
-      candidates: [show(1, "the bear")],
+      candidates: [tmdbContent(1, "the bear")],
     });
     expect(calls).toEqual(["unfurl https://trakt.tv/shows/the-bear", "search the bear"]);
   });
@@ -196,7 +196,7 @@ describe("resolveShow", () => {
   it("gives up on an unreadable link with no usable slug", async () => {
     const { deps } = fakeDeps();
 
-    expect(await resolveShow("https://tv.example/watch/12345", deps)).toEqual({
+    expect(await resolveContent("https://tv.example/watch/12345", deps)).toEqual({
       ok: false,
       error: "unreadable_link",
     });
@@ -212,13 +212,16 @@ describe("resolveShow", () => {
       },
     );
 
-    expect(await resolveShow("severance", deps)).toEqual({ ok: false, error: "tmdb_unavailable" });
+    expect(await resolveContent("severance", deps)).toEqual({
+      ok: false,
+      error: "tmdb_unavailable",
+    });
   });
 
   it("rejects empty input", async () => {
     const { deps, calls } = fakeDeps();
 
-    expect(await resolveShow("   ", deps)).toEqual({ ok: false, error: "empty" });
+    expect(await resolveContent("   ", deps)).toEqual({ ok: false, error: "empty" });
     expect(calls).toEqual([]);
   });
 });

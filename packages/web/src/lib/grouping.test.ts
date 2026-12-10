@@ -7,7 +7,7 @@ import {
   isComedy,
   type Candidate,
   type Group,
-  type ShowData,
+  type ContentData,
 } from "./grouping";
 import { withoutServices } from "./streaming";
 import { ids, item, option, type TestItem } from "./testing";
@@ -28,7 +28,7 @@ const summary = (groups: Group<string>[]) =>
   groups.map((group) => `${group.label}: ${group.items.join(", ")}`);
 
 describe("genreCandidates", () => {
-  it("drops basic genres when the show has others", () => {
+  it("drops basic genres when the title has others", () => {
     expect(genreCandidates(["Drama", "Sci-Fi & Fantasy"])).toEqual(["Sci-Fi & Fantasy"]);
     expect(genreCandidates(["Animation", "Reality", "Mystery"])).toEqual(["Mystery"]);
   });
@@ -142,10 +142,10 @@ const listed = (groups: { key: string; label: string; items: TestItem[] }[]) =>
 
 const status = (value: string) => ({ genres: [], status: value });
 
-const noData: ShowData = { availability: {}, details: {} };
+const noData: ContentData = { availability: {}, details: {} };
 
 describe("groupItems", () => {
-  it("puts each show in one service group, free or subscription, the one most shows share", () => {
+  it("puts each title in one service group, free or subscription, the one most titles share", () => {
     const items = [
       item("chernobyl", 1),
       item("silo", 2),
@@ -153,7 +153,7 @@ describe("groupItems", () => {
       item("final-space", 4),
       item("x", 5),
     ];
-    const data: ShowData = {
+    const data: ContentData = {
       availability: {
         "tv:1": {
           free: [option("abc-iview", "ABC iview")],
@@ -172,7 +172,7 @@ describe("groupItems", () => {
       details: {},
     };
 
-    // ABC iview and Netflix have two shows each, so chernobyl, on both, goes to ABC iview by name.
+    // ABC iview and Netflix have two titles each, so chernobyl, on both, goes to ABC iview by name.
     expect(listed(groupItems(items, "service", data))).toEqual([
       "ABC iview: chernobyl, bluey",
       "Netflix: silo",
@@ -211,7 +211,7 @@ describe("groupItems", () => {
 
   it("gives service groups the service's logo, and not streaming the sad clown", () => {
     const items = [item("chernobyl", 1), item("final-space", 2)];
-    const data: ShowData = {
+    const data: ContentData = {
       availability: {
         "tv:1": {
           free: [],
@@ -231,7 +231,7 @@ describe("groupItems", () => {
 
   it("gives the cancelled group the sad clown, and other status groups none", () => {
     const items = [item("firefly", 1), item("silo", 2)];
-    const data: ShowData = {
+    const data: ContentData = {
       availability: {},
       details: { "tv:1": status("Canceled"), "tv:2": status("Returning Series") },
     };
@@ -242,7 +242,7 @@ describe("groupItems", () => {
     ]);
   });
 
-  it("puts each show in one genre group, leaving out basic genres when it has others", () => {
+  it("puts each title in one genre group, leaving out basic genres when it has others", () => {
     const items = [
       item("ldr", 1),
       item("final-space", 2),
@@ -250,7 +250,7 @@ describe("groupItems", () => {
       item("no-genres", 4),
       item("x", 5),
     ];
-    const data: ShowData = {
+    const data: ContentData = {
       availability: {},
       details: {
         "tv:1": { genres: ["Animation", "Sci-Fi & Fantasy", "Comedy"], status: "Returning Series" },
@@ -278,7 +278,7 @@ describe("groupItems", () => {
       item("odd-status", 7),
       item("no-data", 8),
     ];
-    const data: ShowData = {
+    const data: ContentData = {
       availability: {},
       details: {
         "tv:1": status("Canceled"),
@@ -310,7 +310,7 @@ describe("groupItems", () => {
 
   it("keeps a series and a movie with the same TMDB id apart", () => {
     const items = [item("chernobyl", 1), item("the-movie", 1, null, "movie")];
-    const data: ShowData = {
+    const data: ContentData = {
       availability: {
         "tv:1": { free: [], subscription: [option("binge", "Binge")], tmdbLink: null },
         "movie:1": { free: [], subscription: [option("netflix", "Netflix")], tmdbLink: null },

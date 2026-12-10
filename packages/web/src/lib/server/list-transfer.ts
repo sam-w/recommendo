@@ -22,7 +22,7 @@ const VERSION = 3;
 const READABLE_VERSIONS: unknown[] = [1, 2, VERSION];
 const MAX_ITEMS = 5000;
 
-/** One show as exported. Dates are ISO 8601; `consumedAt` null means it's on To consume. */
+/** One item as exported. Dates are ISO 8601; `consumedAt` null means it's on To consume. */
 export type ExportedItem = {
   title: string;
   note: string | null;
@@ -75,7 +75,7 @@ export async function exportLists(ctx: DataContext, userId: string): Promise<Lis
 }
 
 /**
- * Merges an export into the user's lists. A show already on them (same kind and TMDB id, or same
+ * Merges an export into the user's lists. An item already on them (same kind and TMDB id, or same
  * title when neither has one) takes the file's version; the rest are added; nothing is deleted. The
  * whole file is checked before anything is written, including that the merged lists keep within
  * the God-tier limit, and written in one batch.
@@ -197,7 +197,7 @@ function parseItem(raw: unknown, version1: boolean): ParsedItem | undefined {
   return { value: valid.value, consumedAt, rating: consumedAt ? rating : null, createdAt };
 }
 
-/** How an imported show is matched to one already on the user's lists. */
+/** How an imported item is matched to one already on the user's lists. */
 function matchKey(item: { kind: ContentKind; tmdbId: number | null; title: string }): string {
   return item.tmdbId === null ? `title:${item.title}` : `tmdb:${item.kind}:${item.tmdbId}`;
 }

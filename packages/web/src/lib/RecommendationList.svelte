@@ -15,7 +15,7 @@
   } from "#lib/list-view.ts";
   import RecommendationCard from "#lib/RecommendationCard.svelte";
   import type { Recommendation } from "#lib/server/recommendations.ts";
-  import type { ShowDetails } from "#lib/server/shows/details.ts";
+  import type { ContentDetails } from "#lib/server/content/details.ts";
   import type { Availability } from "#lib/server/watch/availability.ts";
   import { either, splitHidden, withoutServices } from "#lib/streaming.ts";
   import { Billboard, Card, Loading, Segmented } from "#lib/ui/index.ts";
@@ -32,10 +32,10 @@
   }: {
     /** TV and movies; the list shows the kind chosen in the URL. */
     items: Recommendation[];
-    /** Where each show streams, by `contentKey`. */
+    /** Where each title streams, by `contentKey`. */
     availability: Promise<Record<string, Availability | null>>;
-    /** Each show's genres and status, by `contentKey`. */
-    details: Promise<Record<string, ShowDetails | null>>;
+    /** Each title's genres and status, by `contentKey`. */
+    details: Promise<Record<string, ContentDetails | null>>;
     /** Services the viewer has hidden: their badges, groups and content only on them are left out. */
     hiddenServices: string[];
     /** The list owner's handle; leave it out on the viewer's own list. */
@@ -57,7 +57,7 @@
   const sorted = $derived(sortItems(ofKind, view.sort));
   const visibleAvailability = $derived.by(() => {
     const hidden = hiddenServices;
-    return availability.then((byShow) => withoutServices(byShow, hidden));
+    return availability.then((byContent) => withoutServices(byContent, hidden));
   });
   // Which items are only on hidden services needs their availability, so with anything hidden
   // the list waits for it rather than showing content that then disappears. If it fails, nothing
@@ -67,8 +67,8 @@
     const [all, hidden] = [sorted, hiddenServices];
     if (hidden.length === 0) return { items: all, hidden: null };
     return availability.then(
-      (byShow) => {
-        const split = splitHidden(all, byShow, hidden);
+      (byContent) => {
+        const split = splitHidden(all, byContent, hidden);
         return { items: split.visible, hidden: split.hidden.length > 0 ? split : null };
       },
       () => ({ items: all, hidden: null }),
@@ -86,8 +86,8 @@
     if (grouping === "none") return ungrouped(list);
     // Ratings are on the items, so there's nothing to wait for.
     if (grouping === "rating") return groupItems(list, grouping, { availability: {}, details: {} });
-    return Promise.all([visibleAvailability, details]).then(([byShow, detailsByShow]) =>
-      groupItems(list, grouping, { availability: byShow, details: detailsByShow }),
+    return Promise.all([visibleAvailability, details]).then(([byContent, detailsByContent]) =>
+      groupItems(list, grouping, { availability: byContent, details: detailsByContent }),
     );
   }
 

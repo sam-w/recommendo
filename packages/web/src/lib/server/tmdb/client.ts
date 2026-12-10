@@ -2,7 +2,7 @@ import { isContentKind, tmdbPageUrl, type ContentKind } from "../../content";
 import { isRecord } from "../parse";
 
 /** A TV series or a movie. */
-export type TmdbShow = {
+export type TmdbContent = {
   kind: ContentKind;
   tmdbId: number;
   name: string;
@@ -16,9 +16,9 @@ export type TmdbShow = {
 
 export type TmdbClient = {
   /** TV series and movies, best matches first in TMDB's order, at most `MAX_RESULTS`. */
-  search(query: string): Promise<TmdbShow[]>;
-  getShow(kind: ContentKind, tmdbId: number): Promise<TmdbShow | undefined>;
-  findByImdbId(imdbId: string): Promise<TmdbShow | undefined>;
+  search(query: string): Promise<TmdbContent[]>;
+  getContent(kind: ContentKind, tmdbId: number): Promise<TmdbContent | undefined>;
+  findByImdbId(imdbId: string): Promise<TmdbContent | undefined>;
   /** Where the title streams in `region` (e.g. "AU"); undefined if TMDB doesn't know it. */
   getWatchProviders(
     kind: ContentKind,
@@ -26,17 +26,17 @@ export type TmdbClient = {
     region: string,
   ): Promise<WatchProviders | undefined>;
   /** Genres and production status; undefined if TMDB doesn't know the title. */
-  getDetails(kind: ContentKind, tmdbId: number): Promise<TmdbShowDetails | undefined>;
+  getDetails(kind: ContentKind, tmdbId: number): Promise<TmdbContentDetails | undefined>;
 };
 
-export type TmdbShowDetails = {
+export type TmdbContentDetails = {
   /** TMDB's genre names, e.g. "Sci-Fi & Fantasy". */
   genres: string[];
   /** TMDB's status, e.g. "Returning Series", "Ended" or "Canceled" for TV, "Released" for movies. */
   status: string | null;
 };
 
-/** The ways TMDB (from JustWatch) says a show can be watched without buying or renting it. */
+/** The ways TMDB (from JustWatch) says a title can be watched without buying or renting it. */
 export type WatchOfferType = "flatrate" | "free" | "ads";
 
 export type WatchOffer = {
@@ -48,7 +48,7 @@ export type WatchOffer = {
 };
 
 export type WatchProviders = {
-  /** TMDB's "where to watch" page for the show and region, or null if it isn't offered there. */
+  /** TMDB's "where to watch" page for the title and region, or null if it isn't offered there. */
   link: string | null;
   offers: WatchOffer[];
 };
@@ -107,8 +107,8 @@ export function createTmdbClient(options: {
       // Also has people (`media_type` "person"), which are left out.
       return resultsOf(body, "results").slice(0, MAX_RESULTS);
     },
-    async getShow(kind, tmdbId) {
-      return toShow(await get(`/${kind}/${tmdbId}`), kind);
+    async getContent(kind, tmdbId) {
+      return toContent(await get(`/${kind}/${tmdbId}`), kind);
     },
     async findByImdbId(imdbId) {
       const body = await get(`/find/${encodeURIComponent(imdbId)}`, { external_source: "imdb_id" });
@@ -158,14 +158,14 @@ function toOffer(raw: unknown, type: WatchOfferType): WatchOffer[] {
 }
 
 /** The titles in `body[key]`, of `kind`, or of each one's own `media_type` when left out. */
-function resultsOf(body: unknown, key: string, kind?: ContentKind): TmdbShow[] {
+function resultsOf(body: unknown, key: string, kind?: ContentKind): TmdbContent[] {
   if (!isRecord(body) || !Array.isArray(body[key])) return [];
   return body[key]
-    .map((raw: unknown) => toShow(raw, kind ?? (isRecord(raw) ? raw.media_type : undefined)))
-    .filter((show) => show !== undefined);
+    .map((raw: unknown) => toContent(raw, kind ?? (isRecord(raw) ? raw.media_type : undefined)))
+    .filter((content) => content !== undefined);
 }
 
-function toShow(raw: unknown, kind: unknown): TmdbShow | undefined {
+function toContent(raw: unknown, kind: unknown): TmdbContent | undefined {
   if (!isRecord(raw) || typeof raw.id !== "number" || !isContentKind(kind)) return undefined;
   const movie = kind === "movie";
   const name = text(movie ? raw.title : raw.name);

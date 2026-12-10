@@ -1,6 +1,6 @@
 import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { CONTENT_KINDS } from "../../content";
-import type { TmdbShowDetails, WatchOffer } from "../tmdb/client";
+import type { TmdbContentDetails, WatchOffer } from "../tmdb/client";
 import type { MotnOption } from "../watch/motn";
 
 // Everything here can be fetched again. Table names carry a version: to change a table's shape,
@@ -34,12 +34,12 @@ export const motnLinks = sqliteTable(
   (table) => [primaryKey({ columns: [table.kind, table.tmdbId, table.region] })],
 );
 
-export const tmdbShowDetails = sqliteTable(
+export const tmdbContentDetails = sqliteTable(
   "tmdb_show_details_v2",
   {
     kind: text("kind", { enum: CONTENT_KINDS }).notNull(),
     tmdbId: integer("tmdb_id").notNull(),
-    genres: text("genres", { mode: "json" }).$type<TmdbShowDetails["genres"]>().notNull(),
+    genres: text("genres", { mode: "json" }).$type<TmdbContentDetails["genres"]>().notNull(),
     status: text("status"),
     fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
   },

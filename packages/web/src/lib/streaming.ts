@@ -1,13 +1,13 @@
 // What streams where, and leaving out the services a viewer has hidden.
-import { showKey, type ContentKind } from "./content";
+import { itemContentKey, type ContentKind } from "./content";
 import type { Availability, WatchOption } from "./server/watch/availability";
 
-/** Every way to stream a show, free first. */
+/** Every way to stream a title, free first. */
 export function streamingOptions(where: Availability): WatchOption[] {
   return [...where.free, ...where.subscription];
 }
 
-/** Each show's availability without the services in `hidden`. */
+/** Each title's availability without the services in `hidden`. */
 export function withoutServices(
   availability: Record<string, Availability | null>,
   hidden: string[],
@@ -27,7 +27,7 @@ export function withoutServices(
 }
 
 /**
- * Splits items into those to show and those only streaming on `hidden` services. Shows not
+ * Splits items into those to show and those only streaming on `hidden` services. Items not
  * streaming anywhere, or whose services aren't known, are shown. `services` names the hidden
  * services that hid something, in the order they were met.
  */
@@ -38,7 +38,7 @@ export function splitHidden<T extends { kind: ContentKind; tmdbId: number | null
 ): { visible: T[]; hidden: T[]; services: string[] } {
   const split = { visible: [] as T[], hidden: [] as T[], services: new Set<string>() };
   for (const item of items) {
-    const key = showKey(item);
+    const key = itemContentKey(item);
     const where = key === null ? null : availability[key];
     const options = where ? streamingOptions(where) : [];
     if (options.length > 0 && options.every((option) => hidden.includes(option.serviceId))) {

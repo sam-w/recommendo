@@ -14,10 +14,10 @@ import {
   type Recommendation,
   type SaveFailure,
 } from "#lib/server/recommendations.ts";
-import { listData, showLookupDeps } from "#lib/server/live.ts";
+import { listData, contentLookupDeps } from "#lib/server/live.ts";
 import { viewerHiddenServices } from "#lib/server/preferences.ts";
 import { getProfile } from "#lib/server/profiles.ts";
-import { lookUpDescriptions, lookUpShow } from "#lib/server/tmdb/lookup.ts";
+import { lookUpDescriptions, lookUpContent } from "#lib/server/tmdb/lookup.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, url, locals, cookies }) => {
@@ -46,16 +46,17 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies }) => 
 
 /** The descriptions the edit form offers, not awaited. */
 function descriptionsFor(item: Recommendation) {
-  if (!showLookupDeps) return Promise.resolve({ ok: false, error: "tmdb_not_configured" } as const);
-  return lookUpDescriptions(item, showLookupDeps);
+  if (!contentLookupDeps)
+    return Promise.resolve({ ok: false, error: "tmdb_not_configured" } as const);
+  return lookUpDescriptions(item, contentLookupDeps);
 }
 
 export const actions = {
   find: async ({ locals, request }) => {
     requireUser(locals);
-    const input = formText(await request.formData(), "show") ?? "";
-    if (!showLookupDeps) return fail(503, { input, error: "tmdb_not_configured" as const });
-    const lookup = await lookUpShow(input, showLookupDeps);
+    const input = formText(await request.formData(), "query") ?? "";
+    if (!contentLookupDeps) return fail(503, { input, error: "tmdb_not_configured" as const });
+    const lookup = await lookUpContent(input, contentLookupDeps);
     if (!lookup.ok) return fail(400, { input, error: lookup.error });
     return { input, lookup };
   },

@@ -5,11 +5,11 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { showKey, tmdbPageUrl } from "#lib/content.ts";
+  import { itemContentKey, tmdbPageUrl } from "#lib/content.ts";
   import { isComedy } from "#lib/grouping.ts";
   import { RATING_NAMES } from "#lib/rating.ts";
   import type { Recommendation } from "#lib/server/recommendations.ts";
-  import type { ShowDetails } from "#lib/server/shows/details.ts";
+  import type { ContentDetails } from "#lib/server/content/details.ts";
   import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
   import { streamingOptions } from "#lib/streaming.ts";
   import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
@@ -22,14 +22,14 @@
     actions,
   }: {
     item: Recommendation;
-    /** Where each show streams, by `contentKey`, without the viewer's hidden services. */
+    /** Where each title streams, by `contentKey`, without the viewer's hidden services. */
     availability: Promise<Record<string, Availability | null>>;
-    /** Each show's genres and status, by `contentKey`. */
-    details: Promise<Record<string, ShowDetails | null>>;
+    /** Each title's genres and status, by `contentKey`. */
+    details: Promise<Record<string, ContentDetails | null>>;
     actions?: Snippet<[Recommendation]>;
   } = $props();
 
-  const key = $derived(showKey(item));
+  const key = $derived(itemContentKey(item));
 </script>
 
 {#snippet services(options: WatchOption[], tone: "free" | "subscription")}
@@ -76,8 +76,8 @@
             </Tip>
           {/if}
           {#if key !== null}
-            {#await details then byShow}
-              {#if isComedy(byShow[key])}
+            {#await details then byContent}
+              {#if isComedy(byContent[key])}
                 <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip>
               {/if}
             {:catch}
@@ -104,8 +104,8 @@
           <div class="flex min-h-6 flex-wrap items-center gap-1.5 text-sm">
             {#await availability}
               <Loading delay={300}>Finding where to watch…</Loading>
-            {:then byShow}
-              {@render whereToWatch(byShow[key])}
+            {:then byContent}
+              {@render whereToWatch(byContent[key])}
             {:catch}
               <span class="opacity-70">Where to watch: unavailable</span>
             {/await}

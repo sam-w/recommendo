@@ -1,9 +1,9 @@
 <script lang="ts" module>
-  import type { MergedShow } from "#lib/server/tmdb/merge.ts";
+  import type { MergedContent } from "#lib/server/tmdb/merge.ts";
 
   export type Choice = { label: string; text: string };
 
-  export function sourceChoice({ from, text }: MergedShow["overviewChoices"][number]): Choice {
+  export function sourceChoice({ from, text }: MergedContent["overviewChoices"][number]): Choice {
     return { label: from === "page" ? "From the linked page" : "From TMDB", text };
   }
 </script>

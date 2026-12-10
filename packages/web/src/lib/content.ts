@@ -26,7 +26,7 @@ export function contentKey(kind: ContentKind, tmdbId: number): string {
 }
 
 /** The key for an item's data about its title, or null without a TMDB match. */
-export function showKey(item: { kind: ContentKind; tmdbId: number | null }): string | null {
+export function itemContentKey(item: { kind: ContentKind; tmdbId: number | null }): string | null {
   return item.tmdbId === null ? null : contentKey(item.kind, item.tmdbId);
 }
 

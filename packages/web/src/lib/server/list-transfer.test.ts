@@ -73,7 +73,7 @@ describe("importLists", () => {
     expect(await listRecommendations(ctx, "user-a")).toMatchObject([{ service: "netflix" }]);
   });
 
-  it("replaces shows already on the lists, matched by TMDB id, and keeps others", async () => {
+  it("replaces items already on the lists, matched by TMDB id, and keeps others", async () => {
     await createRecommendation(ctx, "user-a", { ...severance, note: "Old note" });
     await createRecommendation(ctx, "user-a", { title: "Silo" });
 
@@ -116,7 +116,7 @@ describe("importLists", () => {
     ]);
   });
 
-  it("matches shows without a TMDB id by title", async () => {
+  it("matches items without a TMDB id by title", async () => {
     await createRecommendation(ctx, "user-a", { title: "Silo" });
 
     expect(await importLists(ctx, "user-a", file([{ title: "Silo", note: "Hi" }]))).toEqual({
@@ -127,7 +127,7 @@ describe("importLists", () => {
     expect(await listRecommendations(ctx, "user-a")).toMatchObject([{ title: "Silo", note: "Hi" }]);
   });
 
-  it("leaves other users' shows alone", async () => {
+  it("leaves other users' items alone", async () => {
     await createRecommendation(ctx, "user-b", { ...severance, note: "Bo's note" });
 
     await importLists(ctx, "user-a", file([{ ...severance, note: "Ada's note" }]));
@@ -158,7 +158,7 @@ describe("importLists", () => {
     expect(await listRecommendations(ctx, "user-a")).toEqual([]);
   });
 
-  it("rejects a file that has the same show twice", async () => {
+  it("rejects a file that has the same title twice", async () => {
     expect(await importLists(ctx, "user-a", file([severance, severance]))).toEqual({
       ok: false,
       reason: "duplicate_item",
@@ -203,7 +203,7 @@ describe("importLists", () => {
     expect(await listRecommendations(ctx, "user-a")).toHaveLength(3);
   });
 
-  it("counts a God-tier show the file replaces once", async () => {
+  it("counts a God-tier title the file replaces once", async () => {
     await addGodTier(ctx, "user-a", "tv", 5);
     const consumedAt = "2025-06-01T00:00:00.000Z";
     const items = ["tv 1", "tv 2", "tv 3", "tv 4", "tv 5"].map((title) => ({

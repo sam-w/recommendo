@@ -106,7 +106,7 @@ export async function createRecommendation(
   const rating = consumed ? ratingFrom(choice.rating, errors) : null;
   if (!valid.ok || hasErrors(errors)) return { ok: false, reason: "invalid", errors };
 
-  const existing = await findSameShow(ctx, userId, valid.value);
+  const existing = await findSameContent(ctx, userId, valid.value);
   if (existing) return duplicate(existing);
 
   const room = await roomFor(ctx, userId, { kind: valid.value.kind, rating }, choice.demoteId);
@@ -263,15 +263,15 @@ export async function getPublicList(
   return { ...rest, items: await listRecommendations(ctx, userId, filter) };
 }
 
-type ShowKey = { kind: ContentKind; tmdbId: number | null };
-type SameShow = { id: string; consumed: boolean; kind: ContentKind };
+type ContentMatch = { kind: ContentKind; tmdbId: number | null };
+type SameContent = { id: string; consumed: boolean; kind: ContentKind };
 
 /** The user's existing item for this TMDB title, if any, and which list it's on. */
-async function findSameShow(
+async function findSameContent(
   ctx: DataContext,
   userId: string,
-  { kind, tmdbId }: ShowKey,
-): Promise<SameShow | undefined> {
+  { kind, tmdbId }: ContentMatch,
+): Promise<SameContent | undefined> {
   if (tmdbId === null) return undefined;
   const [row] = await ctx.db
     .select({ id: recommendation.id, consumedAt: recommendation.consumedAt })
@@ -286,7 +286,7 @@ async function findSameShow(
   return row && { id: row.id, consumed: row.consumedAt !== null, kind };
 }
 
-function duplicate(existing: SameShow): SaveResult {
+function duplicate(existing: SameContent): SaveResult {
   return {
     ok: false,
     reason: "duplicate",
@@ -352,19 +352,21 @@ async function writeAfter(
   return saved;
 }
 
-/** Another request saved the same show between the duplicate check and this write. */
+/** Another request saved the same title between the duplicate check and this write. */
 async function duplicateAfterRace(
   ctx: DataContext,
   userId: string,
-  show: ShowKey,
+  match: ContentMatch,
   error: unknown,
 ): Promise<SaveResult> {
-  const existing = isSameShowViolation(error) ? await findSameShow(ctx, userId, show) : undefined;
+  const existing = isSameContentViolation(error)
+    ? await findSameContent(ctx, userId, match)
+    : undefined;
   if (!existing) throw error;
   return duplicate(existing);
 }
 
-function isSameShowViolation(error: unknown): boolean {
+function isSameContentViolation(error: unknown): boolean {
   return isUniqueViolation(
     error,
     "recommendation.user_id, recommendation.kind, recommendation.tmdb_id",

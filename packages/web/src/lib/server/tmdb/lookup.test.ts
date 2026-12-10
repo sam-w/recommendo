@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { UnfurlResult } from "../unfurl/unfurl";
-import type { TmdbShow } from "./client";
-import type { TmdbShowLookup } from "./resolve";
-import { lookUpDescriptions, lookUpShow } from "./lookup";
+import type { TmdbContent } from "./client";
+import type { TmdbContentLookup } from "./resolve";
+import { lookUpDescriptions, lookUpContent } from "./lookup";
 
-const silo: TmdbShow = {
+const silo: TmdbContent = {
   kind: "tv",
   tmdbId: 125988,
   name: "Silo",
@@ -15,7 +15,7 @@ const silo: TmdbShow = {
   tmdbUrl: "https://www.themoviedb.org/tv/125988",
 };
 
-const siloAnimated: TmdbShow = {
+const siloAnimated: TmdbContent = {
   kind: "tv",
   tmdbId: 300001,
   name: "Silo Stories",
@@ -39,18 +39,21 @@ const appleTvPage: UnfurlResult = {
   },
 };
 
-function deps(candidates: TmdbShow[], page: UnfurlResult = { ok: false, error: "fetch_failed" }) {
-  const tmdb: TmdbShowLookup = {
+function deps(
+  candidates: TmdbContent[],
+  page: UnfurlResult = { ok: false, error: "fetch_failed" },
+) {
+  const tmdb: TmdbContentLookup = {
     search: async () => candidates,
-    getShow: async () => undefined,
+    getContent: async () => undefined,
     findByImdbId: async () => undefined,
   };
   return { tmdb, unfurl: async () => page };
 }
 
-describe("lookUpShow", () => {
+describe("lookUpContent", () => {
   it("offers each TMDB match for typed text, with no link", async () => {
-    expect(await lookUpShow("silo", deps([silo, siloAnimated]))).toEqual({
+    expect(await lookUpContent("silo", deps([silo, siloAnimated]))).toEqual({
       ok: true,
       url: null,
       choices: [
@@ -93,7 +96,7 @@ describe("lookUpShow", () => {
   });
 
   it("keeps the pasted link and merges each match with a primary source's page", async () => {
-    const result = await lookUpShow(
+    const result = await lookUpContent(
       " https://tv.apple.com/au/show/silo/umc.cmc.3yksgc857px0k0rqe5zd4jice ",
       deps([silo, siloAnimated], appleTvPage),
     );
@@ -112,7 +115,7 @@ describe("lookUpShow", () => {
   });
 
   it("offers the page's own details when TMDB has no match", async () => {
-    const result = await lookUpShow(
+    const result = await lookUpContent(
       "https://tv.apple.com/au/show/silo/umc.cmc.3yksgc857px0k0rqe5zd4jice",
       deps([], appleTvPage),
     );
@@ -135,8 +138,8 @@ describe("lookUpShow", () => {
     ]);
   });
 
-  it("offers nothing when neither TMDB nor the page has the show", async () => {
-    expect(await lookUpShow("no such show", deps([]))).toEqual({
+  it("offers nothing when neither TMDB nor the page has the title", async () => {
+    expect(await lookUpContent("no such show", deps([]))).toEqual({
       ok: true,
       url: null,
       choices: [],
@@ -144,16 +147,16 @@ describe("lookUpShow", () => {
   });
 
   it("passes resolver errors through", async () => {
-    expect(await lookUpShow("   ", deps([silo]))).toEqual({ ok: false, error: "empty" });
+    expect(await lookUpContent("   ", deps([silo]))).toEqual({ ok: false, error: "empty" });
   });
 });
 
 /** Knows only Silo on TMDB; records the links it unfurls. */
 function descriptionDeps(page: UnfurlResult = { ok: false, error: "fetch_failed" }) {
   const requested: string[] = [];
-  const tmdb: TmdbShowLookup = {
+  const tmdb: TmdbContentLookup = {
     search: async () => [],
-    getShow: async (kind, id) => (kind === "tv" && id === silo.tmdbId ? silo : undefined),
+    getContent: async (kind, id) => (kind === "tv" && id === silo.tmdbId ? silo : undefined),
     findByImdbId: async () => undefined,
   };
   const unfurl = async (url: string) => {
@@ -183,7 +186,7 @@ describe("lookUpDescriptions", () => {
     });
   });
 
-  it("offers TMDB's description when the show has no link", async () => {
+  it("offers TMDB's description when the title has no link", async () => {
     const { lookupDeps, requested } = descriptionDeps();
 
     expect(await lookUpDescriptions({ url: null, kind: "tv", tmdbId: 125988 }, lookupDeps)).toEqual(
@@ -200,7 +203,7 @@ describe("lookUpDescriptions", () => {
     expect(requested).toEqual([]);
   });
 
-  it("offers the page's description when the show has no TMDB id", async () => {
+  it("offers the page's description when the title has no TMDB id", async () => {
     const { lookupDeps } = descriptionDeps(appleTvPage);
 
     expect(
@@ -220,7 +223,7 @@ describe("lookUpDescriptions", () => {
     ).toEqual({ ok: true, choices: [] });
   });
 
-  it("offers nothing when neither source has the show", async () => {
+  it("offers nothing when neither source has the title", async () => {
     const { lookupDeps } = descriptionDeps();
 
     expect(
@@ -233,7 +236,7 @@ describe("lookUpDescriptions", () => {
 
   it("reports TMDB failures", async () => {
     const { lookupDeps } = descriptionDeps(appleTvPage);
-    lookupDeps.tmdb.getShow = async () => {
+    lookupDeps.tmdb.getContent = async () => {
       throw new Error("TMDB is down");
     };
 

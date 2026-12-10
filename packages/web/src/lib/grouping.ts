@@ -4,10 +4,10 @@
  */
 
 import sadClown from "./assets/sad-clown.svg";
-import { showKey, type ContentKind } from "./content";
+import { itemContentKey, type ContentKind } from "./content";
 import type { Grouping } from "./list-view";
 import { RATING_NAMES, RATINGS, type Rating } from "./rating";
-import type { ShowDetails } from "./server/shows/details";
+import type { ContentDetails } from "./server/content/details";
 import type { Availability } from "./server/watch/availability";
 import { streamingOptions } from "./streaming";
 
@@ -26,7 +26,7 @@ export type Candidate = {
 export type Group<T> = Omit<Candidate, "icon"> & { icon: string | null; items: T[] };
 
 /**
- * Genres so broad that most shows have one. A show is grouped by one only when it has no other
+ * Genres so broad that most titles have one. A title is grouped by one only when it has no other
  * genres. Movies split TV's Action & Adventure in two.
  */
 export const BASIC_GENRES: ReadonlySet<string> = new Set([
@@ -40,11 +40,11 @@ export const BASIC_GENRES: ReadonlySet<string> = new Set([
 ]);
 
 /** Whether TMDB tags the content as Comedy, which earns its card a comedy mask. */
-export function isComedy(details: ShowDetails | null | undefined): boolean {
+export function isComedy(details: ContentDetails | null | undefined): boolean {
   return details?.genres.includes("Comedy") ?? false;
 }
 
-/** The genres a show could be grouped by: its genres that aren't basic, or all of them if none. */
+/** The genres a title could be grouped by: its genres that aren't basic, or all of them if none. */
 export function genreCandidates(genres: string[]): string[] {
   const specific = genres.filter((genre) => !BASIC_GENRES.has(genre));
   return specific.length > 0 ? specific : genres;
@@ -83,23 +83,23 @@ function compare(a: Candidate, b: Candidate, counts: Map<string, number>): numbe
   return (counts.get(b.key) ?? 0) - (counts.get(a.key) ?? 0) || a.label.localeCompare(b.label);
 }
 
-/** Data about each show, by `contentKey`. */
-export type ShowData = {
+/** Data about each title, by `contentKey`. */
+export type ContentData = {
   availability: Record<string, Availability | null>;
-  details: Record<string, ShowDetails | null>;
+  details: Record<string, ContentDetails | null>;
 };
 
 type Item = { kind: ContentKind; tmdbId: number | null; rating: Rating | null };
 
 /**
- * Splits items into groups, keeping their order within each. A show that could go in several
+ * Splits items into groups, keeping their order within each. A title that could go in several
  * service or genre groups goes in just one (see `assignToLargest`). Groups for missing data come
  * last.
  */
 export function groupItems<T extends Item>(
   items: T[],
   grouping: Exclude<Grouping, "none">,
-  data: ShowData,
+  data: ContentData,
 ): Group<T>[] {
   const entries = items.map((item) => ({ item, candidates: candidatesFor(item, grouping, data) }));
   return assignToLargest(entries).toSorted(
@@ -148,11 +148,11 @@ function rank(key: string): number {
 function candidatesFor(
   item: Item,
   grouping: Exclude<Grouping, "none">,
-  data: ShowData,
+  data: ContentData,
 ): Candidate[] {
   if (grouping === "rating") return [item.rating === null ? UNRATED : ratingGroup(item.rating)];
   const unknown = [UNKNOWN[grouping]];
-  const key = showKey(item);
+  const key = itemContentKey(item);
   if (key === null) return unknown;
 
   if (grouping === "service") {

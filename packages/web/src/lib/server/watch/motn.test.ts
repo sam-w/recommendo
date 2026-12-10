@@ -78,13 +78,13 @@ describe("getLinks", () => {
     ]);
   });
 
-  it("returns no links when the show isn't streaming in the country", async () => {
+  it("returns no links when the title isn't streaming in the country", async () => {
     const { client } = fakeClient(200, { streamingOptions: { us: [] } });
 
     expect(await client.getLinks("tv", 87108, "au")).toEqual([]);
   });
 
-  it("returns no links for a show MotN doesn't know", async () => {
+  it("returns no links for a title MotN doesn't know", async () => {
     const { client } = fakeClient(404, { message: "Not Found" });
 
     expect(await client.getLinks("tv", 1, "au")).toEqual([]);

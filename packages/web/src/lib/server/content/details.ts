@@ -2,13 +2,13 @@ import { inArray, lt } from "drizzle-orm";
 import { contentKey, type ContentRef } from "../../content";
 import type { CacheDb } from "../cache/client";
 import { DAY_MS, deleteBefore, isFresh, uniqueRefs } from "../cache/freshness";
-import { tmdbShowDetails } from "../cache/schema";
+import { tmdbContentDetails } from "../cache/schema";
 import { mapWithLimit } from "../map-with-limit";
-import type { TmdbClient, TmdbShowDetails } from "../tmdb/client";
+import type { TmdbClient, TmdbContentDetails } from "../tmdb/client";
 
-export type ShowDetails = TmdbShowDetails;
+export type ContentDetails = TmdbContentDetails;
 
-export type ShowDetailsDeps = {
+export type ContentDetailsDeps = {
   cache: CacheDb;
   now: () => Date;
   tmdb: Pick<TmdbClient, "getDetails">;
@@ -16,59 +16,61 @@ export type ShowDetailsDeps = {
 
 // Genres and status change rarely.
 const MAX_AGE_MS = 7 * DAY_MS;
-const MAX_CONCURRENT_SHOWS = 4;
+const MAX_CONCURRENT_TITLES = 4;
 
 /**
- * Each show's genres and status, by `contentKey`, or null if they have never been fetched. Stale
+ * Each title's genres and status, by `contentKey`, or null if they have never been fetched. Stale
  * data is refreshed; if a refresh fails the older data is used.
  */
-export async function getShowDetails(
-  deps: ShowDetailsDeps,
-  shows: ContentRef[],
-): Promise<Record<string, ShowDetails | null>> {
+export async function getContentDetails(
+  deps: ContentDetailsDeps,
+  refs: ContentRef[],
+): Promise<Record<string, ContentDetails | null>> {
   const now = deps.now();
-  await deps.cache.delete(tmdbShowDetails).where(lt(tmdbShowDetails.fetchedAt, deleteBefore(now)));
-  const unique = uniqueRefs(shows);
+  await deps.cache
+    .delete(tmdbContentDetails)
+    .where(lt(tmdbContentDetails.fetchedAt, deleteBefore(now)));
+  const unique = uniqueRefs(refs);
   if (unique.length === 0) return {};
 
   // Rows for the same ids in another kind come too, and are ignored.
   const rows = await deps.cache
     .select()
-    .from(tmdbShowDetails)
+    .from(tmdbContentDetails)
     .where(
       inArray(
-        tmdbShowDetails.tmdbId,
-        unique.map(([, show]) => show.tmdbId),
+        tmdbContentDetails.tmdbId,
+        unique.map(([, ref]) => ref.tmdbId),
       ),
     );
   const cached = new Map(rows.map((row) => [contentKey(row.kind, row.tmdbId), row]));
 
   const entries = await mapWithLimit(
     unique,
-    MAX_CONCURRENT_SHOWS,
-    async ([key, show]) => [key, await currentDetails(deps, show, cached.get(key), now)] as const,
+    MAX_CONCURRENT_TITLES,
+    async ([key, ref]) => [key, await currentDetails(deps, ref, cached.get(key), now)] as const,
   );
   return Object.fromEntries(entries);
 }
 
 async function currentDetails(
-  deps: ShowDetailsDeps,
+  deps: ContentDetailsDeps,
   { kind, tmdbId }: ContentRef,
-  cached: typeof tmdbShowDetails.$inferSelect | undefined,
+  cached: typeof tmdbContentDetails.$inferSelect | undefined,
   now: Date,
-): Promise<ShowDetails | null> {
+): Promise<ContentDetails | null> {
   if (cached && isFresh(cached.fetchedAt, now, MAX_AGE_MS)) return pick(cached);
   try {
-    // A show TMDB doesn't know is cached without genres or status, so it isn't asked for again this week.
+    // A title TMDB doesn't know is cached without genres or status, so it isn't asked for again this week.
     const { genres, status } = (await deps.tmdb.getDetails(kind, tmdbId)) ?? {
       genres: [],
       status: null,
     };
     await deps.cache
-      .insert(tmdbShowDetails)
+      .insert(tmdbContentDetails)
       .values({ kind, tmdbId, genres, status, fetchedAt: now })
       .onConflictDoUpdate({
-        target: [tmdbShowDetails.kind, tmdbShowDetails.tmdbId],
+        target: [tmdbContentDetails.kind, tmdbContentDetails.tmdbId],
         set: { genres, status, fetchedAt: now },
       });
     return { genres, status };
@@ -77,6 +79,6 @@ async function currentDetails(
   }
 }
 
-function pick({ genres, status }: ShowDetails): ShowDetails {
+function pick({ genres, status }: ContentDetails): ContentDetails {
   return { genres, status };
 }

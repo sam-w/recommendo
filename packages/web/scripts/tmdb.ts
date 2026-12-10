@@ -1,9 +1,9 @@
 // Shows what a link or title resolves to via TMDB, merged with the linked page:
 // `pnpm --filter web tmdb [link-or-title...]`. Needs TMDB_API_TOKEN in packages/web/.env.
-// With no arguments it tries one show link per primary source, plus a few others.
+// With no arguments it tries one link per primary source, plus a few others.
 import { createTmdbClient } from "../src/lib/server/tmdb/client";
-import { mergeShow } from "../src/lib/server/tmdb/merge";
-import { resolveShow } from "../src/lib/server/tmdb/resolve";
+import { mergeContent } from "../src/lib/server/tmdb/merge";
+import { resolveContent } from "../src/lib/server/tmdb/resolve";
 import { defaultUnfurlDeps } from "../src/lib/server/unfurl/fetcher";
 import { unfurl } from "../src/lib/server/unfurl/unfurl";
 
@@ -33,7 +33,7 @@ const deps = {
 };
 
 for (const input of process.argv.length > 2 ? process.argv.slice(2) : SAMPLES) {
-  const result = await resolveShow(input, deps);
+  const result = await resolveContent(input, deps);
   if (!result.ok) {
     console.log(JSON.stringify({ input, ...result }, null, 2));
     continue;
@@ -46,12 +46,12 @@ for (const input of process.argv.length > 2 ? process.argv.slice(2) : SAMPLES) {
         source,
         query,
         primarySource: primarySource?.name ?? null,
-        details: mergeShow(candidates[0], page, primarySource),
+        details: mergeContent(candidates[0], page, primarySource),
         otherCandidates: candidates
           .slice(1)
           .map(
-            (show) =>
-              `${show.name} (${show.releaseDate?.slice(0, 4) ?? "?"}) ${show.kind} #${show.tmdbId}`,
+            (match) =>
+              `${match.name} (${match.releaseDate?.slice(0, 4) ?? "?"}) ${match.kind} #${match.tmdbId}`,
           ),
       },
       null,

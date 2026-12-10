@@ -1,11 +1,11 @@
 import type { ContentKind } from "../../content";
 import { isRecord } from "../parse";
 
-/** A link to watch a show, from Movie of the Night's Streaming Availability API. */
+/** A link to watch a title, from Movie of the Night's Streaming Availability API. */
 export type MotnOption = {
   /** MotN's service id, e.g. `netflix`, `abciview`, `prime`. */
   serviceId: string;
-  /** Set when the show is in an add-on bought through the service, e.g. `bingeau` on `prime`. */
+  /** Set when the title is in an add-on bought through the service, e.g. `bingeau` on `prime`. */
   addonId: string | null;
   type: "free" | "subscription" | "addon";
   link: string;

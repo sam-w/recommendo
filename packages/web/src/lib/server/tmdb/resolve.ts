@@ -1,10 +1,10 @@
 import { isContentKind, type ContentKind } from "../../content";
 import { parseHttpUrl } from "../parse";
 import type { UnfurlMetadata, UnfurlResult } from "../unfurl/unfurl";
-import type { TmdbClient, TmdbShow } from "./client";
+import type { TmdbClient, TmdbContent } from "./client";
 
-/** The TMDB calls show lookup makes. */
-export type TmdbShowLookup = Pick<TmdbClient, "search" | "getShow" | "findByImdbId">;
+/** The TMDB calls content lookup makes. */
+export type TmdbContentLookup = Pick<TmdbClient, "search" | "getContent" | "findByImdbId">;
 import { primarySourceFor, type PrimarySource } from "./sources";
 
 /** How the TMDB lookup was made. */
@@ -24,17 +24,17 @@ export type ResolveResult =
       page: UnfurlMetadata | null;
       /** Set when the link is on a primary source, whose page details win over TMDB's. */
       primarySource: PrimarySource | null;
-      candidates: TmdbShow[];
+      candidates: TmdbContent[];
     }
   | { ok: false; error: "empty" | "unreadable_link" | "tmdb_unavailable" };
 
 export type ResolveDeps = {
-  tmdb: TmdbShowLookup;
+  tmdb: TmdbContentLookup;
   unfurl: (url: string) => Promise<UnfurlResult>;
 };
 
 /** Turns a pasted link or a typed title into TMDB titles to choose from, best match first. */
-export async function resolveShow(input: string, deps: ResolveDeps): Promise<ResolveResult> {
+export async function resolveContent(input: string, deps: ResolveDeps): Promise<ResolveResult> {
   const text = input.trim();
   if (!text) return { ok: false, error: "empty" };
 
@@ -44,14 +44,14 @@ export async function resolveShow(input: string, deps: ResolveDeps): Promise<Res
 
     const tmdbTitle = tmdbTitleFrom(url);
     if (tmdbTitle) {
-      const show = await deps.tmdb.getShow(tmdbTitle.kind, tmdbTitle.tmdbId);
-      return found("tmdb_link", String(tmdbTitle.tmdbId), show ? [show] : []);
+      const match = await deps.tmdb.getContent(tmdbTitle.kind, tmdbTitle.tmdbId);
+      return found("tmdb_link", String(tmdbTitle.tmdbId), match ? [match] : []);
     }
 
     const imdbId = imdbIdFrom(url);
     if (imdbId) {
-      const show = await deps.tmdb.findByImdbId(imdbId);
-      return found("imdb_link", imdbId, show ? [show] : []);
+      const match = await deps.tmdb.findByImdbId(imdbId);
+      return found("imdb_link", imdbId, match ? [match] : []);
     }
 
     const unfurled = await deps.unfurl(url.href);
@@ -81,7 +81,7 @@ async function search(
 function found(
   source: ResolveSource,
   query: string,
-  candidates: TmdbShow[],
+  candidates: TmdbContent[],
   page: UnfurlMetadata | null = null,
   primarySource: PrimarySource | null = null,
 ): ResolveResult {
@@ -104,7 +104,7 @@ function imdbIdFrom(url: URL): string | undefined {
 }
 
 /**
- * Pulls the show name out of a page title such as "Watch Stranger Things | Netflix Official
+ * Pulls the title out of a page title such as "Watch Stranger Things | Netflix Official
  * Site", "Prime Video: The Boys - Season 1" or "Severance (TV series) - Wikipedia".
  */
 export function titleFromPage(pageTitle: string | null): string | undefined {

@@ -108,7 +108,7 @@ describe("search", () => {
     ];
     const { client } = fakeClient(200, { results });
 
-    expect((await client.search("show")).map((show) => show.tmdbId)).toEqual([
+    expect((await client.search("show")).map((result) => result.tmdbId)).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7,
     ]);
   });
@@ -120,11 +120,11 @@ describe("search", () => {
   });
 });
 
-describe("getShow", () => {
+describe("getContent", () => {
   it("fetches a series by id", async () => {
     const { client, requests } = fakeClient(200, { ...severanceJson, number_of_seasons: 2 });
 
-    expect(await client.getShow("tv", 95396)).toEqual(severance);
+    expect(await client.getContent("tv", 95396)).toEqual(severance);
     expect(requests.map((request) => request.url)).toEqual([
       "https://api.themoviedb.org/3/tv/95396?language=en-US",
     ]);
@@ -133,7 +133,7 @@ describe("getShow", () => {
   it("fetches a movie by id", async () => {
     const { client, requests } = fakeClient(200, { ...duneJson, runtime: 155 });
 
-    expect(await client.getShow("movie", 438631)).toEqual(dune);
+    expect(await client.getContent("movie", 438631)).toEqual(dune);
     expect(requests.map((request) => request.url)).toEqual([
       "https://api.themoviedb.org/3/movie/438631?language=en-US",
     ]);
@@ -142,7 +142,7 @@ describe("getShow", () => {
   it("returns undefined for an unknown id", async () => {
     const { client } = fakeClient(404, { status_code: 34 });
 
-    expect(await client.getShow("tv", 999_999_999)).toBeUndefined();
+    expect(await client.getContent("tv", 999_999_999)).toBeUndefined();
   });
 });
 
@@ -216,7 +216,7 @@ describe("getWatchProviders", () => {
     );
   });
 
-  it("returns no offers when the show isn't available in the region", async () => {
+  it("returns no offers when the title isn't available in the region", async () => {
     const { client } = fakeClient(200, {
       id: 87108,
       results: { US: { link: "https://www.themoviedb.org/tv/87108-chernobyl/watch?locale=US" } },
@@ -246,7 +246,7 @@ describe("getWatchProviders", () => {
     );
   });
 
-  it("returns undefined for an unknown show", async () => {
+  it("returns undefined for an unknown title", async () => {
     const { client } = fakeClient(404, { success: false });
 
     expect(await client.getWatchProviders("tv", 1, "AU")).toBeUndefined();
@@ -297,7 +297,7 @@ describe("getDetails", () => {
     expect(await client.getDetails("tv", 1)).toEqual({ genres: [], status: null });
   });
 
-  it("returns undefined for an unknown show", async () => {
+  it("returns undefined for an unknown title", async () => {
     const { client } = fakeClient(404, { status_code: 34 });
 
     expect(await client.getDetails("tv", 999_999_999)).toBeUndefined();

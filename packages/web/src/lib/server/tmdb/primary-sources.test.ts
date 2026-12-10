@@ -3,11 +3,11 @@
 // that deliberately disagree with the page so the tests show which side wins.
 import { describe, expect, it } from "vitest";
 import type { UnfurlMetadata } from "../unfurl/unfurl";
-import type { TmdbShow } from "./client";
-import { mergeShow } from "./merge";
-import { resolveShow, type TmdbShowLookup } from "./resolve";
+import type { TmdbContent } from "./client";
+import { mergeContent } from "./merge";
+import { resolveContent, type TmdbContentLookup } from "./resolve";
 
-const tmdbShow = (tmdbId: number, name: string, releaseDate: string): TmdbShow => ({
+const tmdbShow = (tmdbId: number, name: string, releaseDate: string): TmdbContent => ({
   kind: "tv",
   tmdbId,
   name,
@@ -18,7 +18,7 @@ const tmdbShow = (tmdbId: number, name: string, releaseDate: string): TmdbShow =
   tmdbUrl: `https://www.themoviedb.org/tv/${tmdbId}`,
 });
 
-const TMDB_SEARCH: Record<string, TmdbShow[]> = {
+const TMDB_SEARCH: Record<string, TmdbContent[]> = {
   "Stranger Things": [tmdbShow(66732, "Stranger Things", "2016-07-15")],
   Severance: [tmdbShow(95396, "Severance", "2022-02-17")],
   "The Boys": [tmdbShow(76479, "The Boys", "2019-07-25")],
@@ -102,9 +102,9 @@ const PAGES: Record<string, UnfurlMetadata> = {
   }),
 };
 
-const tmdb: TmdbShowLookup = {
+const tmdb: TmdbContentLookup = {
   search: async (query) => TMDB_SEARCH[query] ?? [],
-  getShow: async () => undefined,
+  getContent: async () => undefined,
   findByImdbId: async () => undefined,
 };
 
@@ -117,12 +117,12 @@ const unfurl = async (url: string) => {
 
 /** What the "Fetch details" flow will show: the source and the top match merged with the page. */
 async function lookUp(url: string) {
-  const result = await resolveShow(url, { tmdb, unfurl });
+  const result = await resolveContent(url, { tmdb, unfurl });
   if (!result.ok) return result;
   return {
     query: result.query,
     primarySource: result.primarySource,
-    details: mergeShow(result.candidates[0], result.page, result.primarySource),
+    details: mergeContent(result.candidates[0], result.page, result.primarySource),
   };
 }
 
@@ -313,11 +313,11 @@ describe("other sources", () => {
   });
 });
 
-describe("mergeShow", () => {
+describe("mergeContent", () => {
   const netflixPage = PAGES["https://www.netflix.com/title/80057281"] ?? null;
 
   it("uses the page alone when TMDB has no match", () => {
-    expect(mergeShow(undefined, netflixPage, { id: "netflix", name: "Netflix" })).toEqual({
+    expect(mergeContent(undefined, netflixPage, { id: "netflix", name: "Netflix" })).toEqual({
       title: "Stranger Things",
       overview:
         "When a young boy vanishes, a small town uncovers a mystery involving secret experiments, terrifying supernatural forces and one strange little girl.",
@@ -338,7 +338,7 @@ describe("mergeShow", () => {
   });
 
   it("uses TMDB alone when there is no page", () => {
-    expect(mergeShow(tmdbShow(95396, "Severance", "2022-02-17"), null, null)).toEqual({
+    expect(mergeContent(tmdbShow(95396, "Severance", "2022-02-17"), null, null)).toEqual({
       title: "Severance",
       overview: "TMDB overview of Severance.",
       overviewChoices: [{ from: "tmdb", text: "TMDB overview of Severance." }],
@@ -352,6 +352,8 @@ describe("mergeShow", () => {
   });
 
   it("returns undefined when neither has a title", () => {
-    expect(mergeShow(undefined, page({ url: "https://www.netflix.com/" }), null)).toBeUndefined();
+    expect(
+      mergeContent(undefined, page({ url: "https://www.netflix.com/" }), null),
+    ).toBeUndefined();
   });
 });

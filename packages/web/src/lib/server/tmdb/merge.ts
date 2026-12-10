@@ -1,13 +1,13 @@
 import type { ContentKind } from "../../content";
 import type { UnfurlMetadata } from "../unfurl/unfurl";
-import type { TmdbShow } from "./client";
+import type { TmdbContent } from "./client";
 import { titleFromPage } from "./resolve";
 import type { PrimarySource } from "./sources";
 
 type Origin = "page" | "tmdb";
 
-/** A show's details combined from the linked page and the TMDB match the user chose. */
-export type MergedShow = {
+/** A title's details combined from the linked page and the TMDB match the user chose. */
+export type MergedContent = {
   title: string;
   overview: string | null;
   /** Every distinct description found, `overview` first, for the user to choose from. */
@@ -26,11 +26,11 @@ export type MergedShow = {
  * Prefers TMDB and fills gaps from the page, except that a primary source's page wins over TMDB.
  * Returns undefined if neither has a title.
  */
-export function mergeShow(
-  tmdb: TmdbShow | undefined,
+export function mergeContent(
+  tmdb: TmdbContent | undefined,
   page: UnfurlMetadata | null,
   primarySource: PrimarySource | null,
-): MergedShow | undefined {
+): MergedContent | undefined {
   const preferPage = primarySource !== null;
   const title = pick(preferPage, titleFromPage(page?.title ?? null), tmdb?.name);
   if (!title) return undefined;

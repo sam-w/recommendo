@@ -5,7 +5,7 @@ import { createClient } from "@libsql/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ContentRef } from "../../content";
 import { openCacheDb } from "../cache/client";
-import { motnLinks, tmdbShowDetails, tmdbWatchProviders } from "../cache/schema";
+import { motnLinks, tmdbContentDetails, tmdbWatchProviders } from "../cache/schema";
 import type { WatchOffer, WatchProviders } from "../tmdb/client";
 import { getAvailability, type AvailabilityDeps } from "./availability";
 import type { MotnOption } from "./motn";
@@ -176,7 +176,7 @@ describe("getAvailability", () => {
     ]);
   });
 
-  it("reports a show streaming nowhere without asking MotN", async () => {
+  it("reports a title streaming nowhere without asking MotN", async () => {
     const { deps, providers, calls } = await setUp();
     providers.set("tv:125988", { link: null, offers: [] });
 
@@ -186,7 +186,7 @@ describe("getAvailability", () => {
     expect(calls).toEqual(["tmdb tv 125988 AU"]);
   });
 
-  it("treats a show TMDB doesn't know as streaming nowhere", async () => {
+  it("treats a title TMDB doesn't know as streaming nowhere", async () => {
     const { deps } = await setUp();
 
     expect(await getAvailability(deps, [{ kind: "tv", tmdbId: 1 }])).toEqual({
@@ -239,7 +239,7 @@ describe("getAvailability", () => {
     ]);
   });
 
-  it("fetches each show once however often it is listed", async () => {
+  it("fetches each title once however often it is listed", async () => {
     const { deps, providers, calls } = await setUp();
     providers.set("tv:125988", { link: null, offers: [] });
 
@@ -319,7 +319,7 @@ describe("getAvailability", () => {
       });
     });
 
-    it("returns null for a show that has never been fetched", async () => {
+    it("returns null for a title that has never been fetched", async () => {
       const { deps, providers } = await setUp();
       providers.set("tv:125988", new Error("TMDB is down"));
 
@@ -388,7 +388,7 @@ describe("openCacheDb", () => {
     expect(await cache.select().from(motnLinks)).toEqual([
       { kind: "tv", tmdbId: 87108, region: "AU", options: [], serviceIds: ["hbo-max"], fetchedAt },
     ]);
-    expect(await cache.select().from(tmdbShowDetails)).toEqual([
+    expect(await cache.select().from(tmdbContentDetails)).toEqual([
       { kind: "tv", tmdbId: 87108, genres: ["Drama"], status: "Ended", fetchedAt },
     ]);
     const check = createClient({ url });

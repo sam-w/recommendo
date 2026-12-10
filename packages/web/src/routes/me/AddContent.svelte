@@ -3,7 +3,7 @@
   import { enhance } from "$app/forms";
   import type { ContentKind } from "#lib/content.ts";
   import type { GodTierItem, SaveFailure } from "#lib/server/recommendations.ts";
-  import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
+  import type { ContentLookup } from "#lib/server/tmdb/lookup.ts";
   import {
     Button,
     Checkbox,
@@ -26,7 +26,7 @@
     showingKind,
     godTier,
   }: {
-    lookup: Extract<ShowLookup, { ok: true }>;
+    lookup: Extract<ContentLookup, { ok: true }>;
     /** Whether this page shows Recommended, which is where the form adds to unless changed. */
     showingRecommended: boolean;
     /** The kind this page shows, which content TMDB couldn't match is added as unless changed. */
@@ -53,7 +53,7 @@
   <Notice>No matching content found.</Notice>
 {:else}
   {#if lookup.choices.length > 1}
-    <!-- A save's error belongs to the show it was for, so picking another clears it. -->
+    <!-- A save's error belongs to the title it was for, so picking another clears it. -->
     <fieldset class="mb-6 flex flex-col gap-2" onchange={() => (failed = undefined)}>
       <legend class="mb-2 text-sm font-semibold tracking-wide">Which one?</legend>
       {#each lookup.choices as { tmdb, details }, index (index)}
@@ -71,8 +71,8 @@
   {/if}
 
   {#if choice}
-    {@const show = choice.details}
-    {@const kind = show.kind ?? unmatchedKind}
+    {@const content = choice.details}
+    {@const kind = content.kind ?? unmatchedKind}
     {#key choice}
       <form
         method="POST"
@@ -87,36 +87,36 @@
       >
         <p class="text-parchment-200">Check the details, then add it.</p>
         <div class="flex flex-col gap-5 sm:flex-row">
-          <Poster src={show.imageUrl} width={110} />
+          <Poster src={content.imageUrl} width={110} />
           <div class="flex flex-1 flex-col gap-4">
-            <Field label="Title"><Input name="title" value={show.title} /></Field>
+            <Field label="Title"><Input name="title" value={content.title} /></Field>
             <Field label="Link"><Input name="url" value={lookup.url ?? ""} /></Field>
-            {#if show.kind === null}
+            {#if content.kind === null}
               <fieldset class="flex flex-wrap gap-x-5 gap-y-2">
                 <legend class="mb-2 text-sm font-semibold tracking-wide">It's</legend>
                 <Radio name="kind" bind:group={unmatchedKind} value="tv">TV</Radio>
                 <Radio name="kind" bind:group={unmatchedKind} value="movie">A movie</Radio>
               </fieldset>
             {:else}
-              <input type="hidden" name="kind" value={show.kind} />
+              <input type="hidden" name="kind" value={content.kind} />
             {/if}
             <p class="text-sm text-parchment-200">
-              {kind === "movie" ? "Released" : "First aired"}: {show.releaseDate ?? "unknown"} · TMDB:
-              {#if show.tmdbUrl}<a href={show.tmdbUrl}>{show.tmdbId}</a>{:else}no match{/if}
+              {kind === "movie" ? "Released" : "First aired"}: {content.releaseDate ?? "unknown"} · TMDB:
+              {#if content.tmdbUrl}<a href={content.tmdbUrl}>{content.tmdbId}</a>{:else}no match{/if}
             </p>
           </div>
         </div>
 
         <DescriptionInput
-          value={show.overviewChoices[0]?.text ?? ""}
-          choices={show.overviewChoices.map(sourceChoice)}
+          value={content.overviewChoices[0]?.text ?? ""}
+          choices={content.overviewChoices.map(sourceChoice)}
         />
 
         <Field label="Note"><Textarea name="note" rows={3} /></Field>
 
-        <input type="hidden" name="imageUrl" value={show.imageUrl ?? ""} />
-        <input type="hidden" name="tmdbId" value={show.tmdbId ?? ""} />
-        <input type="hidden" name="releaseDate" value={show.releaseDate ?? ""} />
+        <input type="hidden" name="imageUrl" value={content.imageUrl ?? ""} />
+        <input type="hidden" name="tmdbId" value={content.tmdbId ?? ""} />
+        <input type="hidden" name="releaseDate" value={content.releaseDate ?? ""} />
 
         <Checkbox name="consumed" bind:checked={consumed}>I've consumed it</Checkbox>
         {#if consumed}

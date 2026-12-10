@@ -1,6 +1,6 @@
-// Shows where shows stream in Australia, from TMDB (JustWatch) and Movie of the Night:
+// Shows where titles stream in Australia, from TMDB (JustWatch) and Movie of the Night:
 // `pnpm --filter web where [title|tmdbId...]`, where an id is a TV series'. Needs TMDB_API_TOKEN,
-// and MOTN_API_KEY for deep links, in packages/web/.env. Each run asks MotN once per show (free
+// and MOTN_API_KEY for deep links, in packages/web/.env. Each run asks MotN once per title (free
 // plan: 1,000 requests a month).
 //
 // `pnpm --filter web where --services` lists live Australian providers from both APIs that
@@ -36,24 +36,24 @@ async function showAvailability(
   if (!motn) console.log("MOTN_API_KEY is not set: no deep links.\n");
 
   for (const input of inputs) {
-    const show = /^\d+$/.test(input)
-      ? await tmdb.getShow("tv", Number(input))
+    const match = /^\d+$/.test(input)
+      ? await tmdb.getContent("tv", Number(input))
       : (await tmdb.search(input))[0];
-    if (!show) {
+    if (!match) {
       console.log(`${input}: not found on TMDB\n`);
       continue;
     }
     // A fresh in-memory cache, so everything is fetched live.
     const deps = { cache: await openCacheDb(":memory:"), now: () => new Date(), tmdb, motn };
-    const availability = await getAvailability(deps, [show]);
+    const availability = await getAvailability(deps, [match]);
     console.log(
       JSON.stringify(
         {
-          show: `${show.name} (${show.releaseDate?.slice(0, 4) ?? "?"}) ${show.kind} #${show.tmdbId}`,
-          tmdbOffers: (await tmdb.getWatchProviders(show.kind, show.tmdbId, "AU"))?.offers.map(
+          title: `${match.name} (${match.releaseDate?.slice(0, 4) ?? "?"}) ${match.kind} #${match.tmdbId}`,
+          tmdbOffers: (await tmdb.getWatchProviders(match.kind, match.tmdbId, "AU"))?.offers.map(
             (offer) => `${offer.type}: ${offer.name} #${offer.providerId}`,
           ),
-          availability: availability[contentKey(show.kind, show.tmdbId)],
+          availability: availability[contentKey(match.kind, match.tmdbId)],
         },
         null,
         2,

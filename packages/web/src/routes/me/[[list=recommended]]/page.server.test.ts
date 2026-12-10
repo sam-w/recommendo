@@ -20,7 +20,7 @@ import {
 import { actions, load } from "./+page.server";
 
 vi.mock("#lib/server/db/index.ts", () => ({ data: {} }));
-// No TMDB or Movie of the Night tokens, so show lookup and where-to-watch stay offline.
+// No TMDB or Movie of the Night tokens, so content lookup and where-to-watch stay offline.
 vi.mock("$app/env/private", () => ({ TMDB_API_TOKEN: undefined, MOTN_API_KEY: undefined }));
 
 const ada = signedInLocals("user-a", "ada@example.com");
@@ -114,7 +114,7 @@ describe("load", () => {
 
 describe("actions", () => {
   it.each<[ActionName, Record<string, string>]>([
-    ["find", { show: "Silo" }],
+    ["find", { query: "Silo" }],
     ["add", { title: "Silo" }],
     ["update", { id: "id-1", note: "changed" }],
     ["delete", { id: "id-1" }],
@@ -154,7 +154,7 @@ describe("actions", () => {
     expect(await listRecommendations(data, "user-a")).toMatchObject([{ rating: 2 }]);
   });
 
-  it("adds a sixth God-tier show only in place of one of the five", async () => {
+  it("adds a sixth God-tier title only in place of one of the five", async () => {
     await addGodTier(data, "user-a", "tv", 5);
 
     expect(await submit("add", ada, { title: "Silo", consumed: "on", rating: "1" })).toMatchObject({

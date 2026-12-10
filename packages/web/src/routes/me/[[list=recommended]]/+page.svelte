@@ -6,7 +6,7 @@
   import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
-  import AddShow from "../AddShow.svelte";
+  import AddContent from "../AddContent.svelte";
   import EditRecommendation from "../EditRecommendation.svelte";
   import ItemAction from "../ItemAction.svelte";
   import RateForm from "../RateForm.svelte";
@@ -60,7 +60,7 @@
   {:else}
     <form method="POST" action="?/find" use:enhance class="flex flex-wrap items-end gap-3">
       <Field label="Link or title" class="min-w-60 flex-1">
-        <Input name="show" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
+        <Input name="query" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
       </Field>
       <!-- As tall as the input beside it, so their tops line up as well as their bottoms. -->
       <Button class="h-11">Find</Button>
@@ -85,7 +85,7 @@
     {:else if form?.lookup}
       <div class="mt-6">
         {#key form.lookup}
-          <AddShow
+          <AddContent
             lookup={form.lookup}
             showingRecommended={data.consumed}
             showingKind={kind}
@@ -118,7 +118,7 @@
         {#if item.id === data.editingId && data.descriptions}
           <EditRecommendation {item} descriptions={data.descriptions} failed={form?.updateFailed} />
         {:else}
-          <!-- Opening the form fetches the show's linked page and TMDB, too much to do on hover. -->
+          <!-- Opening the form fetches the item's linked page and TMDB, too much to do on hover. -->
           <Button
             href="{listHref(page.url, { edit: item.id })}#{item.id}"
             size="sm"

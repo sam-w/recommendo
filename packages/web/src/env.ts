@@ -18,7 +18,7 @@ export const variables = defineEnvVars({
   },
   TMDB_API_TOKEN: {
     description:
-      "TMDB 'API Read Access Token' (themoviedb.org → Settings → API). Show lookup is off without it.",
+      "TMDB 'API Read Access Token' (themoviedb.org → Settings → API). Content lookup is off without it.",
     schema: (value) => value || undefined,
   },
   MOTN_API_KEY: {

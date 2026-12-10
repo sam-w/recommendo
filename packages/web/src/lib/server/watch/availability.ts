@@ -11,7 +11,7 @@ import { serviceForTmdbProvider, type Service } from "./services";
 export type WatchOption = {
   serviceId: string;
   name: string;
-  /** Straight to the show on the service, when Movie of the Night has one. */
+  /** Straight to the title on the service, when Movie of the Night has one. */
   link: string | null;
   /** The service's logo; null for providers not in services.ts. */
   logoUrl: string | null;
@@ -20,7 +20,7 @@ export type WatchOption = {
 export type Availability = {
   free: WatchOption[];
   subscription: WatchOption[];
-  /** TMDB's "where to watch" page for the show. */
+  /** TMDB's "where to watch" page for the title. */
   tmdbLink: string | null;
 };
 
@@ -38,22 +38,22 @@ const MOTN_COUNTRY = "au";
 const TMDB_MAX_AGE_MS = DAY_MS;
 // Links rarely change, and the free plan allows 1,000 requests a month.
 const MOTN_MAX_AGE_MS = 30 * DAY_MS;
-const MAX_CONCURRENT_SHOWS = 4;
+const MAX_CONCURRENT_TITLES = 4;
 
 /**
- * Where each show streams in Australia, by `contentKey`, or null if that has never been fetched.
+ * Where each title streams in Australia, by `contentKey`, or null if that has never been fetched.
  * Stale data is refreshed; if a refresh fails the older data is used.
  */
 export async function getAvailability(
   deps: AvailabilityDeps,
-  shows: ContentRef[],
+  refs: ContentRef[],
 ): Promise<Record<string, Availability | null>> {
   const now = deps.now();
   await deleteOldRows(deps.cache, now);
-  const unique = uniqueRefs(shows);
+  const unique = uniqueRefs(refs);
   if (unique.length === 0) return {};
   // Rows for the same ids in another kind come too, and are ignored.
-  const ids = unique.map(([, show]) => show.tmdbId);
+  const ids = unique.map(([, ref]) => ref.tmdbId);
 
   const [providerRows, linkRows] = await Promise.all([
     deps.cache
@@ -72,10 +72,10 @@ export async function getAvailability(
   );
   const cachedLinks = new Map(linkRows.map((row) => [contentKey(row.kind, row.tmdbId), row]));
 
-  const entries = await mapWithLimit(unique, MAX_CONCURRENT_SHOWS, async ([key, show]) => {
-    const providers = await currentProviders(deps, show, cachedProviders.get(key), now);
+  const entries = await mapWithLimit(unique, MAX_CONCURRENT_TITLES, async ([key, ref]) => {
+    const providers = await currentProviders(deps, ref, cachedProviders.get(key), now);
     if (!providers) return [key, null] as const;
-    const links = await currentLinks(deps, show, providers, cachedLinks.get(key), now);
+    const links = await currentLinks(deps, ref, providers, cachedLinks.get(key), now);
     return [key, merge(providers, links)] as const;
   });
   return Object.fromEntries(entries);
@@ -89,7 +89,7 @@ async function currentProviders(
 ): Promise<WatchProviders | undefined> {
   if (cached && isFresh(cached.fetchedAt, now, TMDB_MAX_AGE_MS)) return cached;
   try {
-    // A show TMDB doesn't know is cached as streaming nowhere, so it isn't asked for again today.
+    // A title TMDB doesn't know is cached as streaming nowhere, so it isn't asked for again today.
     const { link, offers } = (await deps.tmdb.getWatchProviders(kind, tmdbId, TMDB_REGION)) ?? {
       link: null,
       offers: [],

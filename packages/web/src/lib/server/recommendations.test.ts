@@ -712,8 +712,8 @@ describe("service", () => {
   });
 });
 
-describe("one recommendation per show", () => {
-  it("rejects a second recommendation of the same TMDB show", async () => {
+describe("one recommendation per title", () => {
+  it("rejects a second recommendation of the same TMDB title", async () => {
     await createRecommendation(ctx, "user-a", severance);
 
     expect(
@@ -728,7 +728,7 @@ describe("one recommendation per show", () => {
     expect(await listRecommendations(ctx, "user-a")).toHaveLength(1);
   });
 
-  it("reports that the show is already on Recommended", async () => {
+  it("reports that the title is already on Recommended", async () => {
     await createRecommendation(ctx, "user-a", severance, { consumed: true });
 
     expect(await createRecommendation(ctx, "user-a", severance)).toEqual({
@@ -740,7 +740,7 @@ describe("one recommendation per show", () => {
     });
   });
 
-  it("reports a duplicate, not an error, when two saves of the same show race", async () => {
+  it("reports a duplicate, not an error, when two saves of the same title race", async () => {
     // Both duplicate checks run before either insert, so the second insert hits the unique index.
     const results = await Promise.all([
       createRecommendation(ctx, "user-a", severance),
@@ -786,7 +786,7 @@ describe("one recommendation per show", () => {
     });
   });
 
-  it("lets different users recommend the same show", async () => {
+  it("lets different users recommend the same title", async () => {
     await createRecommendation(ctx, "user-a", severance);
 
     const result = await createRecommendation(ctx, "user-b", severance);

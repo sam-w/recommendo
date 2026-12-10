@@ -16,6 +16,6 @@ export function deleteBefore(now: Date): Date {
 }
 
 /** Each title once, with its `contentKey`. */
-export function uniqueRefs(shows: ContentRef[]): [string, ContentRef][] {
-  return [...new Map(shows.map((show) => [contentKey(show.kind, show.tmdbId), show]))];
+export function uniqueRefs(refs: ContentRef[]): [string, ContentRef][] {
+  return [...new Map(refs.map((ref) => [contentKey(ref.kind, ref.tmdbId), ref]))];
 }

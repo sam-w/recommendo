@@ -12,7 +12,7 @@ describe("NotSaved", () => {
     expect(body).toContain("Not saved: the title is missing; the note is too long.");
   });
 
-  it("links to the show already on this page's list", () => {
+  it("links to the title already on this page's list", () => {
     const { body } = render(NotSaved, {
       props: {
         failed: {
@@ -27,7 +27,7 @@ describe("NotSaved", () => {
     expect(body).toContain('Already on your To consume list: <a href="#abc">see it below</a>.');
   });
 
-  it("links to the show on the other list", () => {
+  it("links to the title on the other list", () => {
     const { body } = render(NotSaved, {
       props: {
         failed: {
@@ -44,7 +44,7 @@ describe("NotSaved", () => {
     expect(body).toContain('Already on your To consume list: <a href="/me#abc">see it</a>.');
   });
 
-  it("links to the show among the other kind", () => {
+  it("links to the title among the other kind", () => {
     const { body } = render(NotSaved, {
       props: {
         failed: {

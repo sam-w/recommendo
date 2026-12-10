@@ -108,7 +108,7 @@ export function listHref(
 
 /**
  * `added` keeps the given order, which is newest first. `released` puts the latest release date
- * first, shows without one last, and keeps the given order for ties.
+ * first, items without one last, and keeps the given order for ties.
  */
 export function sortItems<T extends { releaseDate: string | null }>(items: T[], sort: Sort): T[] {
   if (sort === "added") return items;

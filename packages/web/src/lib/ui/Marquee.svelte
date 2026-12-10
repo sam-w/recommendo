@@ -3,7 +3,7 @@
   A carnival sign: brass lettering on a burgundy board. Use for page titles and section headings;
   `level` picks the heading element, `size` the look. `lit` rings it with bulbs. `icon` is an image
   set before the lettering, e.g. a streaming service's logo on a group heading, and `count` follows
-  it in the body font, e.g. the number of shows in the group. `footer` is set in the sign below the
+  it in the body font, e.g. the number of items in the group. `footer` is set in the sign below the
   heading, e.g. a control for what the section shows.
 -->
 <script lang="ts">

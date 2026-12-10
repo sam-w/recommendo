@@ -1,6 +1,6 @@
 <!--
   @component
-  A show's poster in a thin brass frame, or a blank placeholder when there is no image or it fails
+  A title's poster in a thin brass frame, or a blank placeholder when there is no image or it fails
   to load. Always 2:3, so the card doesn't shift when it loads; other shapes are cropped to fit.
 -->
 <script lang="ts">
