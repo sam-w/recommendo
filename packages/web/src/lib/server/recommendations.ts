@@ -1,45 +1,22 @@
 import { and, asc, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { DEFAULT_KIND, isContentKind, type ContentKind } from "../content";
-import { CLOSE_TO_PERFECTION, GOD_TIER, GOD_TIER_LIMIT, isRating, type Rating } from "../rating";
+import type { ContentKind } from "../content";
+import { CLOSE_TO_PERFECTION, GOD_TIER, GOD_TIER_LIMIT, type Rating } from "../rating";
 import type { DataContext } from "./context";
 import { profile, recommendation, user } from "./db/schema";
+import { isUniqueViolation } from "./errors";
 import { normalizeHandle } from "./profiles";
-import { primarySourceFor } from "./tmdb/sources";
+import {
+  hasErrors,
+  optionalText,
+  ratingFrom,
+  validateRecommendation,
+  type FieldErrors,
+  type RatingInput,
+  type RecommendationInput,
+} from "./recommendation-input";
 
 export type Recommendation = Omit<typeof recommendation.$inferSelect, "userId">;
-
-/** Values as they arrive from a form: missing, empty or untrimmed. */
-export type RecommendationInput = {
-  title?: string | null;
-  note?: string | null;
-  url?: string | null;
-  description?: string | null;
-  imageUrl?: string | null;
-  /** A `ContentKind`; TV when missing. */
-  kind?: string | null;
-  tmdbId?: string | number | null;
-  releaseDate?: string | null;
-};
-
-/** A rating as it arrives from a form: "1" to "3", or missing or empty for none. */
-export type RatingInput = string | number | null | undefined;
-
-type Field = keyof RecommendationInput | "rating";
-export type FieldError = "required" | "too_long" | "invalid";
-export type FieldErrors = Partial<Record<Field, FieldError>>;
-
-type ValidInput = {
-  title: string;
-  note: string | null;
-  url: string | null;
-  service: string | null;
-  description: string | null;
-  imageUrl: string | null;
-  kind: ContentKind;
-  tmdbId: number | null;
-  releaseDate: string | null;
-};
 
 export type SaveResult =
   | { ok: true; recommendation: Recommendation }
@@ -53,6 +30,8 @@ export type SaveResult =
     }
   | { ok: false; reason: "god_tier_full"; kind: ContentKind; godTier: GodTierItem[] }
   | { ok: false; reason: "not_found" };
+
+export type SaveFailure = Extract<SaveResult, { ok: false }>;
 
 /** A God-tier item on the user's Recommended list. */
 export type GodTierItem = { id: string; title: string; kind: ContentKind };
@@ -79,14 +58,6 @@ export type PublicList = {
   items: Recommendation[];
 };
 
-const MAX_LENGTH = {
-  title: 200,
-  note: 2000,
-  url: 2048,
-  description: 4000,
-  imageUrl: 2048,
-} as const;
-
 const columns = {
   id: recommendation.id,
   title: recommendation.title,
@@ -103,56 +74,6 @@ const columns = {
   createdAt: recommendation.createdAt,
   updatedAt: recommendation.updatedAt,
 };
-
-export function validateRecommendation(
-  input: RecommendationInput,
-): { ok: true; value: ValidInput } | { ok: false; errors: FieldErrors } {
-  const errors: FieldErrors = {};
-  const text = (field: Exclude<keyof RecommendationInput, "tmdbId">): string | null =>
-    input[field]?.trim() || null;
-
-  const kind = text("kind") ?? DEFAULT_KIND;
-  if (!isContentKind(kind)) errors.kind = "invalid";
-
-  const title = text("title");
-  if (!title) errors.title = "required";
-  else if (title.length > MAX_LENGTH.title) errors.title = "too_long";
-
-  const note = optionalText(input, "note", errors);
-  const description = optionalText(input, "description", errors);
-
-  const tmdbId = positiveInteger(input.tmdbId);
-  if (tmdbId === INVALID) errors.tmdbId = "invalid";
-
-  const releaseDate = text("releaseDate");
-  if (releaseDate && !isIsoDate(releaseDate)) errors.releaseDate = "invalid";
-
-  const url = httpUrl(text("url"));
-  if (url === INVALID) errors.url = "invalid";
-  else if (url && url.length > MAX_LENGTH.url) errors.url = "too_long";
-
-  const imageUrl = httpUrl(text("imageUrl"));
-  if (imageUrl === INVALID) errors.imageUrl = "invalid";
-  else if (imageUrl && imageUrl.length > MAX_LENGTH.imageUrl) errors.imageUrl = "too_long";
-
-  // The first five conditions repeat checks above so TypeScript narrows the types.
-  if (
-    !title ||
-    !isContentKind(kind) ||
-    url === INVALID ||
-    imageUrl === INVALID ||
-    tmdbId === INVALID ||
-    Object.keys(errors).length > 0
-  ) {
-    return { ok: false, errors };
-  }
-  // Derived from the link rather than taken from the form.
-  const service = url ? (primarySourceFor(new URL(url))?.id ?? null) : null;
-  return {
-    ok: true,
-    value: { title, note, url, service, description, imageUrl, kind, tmdbId, releaseDate },
-  };
-}
 
 /** The user's items, newest first: on Recommended, by when each was consumed; otherwise by when added. */
 export async function listRecommendations(
@@ -183,7 +104,7 @@ export async function createRecommendation(
   const valid = validateRecommendation(input);
   const errors: FieldErrors = valid.ok ? {} : { ...valid.errors };
   const rating = consumed ? ratingFrom(choice.rating, errors) : null;
-  if (!valid.ok || Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
+  if (!valid.ok || hasErrors(errors)) return { ok: false, reason: "invalid", errors };
 
   const existing = await findSameShow(ctx, userId, valid.value);
   if (existing) return duplicate(existing);
@@ -216,31 +137,6 @@ export async function createRecommendation(
   }
 }
 
-/** Replaces every editable field. Only the owner can update; anyone else gets `not_found`. */
-export async function updateRecommendation(
-  ctx: DataContext,
-  userId: string,
-  id: string,
-  input: RecommendationInput,
-): Promise<SaveResult> {
-  const valid = validateRecommendation(input);
-  if (!valid.ok) return { ok: false, reason: "invalid", errors: valid.errors };
-
-  const existing = await findSameShow(ctx, userId, valid.value);
-  if (existing && existing.id !== id) return duplicate(existing);
-
-  try {
-    const [saved] = await ctx.db
-      .update(recommendation)
-      .set({ ...valid.value, updatedAt: ctx.now() })
-      .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
-      .returning(columns);
-    return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
-  } catch (error) {
-    return duplicateAfterRace(ctx, userId, valid.value, error);
-  }
-}
-
 /**
  * Changes only the recommender's note and the chosen description; empty clears them. Only the
  * owner can update; anyone else gets `not_found`.
@@ -254,14 +150,14 @@ export async function updateNoteAndDescription(
   const errors: FieldErrors = {};
   const note = optionalText(input, "note", errors);
   const description = optionalText(input, "description", errors);
-  if (Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
+  if (hasErrors(errors)) return { ok: false, reason: "invalid", errors };
 
   const [saved] = await ctx.db
     .update(recommendation)
     .set({ note, description, updatedAt: ctx.now() })
-    .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
+    .where(owned(userId, id))
     .returning(columns);
-  return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
+  return savedOrNotFound(saved);
 }
 
 /**
@@ -277,7 +173,7 @@ export async function setConsumed(
 ): Promise<SaveResult> {
   const errors: FieldErrors = {};
   const rating = consumed ? ratingFrom(choice.rating, errors) : null;
-  if (Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
+  if (hasErrors(errors)) return { ok: false, reason: "invalid", errors };
 
   const item = await findOwn(ctx, userId, id);
   if (!item) return { ok: false, reason: "not_found" };
@@ -291,10 +187,10 @@ export async function setConsumed(
     ctx.db
       .update(recommendation)
       .set({ consumedAt: consumed ? now : null, rating, updatedAt: now })
-      .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
+      .where(owned(userId, id))
       .returning(columns),
   );
-  return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
+  return savedOrNotFound(saved);
 }
 
 /**
@@ -309,7 +205,7 @@ export async function setRating(
 ): Promise<SaveResult> {
   const errors: FieldErrors = {};
   const rating = ratingFrom(choice.rating, errors);
-  if (Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
+  if (hasErrors(errors)) return { ok: false, reason: "invalid", errors };
 
   const item = await findOwn(ctx, userId, id);
   if (!item?.consumed) return { ok: false, reason: "not_found" };
@@ -322,16 +218,10 @@ export async function setRating(
     ctx.db
       .update(recommendation)
       .set({ rating, updatedAt: ctx.now() })
-      .where(
-        and(
-          eq(recommendation.id, id),
-          eq(recommendation.userId, userId),
-          isNotNull(recommendation.consumedAt),
-        ),
-      )
+      .where(and(owned(userId, id), isNotNull(recommendation.consumedAt)))
       .returning(columns),
   );
-  return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
+  return savedOrNotFound(saved);
 }
 
 /** The user's God-tier items, both kinds, by title. */
@@ -351,7 +241,7 @@ export async function deleteRecommendation(
 ): Promise<boolean> {
   const deleted = await ctx.db
     .delete(recommendation)
-    .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)))
+    .where(owned(userId, id))
     .returning({ id: recommendation.id });
   return deleted.length > 0;
 }
@@ -414,7 +304,7 @@ async function findOwn(
   const [row] = await ctx.db
     .select({ kind: recommendation.kind, consumedAt: recommendation.consumedAt })
     .from(recommendation)
-    .where(and(eq(recommendation.id, id), eq(recommendation.userId, userId)));
+    .where(owned(userId, id));
   return row && { kind: row.kind, consumed: row.consumedAt !== null };
 }
 
@@ -447,7 +337,7 @@ async function roomFor(
   const demote = ctx.db
     .update(recommendation)
     .set({ rating: CLOSE_TO_PERFECTION, updatedAt: ctx.now() })
-    .where(and(eq(recommendation.id, demoteId ?? ""), eq(recommendation.userId, userId)));
+    .where(owned(userId, demoteId ?? ""));
   return { ok: true, demote };
 }
 
@@ -475,61 +365,17 @@ async function duplicateAfterRace(
 }
 
 function isSameShowViolation(error: unknown): boolean {
-  for (let e = error; e instanceof Error; e = e.cause) {
-    if (
-      e.message.includes(
-        "UNIQUE constraint failed: recommendation.user_id, recommendation.kind, recommendation.tmdb_id",
-      )
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return isUniqueViolation(
+    error,
+    "recommendation.user_id, recommendation.kind, recommendation.tmdb_id",
+  );
 }
 
-/** Trimmed text, null when empty; records `too_long` in `errors`. */
-function optionalText(
-  input: Pick<RecommendationInput, "note" | "description">,
-  field: "note" | "description",
-  errors: FieldErrors,
-): string | null {
-  const value = input[field]?.trim() || null;
-  if (value && value.length > MAX_LENGTH[field]) errors[field] = "too_long";
-  return value;
+/** The item `id`, if `userId` owns it. */
+function owned(userId: string, id: string): SQL | undefined {
+  return and(eq(recommendation.id, id), eq(recommendation.userId, userId));
 }
 
-/** A rating from a form, null when empty; records `invalid` in `errors`. */
-function ratingFrom(value: RatingInput, errors: FieldErrors): Rating | null {
-  const text = String(value ?? "").trim();
-  if (text === "") return null;
-  const rating = Number(text);
-  if (isRating(rating)) return rating;
-  errors.rating = "invalid";
-  return null;
-}
-
-const INVALID = Symbol("invalid");
-
-function positiveInteger(
-  value: string | number | null | undefined,
-): number | null | typeof INVALID {
-  if (value === null || value === undefined) return null;
-  const text = String(value).trim();
-  if (text === "") return null;
-  return /^[1-9]\d{0,9}$/.test(text) ? Number(text) : INVALID;
-}
-
-/** A real calendar date written as YYYY-MM-DD. */
-function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}
-
-/** Normalised http(s) URL, null when empty, or INVALID. */
-function httpUrl(value: string | null): string | null | typeof INVALID {
-  if (!value) return null;
-  if (!URL.canParse(value)) return INVALID;
-  const url = new URL(value);
-  return url.protocol === "http:" || url.protocol === "https:" ? url.href : INVALID;
+function savedOrNotFound(saved: Recommendation | undefined): SaveResult {
+  return saved ? { ok: true, recommendation: saved } : { ok: false, reason: "not_found" };
 }

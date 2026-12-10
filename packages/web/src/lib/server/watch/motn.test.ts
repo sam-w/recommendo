@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { fakeJsonFetch } from "../testing";
 import { createMotnClient, MotnError } from "./motn";
 
-/** Answers every request with `status` and `body`, recording the URLs and headers sent. */
 function fakeClient(status: number, body: unknown) {
-  const requests: { url: string; headers: Record<string, string> }[] = [];
-  const client = createMotnClient({
-    apiKey: "test-key",
-    fetch: async (url, init) => {
-      requests.push({ url, headers: init.headers });
-      return { status, ok: status >= 200 && status < 300, json: async () => body };
-    },
-  });
-  return { client, requests };
+  const { fetch, requests } = fakeJsonFetch(status, body);
+  return { client: createMotnClient({ apiKey: "test-key", fetch }), requests };
 }
 
 const service = (id: string) => ({ id, name: id, homePage: `https://${id}.example/` });

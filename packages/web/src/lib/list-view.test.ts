@@ -4,8 +4,6 @@ import type { ContentKind } from "#lib/content.ts";
 import type { Rating } from "#lib/rating.ts";
 import {
   groupItems,
-  groupServiceId,
-  groupRating,
   groupingsFor,
   isComedy,
   isRecommendedPath,
@@ -416,9 +414,9 @@ describe("groupItems", () => {
   it("names each rating group's tier, for its stars", () => {
     const items = [item("severance", 1, null, "tv", 1), item("silo", 2)];
 
-    expect(groupItems(items, "rating", noData).map((group) => groupRating(group.key))).toEqual([
+    expect(groupItems(items, "rating", noData).map((group) => group.rating)).toEqual([
       1,
-      null,
+      undefined,
     ]);
   });
 
@@ -480,8 +478,8 @@ describe("splitHidden", () => {
   });
 });
 
-describe("groupServiceId", () => {
-  it("reads the service from a service group's key", () => {
+describe("group serviceId", () => {
+  it("names a service group's service", () => {
     const [group] = groupItems([item("a", 1)], "service", {
       ...noData,
       availability: {
@@ -489,9 +487,12 @@ describe("groupServiceId", () => {
       },
     });
 
-    expect(groupServiceId(group?.key ?? "")).toBe("binge");
-    expect(groupServiceId("not-streaming")).toBeNull();
-    expect(groupServiceId("genre:Drama")).toBeNull();
+    expect(group?.serviceId).toBe("binge");
+    const [notStreaming] = groupItems([item("a", 1)], "service", {
+      ...noData,
+      availability: { "tv:1": { free: [], subscription: [], tmdbLink: null } },
+    });
+    expect(notStreaming?.serviceId).toBeUndefined();
   });
 });
 

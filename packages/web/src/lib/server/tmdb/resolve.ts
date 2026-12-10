@@ -1,4 +1,5 @@
 import { isContentKind, type ContentKind } from "../../content";
+import { parseHttpUrl } from "../parse";
 import type { UnfurlMetadata, UnfurlResult } from "../unfurl/unfurl";
 import type { TmdbClient, TmdbShow } from "./client";
 
@@ -38,7 +39,7 @@ export async function resolveShow(input: string, deps: ResolveDeps): Promise<Res
   if (!text) return { ok: false, error: "empty" };
 
   try {
-    const url = httpUrl(text);
+    const url = parseHttpUrl(text);
     if (!url) return await search(deps, "text", text);
 
     const tmdbTitle = tmdbTitleFrom(url);
@@ -85,12 +86,6 @@ function found(
   primarySource: PrimarySource | null = null,
 ): ResolveResult {
   return { ok: true, source, query, page, primarySource, candidates };
-}
-
-function httpUrl(text: string): URL | undefined {
-  if (!URL.canParse(text)) return undefined;
-  const url = new URL(text);
-  return url.protocol === "http:" || url.protocol === "https:" ? url : undefined;
 }
 
 function isHost(url: URL, domain: string): boolean {

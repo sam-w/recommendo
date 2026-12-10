@@ -9,11 +9,13 @@ import {
   listRecommendations,
 } from "#lib/server/recommendations.ts";
 import {
+  addGodTier,
   createTestContext,
   insertUser,
   partialEvent,
   redirectLocation,
   signedInLocals,
+  titles,
 } from "#lib/server/testing.ts";
 import { actions, load } from "./+page.server";
 
@@ -32,20 +34,6 @@ beforeEach(async () => {
 function runLoad(locals: App.Locals, list?: "recommended") {
   const url = new URL(list ? "http://localhost/me/recommended" : "http://localhost/me");
   return load(partialEvent<Parameters<typeof load>[0]>({ locals, params: { list }, url }));
-}
-
-const titles = (items: { title: string }[]) => items.map((item) => item.title);
-
-/** Adds `count` God-tier TV shows to Ada's Recommended, titled "tv 1", "tv 2", … */
-async function addGodTierShows(count: number) {
-  for (let n = 1; n <= count; n++) {
-    await createRecommendation(
-      data,
-      "user-a",
-      { title: `tv ${n}` },
-      { consumed: true, rating: "1" },
-    );
-  }
 }
 
 type ActionName = keyof typeof actions;
@@ -97,7 +85,7 @@ describe("load", () => {
 
   it("returns the user's God-tier items, for the rating picker to offer a swap", async () => {
     await setHandle(data, "user-a", "ada");
-    await addGodTierShows(1);
+    await addGodTier(data, "user-a", "tv", 1);
 
     expect(await runLoad(ada)).toMatchObject({
       godTier: [{ id: "id-1", title: "tv 1", kind: "tv" }],
@@ -167,7 +155,7 @@ describe("actions", () => {
   });
 
   it("adds a sixth God-tier show only in place of one of the five", async () => {
-    await addGodTierShows(5);
+    await addGodTier(data, "user-a", "tv", 5);
 
     expect(await submit("add", ada, { title: "Silo", consumed: "on", rating: "1" })).toMatchObject({
       status: 409,
@@ -221,7 +209,7 @@ describe("actions", () => {
   });
 
   it("keeps the item on To consume when God-tier is full", async () => {
-    await addGodTierShows(5);
+    await addGodTier(data, "user-a", "tv", 5);
     await createRecommendation(data, "user-a", { title: "Severance" });
 
     expect(
@@ -236,7 +224,7 @@ describe("actions", () => {
   });
 
   it("rates an item on Recommended, in place of a God-tier one when full", async () => {
-    await addGodTierShows(5);
+    await addGodTier(data, "user-a", "tv", 5);
     await createRecommendation(data, "user-a", { title: "Severance" }, { consumed: true });
 
     expect(await submit("rate", ada, { id: "id-6", rating: "1" })).toMatchObject({

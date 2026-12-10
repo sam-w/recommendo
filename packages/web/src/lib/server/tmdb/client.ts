@@ -1,4 +1,5 @@
 import { isContentKind, tmdbPageUrl, type ContentKind } from "../../content";
+import { isRecord } from "../parse";
 
 /** A TV series or a movie. */
 export type TmdbShow = {
@@ -184,8 +185,4 @@ function toShow(raw: unknown, kind: unknown): TmdbShow | undefined {
 
 function text(value: unknown): string | null {
   return (typeof value === "string" && value.trim()) || null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }

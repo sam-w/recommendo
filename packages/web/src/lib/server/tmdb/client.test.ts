@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fakeJsonFetch } from "../testing";
 import { createTmdbClient, TmdbError } from "./client";
 
 const severanceJson = {
@@ -42,17 +43,9 @@ const dune = {
   tmdbUrl: "https://www.themoviedb.org/movie/438631",
 };
 
-/** Answers every request with `status` and `body`, recording the URLs and headers sent. */
 function fakeClient(status: number, body: unknown) {
-  const requests: { url: string; headers: Record<string, string> }[] = [];
-  const client = createTmdbClient({
-    token: "test-token",
-    fetch: async (url, init) => {
-      requests.push({ url, headers: init.headers });
-      return { status, ok: status >= 200 && status < 300, json: async () => body };
-    },
-  });
-  return { client, requests };
+  const { fetch, requests } = fakeJsonFetch(status, body);
+  return { client: createTmdbClient({ token: "test-token", fetch }), requests };
 }
 
 describe("search", () => {

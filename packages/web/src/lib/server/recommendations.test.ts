@@ -12,25 +12,10 @@ import {
   setConsumed,
   setRating,
   updateNoteAndDescription,
-  updateRecommendation,
-  type Recommendation,
 } from "./recommendations";
-import { createTestContext, insertUser } from "./testing";
+import { addGodTier, createTestContext, insertUser, severance, titles } from "./testing";
 
 let ctx: DataContext;
-
-const titles = (items: Recommendation[]) => items.map((item) => item.title);
-
-const severance = {
-  title: "Severance",
-  url: "https://www.imdb.com/title/tt11280740/",
-  note: "Go in knowing nothing.",
-  imageUrl: "https://images.example.com/severance.jpg",
-  description: "Mark leads a team of office workers whose memories have been surgically divided.",
-  kind: "tv",
-  tmdbId: 95396,
-  releaseDate: "2022-02-17",
-};
 
 beforeEach(async () => {
   ctx = await createTestContext();
@@ -367,18 +352,6 @@ describe("setConsumed", () => {
   });
 });
 
-/** Adds `count` God-tier items of `kind` to Recommended, titled "tv 1", "tv 2", … */
-async function addGodTier(kind: "tv" | "movie", count: number) {
-  for (let n = 1; n <= count; n++) {
-    await createRecommendation(
-      ctx,
-      "user-a",
-      { title: `${kind} ${n}`, kind },
-      { consumed: true, rating: "1" },
-    );
-  }
-}
-
 const ratings = async () =>
   Object.fromEntries(
     (await listRecommendations(ctx, "user-a")).map((item) => [item.title, item.rating]),
@@ -417,15 +390,15 @@ describe("rating", () => {
   });
 
   it("allows five God-tier TV shows and five God-tier movies", async () => {
-    await addGodTier("tv", 5);
-    await addGodTier("movie", 5);
+    await addGodTier(ctx, "user-a", "tv", 5);
+    await addGodTier(ctx, "user-a", "movie", 5);
 
     expect(await listGodTier(ctx, "user-a")).toHaveLength(10);
   });
 
   it("reports God-tier as full, with the items that are God-tier, and saves nothing", async () => {
-    await addGodTier("tv", 5);
-    await addGodTier("movie", 1);
+    await addGodTier(ctx, "user-a", "tv", 5);
+    await addGodTier(ctx, "user-a", "movie", 1);
 
     expect(
       await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "1" }),
@@ -445,7 +418,7 @@ describe("rating", () => {
   });
 
   it("drops the chosen God-tier item to Close to Perfection to make room", async () => {
-    await addGodTier("tv", 5);
+    await addGodTier(ctx, "user-a", "tv", 5);
 
     const result = await createRecommendation(ctx, "user-a", severance, {
       consumed: true,
@@ -465,7 +438,7 @@ describe("rating", () => {
   });
 
   it("keeps the item to drop while God-tier has room", async () => {
-    await addGodTier("tv", 2);
+    await addGodTier(ctx, "user-a", "tv", 2);
 
     await createRecommendation(ctx, "user-a", severance, {
       consumed: true,
@@ -477,8 +450,8 @@ describe("rating", () => {
   });
 
   it("won't drop an item that isn't God-tier of the same kind", async () => {
-    await addGodTier("tv", 5);
-    await addGodTier("movie", 1);
+    await addGodTier(ctx, "user-a", "tv", 5);
+    await addGodTier(ctx, "user-a", "movie", 1);
 
     const result = await createRecommendation(ctx, "user-a", severance, {
       consumed: true,
@@ -498,15 +471,8 @@ describe("rating", () => {
   });
 
   it("does not let one user drop another user's God-tier item", async () => {
-    await addGodTier("tv", 5);
-    for (let n = 1; n <= 5; n++) {
-      await createRecommendation(
-        ctx,
-        "user-b",
-        { title: `b ${n}` },
-        { consumed: true, rating: "1" },
-      );
-    }
+    await addGodTier(ctx, "user-a", "tv", 5);
+    await addGodTier(ctx, "user-b", "tv", 5);
 
     const result = await createRecommendation(ctx, "user-b", severance, {
       consumed: true,
@@ -534,14 +500,7 @@ describe("setRating", () => {
   });
 
   it("keeps an item God-tier when God-tier is full", async () => {
-    for (let n = 1; n <= 5; n++) {
-      await createRecommendation(
-        ctx,
-        "user-a",
-        { title: `tv ${n}` },
-        { consumed: true, rating: "1" },
-      );
-    }
+    await addGodTier(ctx, "user-a", "tv", 5);
 
     const result = await setRating(ctx, "user-a", "id-2", { rating: "1" });
 
@@ -549,14 +508,7 @@ describe("setRating", () => {
   });
 
   it("swaps with the chosen God-tier item when God-tier is full", async () => {
-    for (let n = 1; n <= 5; n++) {
-      await createRecommendation(
-        ctx,
-        "user-a",
-        { title: `tv ${n}` },
-        { consumed: true, rating: "1" },
-      );
-    }
+    await addGodTier(ctx, "user-a", "tv", 5);
     await createRecommendation(ctx, "user-a", severance, { consumed: true, rating: "2" });
 
     expect(await setRating(ctx, "user-a", "id-6", { rating: "1" })).toMatchObject({
@@ -593,79 +545,6 @@ describe("setRating", () => {
     });
     const [saved] = await listRecommendations(ctx, "user-a");
     expect(saved?.rating).toBeNull();
-  });
-});
-
-describe("updateRecommendation", () => {
-  it("replaces the fields and keeps the creation time", async () => {
-    await createRecommendation(ctx, "user-a", severance);
-
-    expect(
-      await updateRecommendation(ctx, "user-a", "id-1", { title: "Severance (season 2)" }),
-    ).toEqual({
-      ok: true,
-      recommendation: {
-        id: "id-1",
-        title: "Severance (season 2)",
-        url: null,
-        note: null,
-        imageUrl: null,
-        service: null,
-        description: null,
-        kind: "tv",
-        tmdbId: null,
-        releaseDate: null,
-        consumedAt: null,
-        rating: null,
-        createdAt: new Date("2026-01-01T00:00:00.000Z"),
-        updatedAt: new Date("2026-01-01T00:00:01.000Z"),
-      },
-    });
-  });
-
-  it("does not let another user update the item", async () => {
-    await createRecommendation(ctx, "user-a", severance);
-
-    expect(await updateRecommendation(ctx, "user-b", "id-1", { title: "Mine now" })).toEqual({
-      ok: false,
-      reason: "not_found",
-    });
-    expect(await listRecommendations(ctx, "user-a")).toEqual([
-      {
-        id: "id-1",
-        title: "Severance",
-        url: "https://www.imdb.com/title/tt11280740/",
-        note: "Go in knowing nothing.",
-        imageUrl: "https://images.example.com/severance.jpg",
-        service: null,
-        description:
-          "Mark leads a team of office workers whose memories have been surgically divided.",
-        kind: "tv",
-        tmdbId: 95396,
-        releaseDate: "2022-02-17",
-        consumedAt: null,
-        rating: null,
-        createdAt: new Date("2026-01-01T00:00:00.000Z"),
-        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
-      },
-    ]);
-  });
-
-  it("returns not_found for an unknown id", async () => {
-    expect(await updateRecommendation(ctx, "user-a", "missing", severance)).toEqual({
-      ok: false,
-      reason: "not_found",
-    });
-  });
-
-  it("validates before looking up the item", async () => {
-    await createRecommendation(ctx, "user-a", severance);
-
-    expect(await updateRecommendation(ctx, "user-a", "id-1", { title: "" })).toEqual({
-      ok: false,
-      reason: "invalid",
-      errors: { title: "required" },
-    });
   });
 });
 
@@ -831,17 +710,6 @@ describe("service", () => {
 
     expect(result.ok && result.recommendation.service).toBe(service);
   });
-
-  it("is cleared when the link is removed", async () => {
-    await createRecommendation(ctx, "user-a", {
-      title: "Stranger Things",
-      url: "https://www.netflix.com/title/80057281",
-    });
-
-    const result = await updateRecommendation(ctx, "user-a", "id-1", { title: "Stranger Things" });
-
-    expect(result.ok && result.recommendation.service).toBeNull();
-  });
 });
 
 describe("one recommendation per show", () => {
@@ -931,31 +799,5 @@ describe("one recommendation per show", () => {
     await createRecommendation(ctx, "user-a", { title: "Another home video" });
 
     expect(await listRecommendations(ctx, "user-a")).toHaveLength(2);
-  });
-
-  it("rejects changing an item to a show already on the list", async () => {
-    await createRecommendation(ctx, "user-a", severance);
-    await createRecommendation(ctx, "user-a", { title: "Slow Horses" });
-
-    expect(
-      await updateRecommendation(ctx, "user-a", "id-2", { title: "Severance", tmdbId: 95396 }),
-    ).toEqual({
-      ok: false,
-      reason: "duplicate",
-      existingId: "id-1",
-      existingConsumed: false,
-      existingKind: "tv",
-    });
-  });
-
-  it("lets an item be re-saved with its own TMDB id", async () => {
-    await createRecommendation(ctx, "user-a", severance);
-
-    const result = await updateRecommendation(ctx, "user-a", "id-1", {
-      ...severance,
-      note: "Season 2 too.",
-    });
-
-    expect(result.ok && result.recommendation.note).toBe("Season 2 too.");
   });
 });

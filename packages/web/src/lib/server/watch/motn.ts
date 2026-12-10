@@ -1,4 +1,5 @@
 import type { ContentKind } from "../../content";
+import { isRecord } from "../parse";
 
 /** A link to watch a show, from Movie of the Night's Streaming Availability API. */
 export type MotnOption = {
@@ -70,8 +71,4 @@ function toOption(raw: unknown): MotnOption[] {
 // Rent and buy are left out.
 function isOptionType(type: string): type is MotnOption["type"] {
   return type === "free" || type === "subscription" || type === "addon";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }

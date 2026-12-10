@@ -3,7 +3,7 @@
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import { listHref } from "#lib/list-view.ts";
-  import type { Recommendation, SaveResult } from "#lib/server/recommendations.ts";
+  import type { Recommendation, SaveFailure } from "#lib/server/recommendations.ts";
   import type { DescriptionLookup } from "#lib/server/tmdb/lookup.ts";
   import { keepScroll } from "#lib/forms.ts";
   import { Button, Field, Loading, Notice, Textarea } from "#lib/ui/index.ts";
@@ -17,7 +17,7 @@
   }: {
     item: Recommendation;
     descriptions: Promise<DescriptionLookup | { ok: false; error: "tmdb_not_configured" }>;
-    failed?: Extract<SaveResult, { ok: false }>;
+    failed?: SaveFailure;
   } = $props();
 
   // The starting text. Held here rather than in DescriptionInput so typing while the choices load

@@ -3,10 +3,21 @@
  * groups goes in the one most items could go in.
  */
 
-/** A group an item could go in. `icon` is a logo for the group, e.g. its service's. */
-export type Candidate = { key: string; label: string; icon?: string | null };
+import type { Rating } from "./rating";
 
-export type Group<T> = { key: string; label: string; icon: string | null; items: T[] };
+/**
+ * A group an item could go in. `icon` is a logo for the group, e.g. its service's. Service and
+ * rating groups name their service or tier.
+ */
+export type Candidate = {
+  key: string;
+  label: string;
+  icon?: string | null;
+  serviceId?: string;
+  rating?: Rating;
+};
+
+export type Group<T> = Omit<Candidate, "icon"> & { icon: string | null; items: T[] };
 
 /**
  * Genres so broad that most shows have one. A show is grouped by one only when it has no other
@@ -49,10 +60,9 @@ export function assignToLargest<T>(entries: { item: T; candidates: Candidate[] }
       undefined,
     );
     if (!chosen) continue;
-    const { key, label, icon } = chosen;
-    const group = groups.get(key) ?? { key, label, icon: icon ?? null, items: [] };
+    const group = groups.get(chosen.key) ?? { ...chosen, icon: chosen.icon ?? null, items: [] };
     group.items.push(item);
-    groups.set(key, group);
+    groups.set(chosen.key, group);
   }
   return [...groups.values()];
 }

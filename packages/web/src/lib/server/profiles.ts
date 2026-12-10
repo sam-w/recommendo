@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { DataContext } from "./context";
 import { profile } from "./db/schema";
+import { isUniqueViolation } from "./errors";
 
 export type Profile = typeof profile.$inferSelect;
 
@@ -74,14 +75,7 @@ export async function setHandle(
     return { ok: true, profile: saved };
   } catch (error) {
     // Another request claimed the handle between the check above and the insert.
-    if (isHandleUniqueViolation(error)) return { ok: false, error: "taken" };
+    if (isUniqueViolation(error, "profile.handle")) return { ok: false, error: "taken" };
     throw error;
   }
-}
-
-function isHandleUniqueViolation(error: unknown): boolean {
-  for (let e = error; e instanceof Error; e = e.cause) {
-    if (e.message.includes("UNIQUE constraint failed: profile.handle")) return true;
-  }
-  return false;
 }

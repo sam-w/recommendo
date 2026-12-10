@@ -1,4 +1,6 @@
 import { Parser } from "htmlparser2";
+import { someCause } from "../errors";
+import { parseHttpUrl } from "../parse";
 import { BlockedAddressError, isPublicHost, type Lookup } from "./addresses";
 
 export type UnfurlMetadata = {
@@ -75,7 +77,8 @@ export async function unfurl(rawUrl: string, deps: UnfurlDeps): Promise<UnfurlRe
     return await fetchAndParse(rawUrl, deps, signal);
   } catch (error) {
     if (signal.aborted) return { ok: false, error: "timeout" };
-    if (causedByBlockedAddress(error)) return { ok: false, error: "blocked_address" };
+    if (someCause(error, (e) => e instanceof BlockedAddressError))
+      return { ok: false, error: "blocked_address" };
     return { ok: false, error: "fetch_failed" };
   }
 }
@@ -124,14 +127,8 @@ async function fetchAndParse(
 
 /** An http(s) URL with no credentials and the default port, or undefined. */
 function fetchableUrl(raw: string, base?: URL): URL | undefined {
-  if (!URL.canParse(raw.trim(), base)) return undefined;
-  const url = new URL(raw.trim(), base);
-  const allowed =
-    (url.protocol === "http:" || url.protocol === "https:") &&
-    url.username === "" &&
-    url.password === "" &&
-    url.port === "";
-  return allowed ? url : undefined;
+  const url = parseHttpUrl(raw.trim(), base);
+  return url && url.username === "" && url.password === "" && url.port === "" ? url : undefined;
 }
 
 async function readText(
@@ -237,14 +234,5 @@ function clean(text: string | undefined): string | null {
 
 /** Resolves a possibly relative URL against the page; null unless http(s). */
 function httpUrl(value: string | null, base: URL): string | null {
-  if (!value || !URL.canParse(value, base)) return null;
-  const url = new URL(value, base);
-  return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
-}
-
-function causedByBlockedAddress(error: unknown): boolean {
-  for (let e = error; e instanceof Error; e = e.cause) {
-    if (e instanceof BlockedAddressError) return true;
-  }
-  return false;
+  return (value && parseHttpUrl(value, base)?.href) || null;
 }

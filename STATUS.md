@@ -6,7 +6,7 @@
 
 <!-- One line per active session: - <what> — branch `<branch>` — started YYYY-MM-DD -->
 
-_Nothing in progress._
+- Refactor for readability: shared helpers, split `recommendations.ts`, `list-view.ts` and `RecommendationList.svelte` — branch `main` — started 2026-12-10
 
 ## Next
 

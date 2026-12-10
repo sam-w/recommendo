@@ -1,7 +1,7 @@
 import sadClown from "#lib/assets/sad-clown.svg";
 import { CONTENT_KINDS, DEFAULT_KIND, contentKey, type ContentKind } from "#lib/content.ts";
 import { assignToLargest, genreCandidates, type Candidate, type Group } from "#lib/grouping.ts";
-import { RATING_NAMES, RATINGS, isRating, type Rating } from "#lib/rating.ts";
+import { RATING_NAMES, RATINGS, type Rating } from "#lib/rating.ts";
 import type { Recommendation } from "#lib/server/recommendations.ts";
 import type { ShowDetails } from "#lib/server/shows/details.ts";
 import type { Availability, WatchOption } from "#lib/server/watch/availability.ts";
@@ -41,8 +41,6 @@ export function groupingsFor(
 const DEFAULT_VIEW: View = { kind: DEFAULT_KIND, sort: "added", group: "service" };
 
 type Item = Pick<Recommendation, "kind" | "tmdbId" | "releaseDate" | "rating">;
-
-export type ItemGroup<T> = Group<T>;
 
 /** Data about each show, by `contentKey`. */
 export type ShowData = {
@@ -140,7 +138,7 @@ export function groupItems<T extends Item>(
   items: T[],
   grouping: Exclude<Grouping, "none">,
   data: ShowData,
-): ItemGroup<T>[] {
+): Group<T>[] {
   const entries = items.map((item) => ({ item, candidates: candidatesFor(item, grouping, data) }));
   return assignToLargest(entries).toSorted(
     (a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label),
@@ -191,13 +189,6 @@ export function splitHidden<T extends Item>(
   return { ...split, services: [...split.services] };
 }
 
-const SERVICE_KEY_PREFIX = "service:";
-
-/** The service a service group is for, or null for other groups. */
-export function groupServiceId(key: string): string | null {
-  return key.startsWith(SERVICE_KEY_PREFIX) ? key.slice(SERVICE_KEY_PREFIX.length) : null;
-}
-
 const NOT_STREAMING: Candidate = {
   key: "not-streaming",
   label: "Not streaming in Australia",
@@ -207,18 +198,10 @@ const ONGOING: Candidate = { key: "status:ongoing", label: "Ongoing" };
 const ENDED: Candidate = { key: "status:ended", label: "Ended" };
 const CANCELLED: Candidate = { key: "status:cancelled", label: "Cancelled", icon: sadClown };
 
-const RATING_KEY_PREFIX = "rating:";
-
-/** The tier a rating group is for, or null for other groups, including Unrated. */
-export function groupRating(key: string): Rating | null {
-  if (!key.startsWith(RATING_KEY_PREFIX)) return null;
-  const rating = Number(key.slice(RATING_KEY_PREFIX.length));
-  return isRating(rating) ? rating : null;
-}
-
 const ratingGroup = (rating: Rating): Candidate => ({
-  key: `${RATING_KEY_PREFIX}${rating}`,
+  key: `rating:${rating}`,
   label: RATING_NAMES[rating],
+  rating,
 });
 const UNRATED: Candidate = { key: "unrated", label: "Unrated" };
 
@@ -260,9 +243,10 @@ function candidatesFor(
     const options = [...where.free, ...where.subscription];
     if (options.length === 0) return [NOT_STREAMING];
     return options.map((option) => ({
-      key: `${SERVICE_KEY_PREFIX}${option.serviceId}`,
+      key: `service:${option.serviceId}`,
       label: option.name,
       icon: option.logoUrl,
+      serviceId: option.serviceId,
     }));
   }
 

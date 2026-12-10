@@ -4,11 +4,13 @@ import { DEFAULT_KIND, type ContentKind } from "../content";
 import { GOD_TIER, GOD_TIER_LIMIT, isRating, type Rating } from "../rating";
 import type { DataContext } from "./context";
 import { recommendation } from "./db/schema";
+import { isRecord } from "./parse";
 import {
-  listRecommendations,
   validateRecommendation,
   type RecommendationInput,
-} from "./recommendations";
+  type ValidInput,
+} from "./recommendation-input";
+import { listRecommendations } from "./recommendations";
 
 /** Identifies an export file and its shape; bump `version` if the shape changes. */
 const FORMAT = "recommendo-lists";
@@ -159,7 +161,7 @@ export async function importLists(
 }
 
 type ParsedItem = {
-  value: Exclude<ReturnType<typeof validateRecommendation>, { ok: false }>["value"];
+  value: ValidInput;
   consumedAt: Date | null;
   rating: Rating | null;
   createdAt: Date | null;
@@ -219,8 +221,4 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined;
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

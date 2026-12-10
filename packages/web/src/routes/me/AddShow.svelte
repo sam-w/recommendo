@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { enhance } from "$app/forms";
   import type { ContentKind } from "#lib/content.ts";
-  import type { GodTierItem, SaveResult } from "#lib/server/recommendations.ts";
+  import type { GodTierItem, SaveFailure } from "#lib/server/recommendations.ts";
   import type { ShowLookup } from "#lib/server/tmdb/lookup.ts";
   import {
     Button,
@@ -40,7 +40,7 @@
   let chosen = $state(0);
   let consumed = $state(untrack(() => showingRecommended));
   let unmatchedKind = $state(untrack(() => showingKind));
-  let failed = $state<Extract<SaveResult, { ok: false }>>();
+  let failed = $state<SaveFailure>();
   const choice = $derived(lookup.choices[chosen]);
 </script>
 

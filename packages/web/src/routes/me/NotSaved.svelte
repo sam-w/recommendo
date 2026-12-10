@@ -6,7 +6,8 @@
   import { DEFAULT_KIND, type ContentKind } from "#lib/content.ts";
   import { listHref, myListPath } from "#lib/list-view.ts";
   import { GOD_TIER_LIMIT } from "#lib/rating.ts";
-  import type { FieldError, FieldErrors, SaveResult } from "#lib/server/recommendations.ts";
+  import type { FieldError, FieldErrors } from "#lib/server/recommendation-input.ts";
+  import type { SaveFailure } from "#lib/server/recommendations.ts";
   import { Notice } from "#lib/ui/index.ts";
 
   let {
@@ -15,7 +16,7 @@
     showingKind = DEFAULT_KIND,
     addingConsumed = showingRecommended,
   }: {
-    failed: Extract<SaveResult, { ok: false }>;
+    failed: SaveFailure;
     /** Whether this page shows Recommended rather than To consume. */
     showingRecommended?: boolean;
     /** The kind this page shows. */

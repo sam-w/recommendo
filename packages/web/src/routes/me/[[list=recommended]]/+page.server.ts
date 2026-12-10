@@ -2,6 +2,7 @@ import { error, fail, redirect } from "@sveltejs/kit";
 import { listHref } from "#lib/list-view.ts";
 import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
+import { formText } from "#lib/server/forms.ts";
 import {
   createRecommendation,
   deleteRecommendation,
@@ -10,14 +11,13 @@ import {
   setConsumed,
   setRating,
   updateNoteAndDescription,
-  type SaveResult,
+  type Recommendation,
+  type SaveFailure,
 } from "#lib/server/recommendations.ts";
-import { showLookupDeps } from "#lib/server/show-lookup.ts";
-import { showDetails } from "#lib/server/shows/index.ts";
+import { listData, showLookupDeps } from "#lib/server/live.ts";
 import { viewerHiddenServices } from "#lib/server/preferences.ts";
 import { getProfile } from "#lib/server/profiles.ts";
 import { lookUpDescriptions, lookUpShow } from "#lib/server/tmdb/lookup.ts";
-import { whereToWatch } from "#lib/server/watch/index.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, url, locals, cookies }) => {
@@ -39,21 +39,21 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies }) => 
     hiddenServices,
     godTier,
     editingId: editing?.id ?? null,
-    // Not awaited, so the page renders while these are fetched.
-    availability: whereToWatch(items),
-    details: showDetails(items),
-    descriptions: editing
-      ? showLookupDeps
-        ? lookUpDescriptions(editing, showLookupDeps)
-        : Promise.resolve({ ok: false, error: "tmdb_not_configured" } as const)
-      : null,
+    ...listData(items),
+    descriptions: editing ? descriptionsFor(editing) : null,
   };
 };
+
+/** The descriptions the edit form offers, not awaited. */
+function descriptionsFor(item: Recommendation) {
+  if (!showLookupDeps) return Promise.resolve({ ok: false, error: "tmdb_not_configured" } as const);
+  return lookUpDescriptions(item, showLookupDeps);
+}
 
 export const actions = {
   find: async ({ locals, request }) => {
     requireUser(locals);
-    const input = text(await request.formData(), "show") ?? "";
+    const input = formText(await request.formData(), "show") ?? "";
     if (!showLookupDeps) return fail(503, { input, error: "tmdb_not_configured" as const });
     const lookup = await lookUpShow(input, showLookupDeps);
     if (!lookup.ok) return fail(400, { input, error: lookup.error });
@@ -64,19 +64,19 @@ export const actions = {
     const user = requireUser(locals);
     const form = await request.formData();
     // A checkbox: "on" when ticked, missing otherwise.
-    const consumed = text(form, "consumed") === "on";
+    const consumed = formText(form, "consumed") === "on";
     const result = await createRecommendation(
       data,
       user.id,
       {
-        title: text(form, "title"),
-        note: text(form, "note"),
-        url: text(form, "url"),
-        description: text(form, "description"),
-        imageUrl: text(form, "imageUrl"),
-        kind: text(form, "kind"),
-        tmdbId: text(form, "tmdbId"),
-        releaseDate: text(form, "releaseDate"),
+        title: formText(form, "title"),
+        note: formText(form, "note"),
+        url: formText(form, "url"),
+        description: formText(form, "description"),
+        imageUrl: formText(form, "imageUrl"),
+        kind: formText(form, "kind"),
+        tmdbId: formText(form, "tmdbId"),
+        releaseDate: formText(form, "releaseDate"),
       },
       { consumed, ...ratingChoice(form) },
     );
@@ -90,10 +90,10 @@ export const actions = {
   update: async ({ locals, request, url }) => {
     const user = requireUser(locals);
     const form = await request.formData();
-    const id = text(form, "id") ?? "";
+    const id = formText(form, "id") ?? "";
     const result = await updateNoteAndDescription(data, user.id, id, {
-      note: text(form, "note"),
-      description: text(form, "description"),
+      note: formText(form, "note"),
+      description: formText(form, "description"),
     });
     // The form posts the page's query along, so the list comes back as it was.
     if (result.ok) redirect(303, `${listHref(url, { edit: null })}#${id}`);
@@ -105,8 +105,8 @@ export const actions = {
   consumed: async ({ locals, request }) => {
     const user = requireUser(locals);
     const form = await request.formData();
-    const id = text(form, "id") ?? "";
-    const consumed = text(form, "consumed") === "true";
+    const id = formText(form, "id") ?? "";
+    const consumed = formText(form, "consumed") === "true";
     const result = await setConsumed(data, user.id, id, consumed, ratingChoice(form));
     if (result.ok) return { moved: id };
     if (result.reason === "not_found") error(404);
@@ -117,7 +117,7 @@ export const actions = {
   rate: async ({ locals, request }) => {
     const user = requireUser(locals);
     const form = await request.formData();
-    const id = text(form, "id") ?? "";
+    const id = formText(form, "id") ?? "";
     const result = await setRating(data, user.id, id, ratingChoice(form));
     if (result.ok) return { rated: id };
     if (result.reason === "not_found") error(404);
@@ -126,22 +126,17 @@ export const actions = {
 
   delete: async ({ locals, request }) => {
     const user = requireUser(locals);
-    const id = text(await request.formData(), "id");
+    const id = formText(await request.formData(), "id");
     if (!id || !(await deleteRecommendation(data, user.id, id))) error(404);
   },
 } satisfies Actions;
 
 /** The rating picker's fields: `rating`, and `demote` when God-tier is full. */
 function ratingChoice(form: FormData) {
-  return { rating: text(form, "rating"), demoteId: text(form, "demote") };
+  return { rating: formText(form, "rating"), demoteId: formText(form, "demote") };
 }
 
 /** Conflicts with what's already on the list are 409s; the rest are the form's fault. */
-function failureStatus(result: Extract<SaveResult, { ok: false }>): number {
+function failureStatus(result: SaveFailure): number {
   return result.reason === "duplicate" || result.reason === "god_tier_full" ? 409 : 400;
-}
-
-function text(form: FormData, name: string): string | undefined {
-  const value = form.get(name);
-  return typeof value === "string" ? value : undefined;
 }

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import type { GodTierItem, Recommendation, SaveResult } from "#lib/server/recommendations.ts";
+  import type { GodTierItem, Recommendation, SaveFailure } from "#lib/server/recommendations.ts";
   import { Button } from "#lib/ui/index.ts";
   import NotSaved from "./NotSaved.svelte";
   import RatingPicker from "./RatingPicker.svelte";
@@ -25,7 +25,7 @@
     label: string;
     submitLabel: string;
     /** Why the last submission for this item wasn't saved. */
-    failed?: Extract<SaveResult, { ok: false }>;
+    failed?: SaveFailure;
   } = $props();
 
   let open = $state(false);

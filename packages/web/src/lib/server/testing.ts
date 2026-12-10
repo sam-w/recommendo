@@ -7,6 +7,8 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 import type { DataContext } from "./context";
 import { createDb, type Db } from "./db/client";
 import { user } from "./db/schema";
+import { createRecommendation } from "./recommendations";
+import type { ContentKind } from "../content";
 
 const migrationsFolder = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
@@ -25,6 +27,50 @@ export async function createTestContext(): Promise<DataContext> {
     now: () => new Date(Date.UTC(2026, 0, 1) + 1000 * ticks++),
     newId: () => `id-${++ids}`,
   };
+}
+
+/** A recommendation as the add form sends it, with every field set. */
+export const severance = {
+  title: "Severance",
+  url: "https://www.imdb.com/title/tt11280740/",
+  note: "Go in knowing nothing.",
+  imageUrl: "https://images.example.com/severance.jpg",
+  description: "Mark leads a team of office workers whose memories have been surgically divided.",
+  kind: "tv" as const,
+  tmdbId: 95396,
+  releaseDate: "2022-02-17",
+};
+
+export const titles = (items: { title: string }[]) => items.map((item) => item.title);
+
+/** Adds `count` God-tier items of `kind` to the user's Recommended, titled "tv 1", "tv 2", … */
+export async function addGodTier(
+  ctx: DataContext,
+  userId: string,
+  kind: ContentKind,
+  count: number,
+): Promise<void> {
+  for (let n = 1; n <= count; n++) {
+    await createRecommendation(
+      ctx,
+      userId,
+      { title: `${kind} ${n}`, kind },
+      { consumed: true, rating: "1" },
+    );
+  }
+}
+
+/**
+ * A `fetch` for API clients that answers every request with `status` and a JSON `body`, recording
+ * the URLs and headers sent.
+ */
+export function fakeJsonFetch(status: number, body: unknown) {
+  const requests: { url: string; headers: Record<string, string> }[] = [];
+  const fetch = async (url: string, init: { headers: Record<string, string> }) => {
+    requests.push({ url, headers: init.headers });
+    return { status, ok: status >= 200 && status < 300, json: async () => body };
+  };
+  return { fetch, requests };
 }
 
 export async function insertUser(

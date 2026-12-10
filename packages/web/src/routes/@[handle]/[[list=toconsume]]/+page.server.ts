@@ -1,9 +1,8 @@
 import { error } from "@sveltejs/kit";
 import { data } from "#lib/server/db/index.ts";
+import { listData } from "#lib/server/live.ts";
 import { viewerHiddenServices } from "#lib/server/preferences.ts";
 import { getPublicList } from "#lib/server/recommendations.ts";
-import { showDetails } from "#lib/server/shows/index.ts";
-import { whereToWatch } from "#lib/server/watch/index.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, locals, cookies }) => {
@@ -13,12 +12,5 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
     viewerHiddenServices(data, { locals, cookies }),
   ]);
   if (!list) error(404, "No one has that handle");
-  // Not awaited, so the list renders while these are fetched.
-  return {
-    list,
-    consumed,
-    hiddenServices,
-    availability: whereToWatch(list.items),
-    details: showDetails(list.items),
-  };
+  return { list, consumed, hiddenServices, ...listData(list.items) };
 };

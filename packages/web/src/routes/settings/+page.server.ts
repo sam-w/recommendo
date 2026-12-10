@@ -1,6 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
+import { formText } from "#lib/server/forms.ts";
 import { importLists, type ImportResult } from "#lib/server/list-transfer.ts";
 import {
   deleteSubscription,
@@ -71,9 +72,9 @@ export const actions = {
     if (!push) return fail(503, { push: "not_configured" as const });
     const form = await request.formData();
     const subscription = parseSubscription({
-      endpoint: text(form, "endpoint"),
-      p256dh: text(form, "p256dh"),
-      auth: text(form, "auth"),
+      endpoint: formText(form, "endpoint"),
+      p256dh: formText(form, "p256dh"),
+      auth: formText(form, "auth"),
     });
     if (!subscription) return fail(400, { push: "invalid_subscription" as const });
     await saveSubscription(data, user.id, subscription);
@@ -82,7 +83,7 @@ export const actions = {
 
   unsubscribe: async ({ locals, request }) => {
     const user = requireUser(locals);
-    await deleteSubscription(data, user.id, text(await request.formData(), "endpoint") ?? "");
+    await deleteSubscription(data, user.id, formText(await request.formData(), "endpoint") ?? "");
     return { push: "unsubscribed" as const };
   },
 
@@ -98,11 +99,6 @@ export const actions = {
     return { push: "tested" as const, ...result };
   },
 } satisfies Actions;
-
-function text(form: FormData, name: string): string | undefined {
-  const value = form.get(name);
-  return typeof value === "string" ? value : undefined;
-}
 
 /** `value` as a path on this site, or null if it's missing or points elsewhere. */
 function sameSitePath(value: FormDataEntryValue | null, url: URL): string | null {

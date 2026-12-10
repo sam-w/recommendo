@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt } from "drizzle-orm";
 import { contentKey, type ContentRef } from "../../content";
 import type { CacheDb } from "../cache/client";
+import { DAY_MS, deleteBefore, isFresh, uniqueRefs } from "../cache/freshness";
 import { motnLinks, tmdbWatchProviders } from "../cache/schema";
 import { logoUrl, type TmdbClient, type WatchProviders } from "../tmdb/client";
 import { mapWithLimit } from "../map-with-limit";
@@ -33,13 +34,10 @@ export type AvailabilityDeps = {
 
 const TMDB_REGION = "AU";
 const MOTN_COUNTRY = "au";
-const DAY_MS = 24 * 60 * 60 * 1000;
 // JustWatch updates TMDB daily.
 const TMDB_MAX_AGE_MS = DAY_MS;
 // Links rarely change, and the free plan allows 1,000 requests a month.
 const MOTN_MAX_AGE_MS = 30 * DAY_MS;
-// Inside TMDB's 6-month limit on keeping its data.
-const DELETE_AFTER_MS = 90 * DAY_MS;
 const MAX_CONCURRENT_SHOWS = 4;
 
 /**
@@ -52,7 +50,7 @@ export async function getAvailability(
 ): Promise<Record<string, Availability | null>> {
   const now = deps.now();
   await deleteOldRows(deps.cache, now);
-  const unique = [...new Map(shows.map((show) => [contentKey(show.kind, show.tmdbId), show]))];
+  const unique = uniqueRefs(shows);
   if (unique.length === 0) return {};
   // Rows for the same ids in another kind come too, and are ignored.
   const ids = unique.map(([, show]) => show.tmdbId);
@@ -89,7 +87,7 @@ async function currentProviders(
   cached: typeof tmdbWatchProviders.$inferSelect | undefined,
   now: Date,
 ): Promise<WatchProviders | undefined> {
-  if (cached && now.getTime() - cached.fetchedAt.getTime() < TMDB_MAX_AGE_MS) return cached;
+  if (cached && isFresh(cached.fetchedAt, now, TMDB_MAX_AGE_MS)) return cached;
   try {
     // A show TMDB doesn't know is cached as streaming nowhere, so it isn't asked for again today.
     const { link, offers } = (await deps.tmdb.getWatchProviders(kind, tmdbId, TMDB_REGION)) ?? {
@@ -121,7 +119,7 @@ async function currentLinks(
   if (!deps.motn || serviceIds.length === 0) return cached?.options ?? [];
   const fresh =
     cached &&
-    now.getTime() - cached.fetchedAt.getTime() < MOTN_MAX_AGE_MS &&
+    isFresh(cached.fetchedAt, now, MOTN_MAX_AGE_MS) &&
     cached.serviceIds.join() === serviceIds.join();
   if (fresh) return cached.options;
 
@@ -189,7 +187,7 @@ function linkFor(service: Service, links: MotnOption[]): string | null {
 }
 
 async function deleteOldRows(cache: CacheDb, now: Date): Promise<void> {
-  const cutoff = new Date(now.getTime() - DELETE_AFTER_MS);
+  const cutoff = deleteBefore(now);
   await cache.delete(tmdbWatchProviders).where(lt(tmdbWatchProviders.fetchedAt, cutoff));
   await cache.delete(motnLinks).where(lt(motnLinks.fetchedAt, cutoff));
 }

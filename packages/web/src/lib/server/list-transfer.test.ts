@@ -2,20 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { DataContext } from "./context";
 import { exportLists, importLists } from "./list-transfer";
 import { createRecommendation, listRecommendations } from "./recommendations";
-import { createTestContext, insertUser } from "./testing";
+import { addGodTier, createTestContext, insertUser, severance } from "./testing";
 
 let ctx: DataContext;
-
-const severance = {
-  title: "Severance",
-  url: "https://www.imdb.com/title/tt11280740/",
-  note: "Go in knowing nothing.",
-  imageUrl: "https://images.example.com/severance.jpg",
-  description: "Mark leads a team of office workers whose memories have been surgically divided.",
-  kind: "tv" as const,
-  tmdbId: 95396,
-  releaseDate: "2022-02-17",
-};
 
 const file = (items: unknown[], version = 2) =>
   JSON.stringify({ format: "recommendo-lists", version, exportedAt: "x", items });
@@ -200,9 +189,7 @@ describe("importLists", () => {
   });
 
   it("rejects a file that would make more than five God-tier TV shows", async () => {
-    for (const title of ["tv 1", "tv 2", "tv 3"]) {
-      await createRecommendation(ctx, "user-a", { title }, { consumed: true, rating: "1" });
-    }
+    await addGodTier(ctx, "user-a", "tv", 3);
     const consumedAt = "2025-06-01T00:00:00.000Z";
     const items = ["tv 4", "tv 5", "tv 6"].map((title) => ({ title, consumedAt, rating: 1 }));
     // Movies have a limit of their own.
@@ -217,12 +204,13 @@ describe("importLists", () => {
   });
 
   it("counts a God-tier show the file replaces once", async () => {
-    const titles = ["tv 1", "tv 2", "tv 3", "tv 4", "tv 5"];
-    for (const title of titles) {
-      await createRecommendation(ctx, "user-a", { title }, { consumed: true, rating: "1" });
-    }
+    await addGodTier(ctx, "user-a", "tv", 5);
     const consumedAt = "2025-06-01T00:00:00.000Z";
-    const items = titles.map((title) => ({ title, consumedAt, rating: 1 }));
+    const items = ["tv 1", "tv 2", "tv 3", "tv 4", "tv 5"].map((title) => ({
+      title,
+      consumedAt,
+      rating: 1,
+    }));
 
     expect(await importLists(ctx, "user-a", file(items, 3))).toEqual({
       ok: true,

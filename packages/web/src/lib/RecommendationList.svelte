@@ -8,8 +8,6 @@
   import {
     SORTS,
     groupItems,
-    groupRating,
-    groupServiceId,
     groupingsFor,
     isComedy,
     isRecommendedPath,
@@ -19,9 +17,9 @@
     sortItems,
     splitHidden,
     withoutServices,
-    type ItemGroup,
     type View,
   } from "#lib/list-view.ts";
+  import type { Group as GroupOf } from "#lib/grouping.ts";
   import { RATING_NAMES } from "#lib/rating.ts";
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ShowDetails } from "#lib/server/shows/details.ts";
@@ -70,7 +68,7 @@
     empty: string;
   } = $props();
 
-  type Group = ItemGroup<Recommendation>;
+  type Group = GroupOf<Recommendation>;
 
   type Shown = { items: Recommendation[]; hidden: ReturnType<typeof splitHidden> | null };
 
@@ -253,17 +251,18 @@
     {#each groups as group (group.key)}
       <section>
         {#if group.label}
-          {@const serviceId = groupServiceId(group.key)}
-          {@const rating = groupRating(group.key)}
           <div class="mb-4 flex flex-wrap items-center gap-3">
             <Marquee level={3} size="sm" icon={group.icon} count={group.items.length}>
-              {#if rating !== null}<RatingStars {rating} class="mr-1.5 align-[-0.1em]" />{/if}
+              {#if group.rating}<RatingStars
+                  rating={group.rating}
+                  class="mr-1.5 align-[-0.1em]"
+                />{/if}
               {group.label}
             </Marquee>
             <!-- Unknown (undefined) while rendering on the server, which is only ever online. -->
-            {#if serviceId && online.current !== false}
+            {#if group.serviceId && online.current !== false}
               <form method="POST" action="/settings?/hide" use:enhance={hideService}>
-                <input type="hidden" name="service" value={serviceId} />
+                <input type="hidden" name="service" value={group.serviceId} />
                 <input
                   type="hidden"
                   name="redirectTo"

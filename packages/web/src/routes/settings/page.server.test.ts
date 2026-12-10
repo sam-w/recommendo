@@ -12,6 +12,7 @@ import {
   partialEvent,
   redirectLocation,
   signedInLocals,
+  titles,
 } from "#lib/server/testing.ts";
 import { actions, load } from "./+page.server";
 
@@ -131,8 +132,6 @@ describe("hide and unhide", () => {
 
 const exportFile = (items: unknown[]) =>
   new File([JSON.stringify({ format: "recommendo-lists", version: 1, items })], "lists.json");
-const titles = (items: { title: string }[]) => items.map((item) => item.title);
-
 describe("import", () => {
   it("adds the file's items to the signed-in user's lists", async () => {
     const result = await submit("import", ada, fakeCookies().cookies, {
