@@ -20,7 +20,7 @@ What the code doesn't tell you: conventions, external constraints, operations an
 ## External services
 
 - TMDB's terms require attribution in the app (its logo and "This product uses the TMDB API but is not endorsed or certified by TMDB"). Its licence is non-commercial only.
-- Where-to-watch data needs attribution next to it: JustWatch (TMDB's terms) and "Streaming Availability API by Movie of the Night" linking to <https://www.movieofthenight.com/about/api>.
+- Where-to-watch data needs attribution: JustWatch (TMDB's terms) and "Streaming Availability API by Movie of the Night" linking to <https://www.movieofthenight.com/about/api>. Both are in the site footer, with TMDB's.
 - Sites behind bot protection (IMDb, TMDB and Trakt at the time of writing) can't be unfurled.
 
 ## Environments

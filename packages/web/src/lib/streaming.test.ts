@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { either, splitHidden, withoutServices } from "./streaming";
+import { listNames, splitHidden, withoutServices } from "./streaming";
 import { ids, item, option } from "./testing";
 
 describe("withoutServices", () => {
@@ -55,11 +55,11 @@ describe("splitHidden", () => {
   });
 });
 
-describe("either", () => {
-  it("joins names with commas and a final or", () => {
-    expect(either([])).toBe("");
-    expect(either(["Binge"])).toBe("Binge");
-    expect(either(["Binge", "Stan"])).toBe("Binge or Stan");
-    expect(either(["Binge", "Stan", "Netflix"])).toBe("Binge, Stan or Netflix");
+describe("listNames", () => {
+  it("joins names with commas and a final and", () => {
+    expect(listNames([])).toBe("");
+    expect(listNames(["Binge"])).toBe("Binge");
+    expect(listNames(["Binge", "Stan"])).toBe("Binge and Stan");
+    expect(listNames(["Binge", "Stan", "Netflix"])).toBe("Binge, Stan and Netflix");
   });
 });

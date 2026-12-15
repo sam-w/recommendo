@@ -210,11 +210,11 @@
         <Poster src={null} width={72} />
         <div class="flex min-w-0 flex-col gap-2">
           <h3 class="font-display text-xl leading-snug">
+            <Tip label="Comedy" class="pr-1 align-[-0.1em]"><ComedyIcon /></Tip>
             A Comedy
             <Tip label="God-tier" class="align-[-0.1em]">
               <RatingHearts rating={1} class="text-(--accent)" />
-            </Tip>
-            <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip> (2024)
+            </Tip> (2024)
           </h3>
           <p class="text-sm">A short description sits here.</p>
           <div class="flex flex-wrap items-center gap-1.5 text-sm">

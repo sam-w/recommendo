@@ -13,12 +13,15 @@
     sortItems,
     type View,
   } from "#lib/list-view.ts";
-  import RecommendationCard from "#lib/RecommendationCard.svelte";
+  import RecommendationCard, {
+    POSTER_MOBILE_WIDTH,
+    POSTER_WIDTH,
+  } from "#lib/RecommendationCard.svelte";
   import type { Recommendation } from "#lib/server/recommendations.ts";
   import type { ContentDetails } from "#lib/server/content/details.ts";
   import type { Availability } from "#lib/server/watch/availability.ts";
-  import { either, splitHidden, withoutServices } from "#lib/streaming.ts";
-  import { Billboard, Card, Loading, Segmented } from "#lib/ui/index.ts";
+  import { listNames, splitHidden, withoutServices } from "#lib/streaming.ts";
+  import { Billboard, Card, Loading, Poster, Segmented, Tip } from "#lib/ui/index.ts";
 
   let {
     items,
@@ -49,7 +52,14 @@
 
   type Group = GroupOf<Recommendation>;
 
-  type Shown = { items: Recommendation[]; hidden: ReturnType<typeof splitHidden> | null };
+  type Shown = {
+    items: Recommendation[];
+    hidden: ReturnType<typeof splitHidden<Recommendation>> | null;
+  };
+
+  // Hidden content's posters are half the size of a card's.
+  const HIDDEN_POSTER_WIDTH = Math.round(POSTER_WIDTH / 2);
+  const HIDDEN_POSTER_MOBILE_WIDTH = Math.round(POSTER_MOBILE_WIDTH / 2);
 
   const recommended = $derived(isRecommendedPath(page.url.pathname));
   const view = $derived(parseView(page.url));
@@ -106,10 +116,28 @@
   <Card class="mt-8 text-center text-sm">
     {owner ? "This user also has" : "You also have"}
     {count}
-    {count === 1 ? "piece of content which is" : "pieces of content which are"} hidden because you don't
-    like
-    {either(hidden.services)}.
+    {count === 1 ? "piece of content which is" : "pieces of content which are"} hidden because you've
+    excluded
+    {listNames(hidden.services)}.
     <a href="/settings" class="ml-1 whitespace-nowrap">Manage hidden services</a>
+    <ul class="mt-3 flex flex-wrap justify-center gap-2">
+      {#each hidden.hidden as item (item.id)}
+        <!-- Flex, so the tip isn't inline and leaves no line gap under the poster. -->
+        <li class="flex">
+          <Tip
+            label={item.releaseDate
+              ? `${item.title} (${item.releaseDate.slice(0, 4)})`
+              : item.title}
+          >
+            <Poster
+              src={item.imageUrl}
+              width={HIDDEN_POSTER_WIDTH}
+              mobileWidth={HIDDEN_POSTER_MOBILE_WIDTH}
+            />
+          </Tip>
+        </li>
+      {/each}
+    </ul>
   </Card>
 {/snippet}
 
@@ -157,14 +185,5 @@
       {/if}
       {#if hidden}{@render hiddenNotice(hidden)}{/if}
     {/await}
-  {/if}
-
-  {#if items.length > 0}
-    <p class="mt-8 text-center text-xs text-parchment-200/80">
-      Where-to-watch data provided by <a href="https://www.justwatch.com/au">JustWatch</a> and by
-      <a href="https://www.movieofthenight.com/about/api"
-        >Streaming Availability API by Movie of the Night</a
-      >.
-    </p>
   {/if}
 </Billboard>

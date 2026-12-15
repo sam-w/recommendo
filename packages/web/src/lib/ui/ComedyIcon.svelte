@@ -2,8 +2,7 @@
   @component
   A comedy theatre mask, upright: arched brows, laughing eyes, a nose, cheek and smile lines, an open
   grin and a lower lip are cut out of a flat silhouette. Filled with the current text colour, a
-  little larger than the text so the carving stays legible. Marks comedy content. Decorative: name
-  it, e.g. by wrapping it in a Tip.
+  little under 1em tall. Marks comedy content. Decorative: name it, e.g. by wrapping it in a Tip.
 
   Traced from a reference image with potrace; the cut-outs are even-odd holes in the one path.
 -->
@@ -15,7 +14,7 @@
   viewBox="145 53 689 873"
   fill="currentColor"
   aria-hidden="true"
-  class={["aspect-[689/873] h-[1.25em] shrink-0", className]}
+  class={["aspect-[689/873] h-[0.9375em] shrink-0", className]}
 >
   <path
     fill-rule="evenodd"

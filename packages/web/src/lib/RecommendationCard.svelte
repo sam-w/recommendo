@@ -3,6 +3,12 @@
   One item on a list: poster (linking to TMDB), title with its rating and comedy mask, note, where
   to watch, description, link, and the owner's `actions`.
 -->
+<script lang="ts" module>
+  /** The card's poster width in pixels, and its width below the `sm` breakpoint. */
+  export const POSTER_WIDTH = 125;
+  export const POSTER_MOBILE_WIDTH = 75;
+</script>
+
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { itemContentKey, tmdbPageUrl } from "#lib/content.ts";
@@ -70,27 +76,32 @@
           title="{item.title} on TMDB"
           class="self-start sm:row-span-2"
         >
-          <Poster src={item.imageUrl} width={125} mobileWidth={75} />
+          <Poster src={item.imageUrl} width={POSTER_WIDTH} mobileWidth={POSTER_MOBILE_WIDTH} />
         </a>
       {:else}
-        <Poster src={item.imageUrl} width={125} mobileWidth={75} class="sm:row-span-2" />
+        <Poster
+          src={item.imageUrl}
+          width={POSTER_WIDTH}
+          mobileWidth={POSTER_MOBILE_WIDTH}
+          class="sm:row-span-2"
+        />
       {/if}
       <div class="flex flex-col gap-2.5">
         <h3 class="pr-4 font-display text-xl leading-snug">
+          {#if key !== null}
+            {#await details then byContent}
+              {#if isComedy(byContent[key])}
+                <Tip label="Comedy" class="pr-1 align-[-0.1em]"><ComedyIcon /></Tip>
+              {/if}
+            {:catch}
+              <!-- Without details there's no telling. -->
+            {/await}
+          {/if}
           {item.title}
           {#if item.rating !== null}
             <Tip label={RATING_NAMES[item.rating]} class="align-[-0.1em]">
               <RatingHearts rating={item.rating} class="text-(--accent)" />
             </Tip>
-          {/if}
-          {#if key !== null}
-            {#await details then byContent}
-              {#if isComedy(byContent[key])}
-                <Tip label="Comedy" class="align-[-0.25em]"><ComedyIcon /></Tip>
-              {/if}
-            {:catch}
-              <!-- Without details there's no telling. -->
-            {/await}
           {/if}
           {#if item.releaseDate}
             <span class="font-serif text-sm font-normal opacity-60">

@@ -51,9 +51,9 @@ export function splitHidden<T extends { kind: ContentKind; tmdbId: number | null
   return { ...split, services: [...split.services] };
 }
 
-/** "Binge", "Binge or Stan", "Binge, Stan or Netflix". */
-export function either(names: string[]): string {
+/** "Binge", "Binge and Stan", "Binge, Stan and Netflix". */
+export function listNames(names: string[]): string {
   return names.length < 2
     ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }

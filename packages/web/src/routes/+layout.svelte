@@ -59,15 +59,22 @@
       {@render children()}
     </main>
 
-    <footer
-      class="mx-auto max-w-6xl border-t border-brass-700/40 py-6 text-center text-xs text-parchment-200/70"
-    >
-      <a href="/">recommendo</a>. Content details from
-      <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not
-      endorsed or certified by TMDB.
-      <div class="mt-3 flex items-center justify-center gap-3">
+    <footer class="mx-auto max-w-6xl pb-6 text-center text-xs text-parchment-200/70">
+      <div class="mb-6 flex items-center justify-center gap-3">
         <CardThemeToggle />
         <a href="/settings">Settings</a>
+      </div>
+      <div class="border-t border-brass-700/40 pt-6">
+        <a href="/">recommendo</a>. Content details from
+        <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not
+        endorsed or certified by TMDB.
+        <p class="mt-1">
+          Where-to-watch data provided by <a href="https://www.justwatch.com/au">JustWatch</a> and
+          by
+          <a href="https://www.movieofthenight.com/about/api"
+            >Streaming Availability API by Movie of the Night</a
+          >.
+        </p>
       </div>
     </footer>
   </Stage>
