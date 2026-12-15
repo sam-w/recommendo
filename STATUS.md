@@ -14,13 +14,14 @@ _Nothing in progress._
 - Set VAPID keys in Pulumi config and `.env`, then `pulumi up` (architecture.md, one-time setup step 6)
 - Check install, offline and a test notification on iPhone and Android against production
 - Notification triggers: what recommendo notifies about
+- Decide where to link `/discover` from
 
 ## Recently done
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- `/discover` (not linked yet): everyone with a handle as a fortune card headed "n recommendations from: @handle", fanning up to 3 God-tier posters — 2026-12-15
 - Footer: where-to-watch attribution (JustWatch, Movie of the Night) moved there from list pages; theme switcher and Settings sit above its rule — 2026-12-14
 - Hidden-content panel says "because you've excluded X, Y and Z" and shows the hidden content's posters at half size, each with its title and year in a tip — 2026-12-14
 - Comedy mask sits before the title with 4px right padding, 25% smaller, aligned like the rating hearts — 2026-12-14
 - Ratings show anatomical hearts (`RatingHearts`), each slightly larger than the last, instead of stars — 2026-12-10
-- To consume cards drop "Consumed and didn't like"; Edit has a fountain pen nib icon and "Consumed and recommended" an anatomical heart, both traced from reference images; card action buttons are medium size; buttons and icons tightened (less padding, icons cropped to content) — 2026-12-10

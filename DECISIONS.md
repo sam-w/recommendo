@@ -34,3 +34,4 @@
 - 2026-12-10: To consume cards drop "Consumed and didn't like"; Delete covers it. Edit gets a fountain pen nib icon and "Consumed and recommended" an anatomical heart.
 - 2026-12-10: Ratings show anatomical hearts instead of stars (1 to 3, 3 for God-tier), each heart slightly larger than the one before.
 - 2026-12-14: The hidden-content panel says `... which are hidden because you've excluded X, Y and Z`, naming every service involved, and shows the hidden content's posters below at half a card's poster size.
+- 2026-12-15: `/discover` lists everyone with a handle as fortune cards from Recommend-o, not linked from anywhere yet. Each card fans up to 3 of the user's God-tier posters (their top pick if they have none) and shows handles only, not Google names.
