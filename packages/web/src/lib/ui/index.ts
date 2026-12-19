@@ -19,3 +19,4 @@ export { default as Segmented } from "./Segmented.svelte";
 export { default as Stage } from "./Stage.svelte";
 export { default as Textarea } from "./Textarea.svelte";
 export { default as Tip } from "./Tip.svelte";
+export { default as UpdateBanner } from "./UpdateBanner.svelte";

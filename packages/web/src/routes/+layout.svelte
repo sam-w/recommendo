@@ -6,11 +6,12 @@
   import frauncesUrl from "@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2?url";
   import ryeUrl from "@fontsource/rye/files/rye-latin-400-normal.woff2?url";
   import "../app.css";
-  import { page } from "$app/state";
+  import { page, updated } from "$app/state";
+  import { applyUpdate } from "#lib/app-update.ts";
   import CardThemeToggle from "#lib/CardThemeToggle.svelte";
   import favicon from "#lib/assets/favicon.png";
   import { cardThemeCookie, setCardTheme, type CardTheme } from "#lib/card-theme.ts";
-  import { Recommendo, Stage } from "#lib/ui/index.ts";
+  import { Recommendo, Stage, UpdateBanner } from "#lib/ui/index.ts";
   import type { LayoutProps } from "./$types";
 
   let { data, children }: LayoutProps = $props();
@@ -41,6 +42,10 @@
 </svelte:head>
 
 <div data-card-theme={cardTheme}>
+  <!-- SvelteKit checks for a newer deploy when the app comes back into view, on navigation and hourly. -->
+  {#if updated.current}
+    <UpdateBanner onupdate={() => applyUpdate(navigator.serviceWorker, () => location.reload())} />
+  {/if}
   <Stage curtains={!home}>
     <!-- The page's first panel hides the foot of his cabinet. Under the curtains, he also stands
          clear of the pelmet's tassels. -->

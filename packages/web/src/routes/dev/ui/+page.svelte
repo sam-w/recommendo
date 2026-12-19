@@ -19,6 +19,7 @@
     Segmented,
     Textarea,
     Tip,
+    UpdateBanner,
   } from "#lib/ui/index.ts";
 
   import Bulbs from "#lib/ui/Bulbs.svelte";
@@ -151,6 +152,10 @@
   <Loading>Fetching where to watch…</Loading>
   <Loading delay={1500}>Shown only after 1.5s, so quick loads don't flash…</Loading>
 </div>
+
+{@render section("UpdateBanner: sticks to the top of the screen in the layout")}
+<!-- Update shows its busy state; with nothing to reload here, it stays that way. -->
+<UpdateBanner onupdate={() => {}} />
 
 {@render section("Panel and form fields")}
 <Panel heading="Add content">

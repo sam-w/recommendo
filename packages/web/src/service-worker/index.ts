@@ -2,6 +2,7 @@
 import { version } from "$app/env";
 import { assets, immutable } from "$app/manifest";
 import { self } from "$app/service-worker";
+import { SKIP_WAITING } from "../lib/app-update.ts";
 import { parsePushPayload, sitePath } from "../lib/push-payload.ts";
 import {
   cacheKey,
@@ -49,6 +50,12 @@ self.addEventListener("activate", (event) => {
       );
     })(),
   );
+});
+
+// A new worker waits until every window of the app has closed; the update banner asks it to take
+// over sooner.
+self.addEventListener("message", (event) => {
+  if (event.data === SKIP_WAITING) event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("fetch", (event) => {

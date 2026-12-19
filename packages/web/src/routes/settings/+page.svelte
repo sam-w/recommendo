@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { version } from "$app/env";
   import { enhance } from "$app/forms";
+  import { describeVersion } from "#lib/app-version.ts";
   import { GOD_TIER_LIMIT } from "#lib/rating.ts";
   import { Button, Notice, Panel } from "#lib/ui/index.ts";
   import Notifications from "./Notifications.svelte";
@@ -105,3 +107,8 @@
 {#if data.pushPublicKey}
   <Notifications publicKey={data.pushPublicKey} />
 {/if}
+
+<!-- Which build this device is running, to compare with the latest deploy. -->
+<p class="mt-10 text-center font-mono text-xs text-parchment-200/70">
+  Version {describeVersion(version)}
+</p>
