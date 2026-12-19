@@ -10,7 +10,7 @@ _Nothing in progress._
 
 ## Next
 
-- Run migrations `0002_preferences`, `0003_push_subscription`, `0004_content_kind` and `0005_rating` on dev, then prod, before deploying
+- Run migrations `0002_preferences`, `0003_push_subscription`, `0004_content_kind` and `0005_rating` on dev by hand; prod gets them on the next push to `main`
 - Set VAPID keys in Pulumi config and `.env`, then `pulumi up` (architecture.md, one-time setup step 6)
 - Check install, offline and a test notification on iPhone and Android against production, and on Android the Add content and Share shortcuts and sharing to recommendo (reinstall to pick up the manifest)
 - Notification triggers: what recommendo notifies about
@@ -20,8 +20,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- Pushing `main` migrates prod in Vercel's production build; `pnpm deploy:wait` waits for the newest deployment to finish — 2026-12-19
 - A Share ☞ button on `/me`, and a Share my recommendations shortcut on the app icon, show a fortune card with a QR code for `/@handle`: brass ring eyes, Recommend-o's face in the middle — 2026-12-19
 - Long-pressing the installed app's icon offers Add content, which focuses the add form's search; sharing to recommendo looks the shared link or text up there — 2026-12-19
 - Marquee bulbs no longer chase or flicker: in dark mode every third bulb stays lit, evenly all the way round; light mode lights them all — 2026-12-19
 - `/discover` (not linked yet): everyone with a handle as a fortune card headed "n recommendations from: @handle", fanning up to 3 God-tier posters — 2026-12-15
-- Footer: where-to-watch attribution (JustWatch, Movie of the Night) moved there from list pages; theme switcher and Settings sit above its rule — 2026-12-14

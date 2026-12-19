@@ -28,15 +28,21 @@ What the code doesn't tell you: conventions, external constraints, operations an
 - Previews share the dev databases (`recommendo-dev`, `recommendo-cache-dev`).
 - Previews can't sign in. Preview sign-in through `oAuthProxy` is parked, so previews get the production `BETTER_AUTH_URL` and Google client: they render, but sign-in fails. Turning it on would add `OAUTH_PROXY_SECRET`.
 
+## Deploying
+
+Pushing `main` deploys. Vercel builds with `build:vercel` (set in `packages/web/vercel.json`), which in production builds runs pending migrations against prod once `vite build` has succeeded. A failed migration fails the build, so the live deployment stays as it was.
+
+`pnpm deploy:wait` finds the newest commit on GitHub's `main` and waits for its deployment to finish. It reads the commit status the Vercel GitHub app sets, so it needs `gh auth login` but no Vercel token.
+
 ## Migrations
 
-Migrations are expand/contract, so the deployed code keeps working while they run. A human runs them against dev, then prod, before merging. They are not run in the Vercel build, where preview builds would race on the shared dev database.
+Migrations are expand/contract, so the deployed code keeps working while they run. Production builds run them against prod (see Deploying). Preview builds don't, because they share the dev database and would race on it, so a human runs them against dev by hand.
 
-From `packages/infra`, for prod (use `devDatabaseUrl` and `devDatabaseAuthToken` for dev):
+From `packages/infra`, for dev (use `prodDatabaseUrl` and `prodDatabaseAuthToken` for prod):
 
 ```sh
-DATABASE_URL=$(pulumi stack output prodDatabaseUrl) \
-DATABASE_AUTH_TOKEN=$(pulumi stack output --show-secrets prodDatabaseAuthToken) \
+DATABASE_URL=$(pulumi stack output devDatabaseUrl) \
+DATABASE_AUTH_TOKEN=$(pulumi stack output --show-secrets devDatabaseAuthToken) \
 pnpm --filter web db:migrate
 ```
 
@@ -72,8 +78,8 @@ pnpm --filter web db:migrate
 
    Generate the VAPID pair with `pnpm --filter web exec web-push generate-vapid-keys`. Put the same three values in `packages/web/.env` to try notifications locally.
 
-7. **Create everything:** run `pulumi up`, then run the migrations against dev and prod (see Migrations).
-8. **Deploy:** push `main`, and Vercel builds and deploys it. If `recommend-o.vercel.app` was taken, Vercel assigns another domain; change `PRODUCTION_ORIGIN` in `index.ts` and the Google client to match.
+7. **Create everything:** run `pulumi up`, then run the migrations against dev (see Migrations).
+8. **Deploy:** push `main` (see Deploying). If `recommend-o.vercel.app` was taken, Vercel assigns another domain; change `PRODUCTION_ORIGIN` in `index.ts` and the Google client to match.
 
 ## Testing
 

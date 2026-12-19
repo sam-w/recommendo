@@ -41,3 +41,4 @@
 - 2026-12-19: Sharing your list in person: a QR code button on `/me`, and a Share my recommendations shortcut on the installed app's icon, show a QR code linking to `/@handle`.
 - 2026-12-19: The share QR code is shown on a fortune card like `/discover`'s, with its three corner markers as brass rings and Recommend-o's face in a brass medallion in the middle. (medallion superseded 2026-12-19)
 - 2026-12-19: The share QR code's corner markers use the Segmented sign's aged brass; Recommend-o's face in the middle is larger and has no border; the margin round the code is cut down.
+- 2026-12-19: Database migrations run in Vercel's production build, so pushing `main` deploys and migrates prod; dev is migrated by hand. `pnpm deploy:wait` finds the deployment Vercel is working on and waits for it to finish.

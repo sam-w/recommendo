@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm test",
+    "deploy:wait": "node packages/dev-tools/src/deploy-wait.ts",
     "worktree:new": "node packages/dev-tools/src/worktree-new.ts",
     "worktree:delete": "node packages/dev-tools/src/worktree-delete.ts"
   },
