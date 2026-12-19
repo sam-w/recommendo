@@ -8,6 +8,11 @@ declare global {
       user?: User;
       session?: Session;
     }
+
+    interface PageState {
+      /** The QR code for the user's public page is showing (`PublicPageQr`). */
+      qr?: boolean;
+    }
   }
 }
 

@@ -11,6 +11,7 @@
   import AddContent from "../AddContent.svelte";
   import EditRecommendation from "../EditRecommendation.svelte";
   import ItemAction from "../ItemAction.svelte";
+  import PublicPageQr from "../PublicPageQr.svelte";
   import RateForm from "../RateForm.svelte";
   import type { PageProps } from "./$types";
 
@@ -56,7 +57,10 @@
     <div
       class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brass-700/40 pb-4 text-sm"
     >
-      <p>Your public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
+      <div class="flex flex-wrap items-center gap-3">
+        <p>Your public page: <a href="/@{data.handle}">/@{data.handle}</a></p>
+        <PublicPageQr handle={data.handle} />
+      </div>
       {#if !offline}
         <form method="POST" action="/sign-out">
           <Button variant="ghost" size="sm">Sign out</Button>

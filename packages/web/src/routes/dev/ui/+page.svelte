@@ -6,12 +6,14 @@
     Card,
     Checkbox,
     Field,
+    FortuneCard,
     Input,
     Loading,
     Marquee,
     Notice,
     Panel,
     Poster,
+    QrCode,
     Radio,
     RatingHearts,
     Segmented,
@@ -199,6 +201,18 @@
       <RatingHearts {rating} class="mr-1.5 align-[-0.1em]" />{RATING_NAMES[rating]}
     </Marquee>
   {/each}
+</div>
+
+{@render section("QrCode and FortuneCard")}
+<div class="flex flex-wrap items-start gap-6">
+  <FortuneCard kicker="Recommendations from:" class="w-80">
+    {#snippet heading()}@sam{/snippet}
+    <QrCode
+      text="https://recommend-o.vercel.app/@sam"
+      class="mt-4 rounded-[2px] shadow-[0_1px_3px_rgb(0_0_0/0.45)]"
+    />
+  </FortuneCard>
+  <QrCode text="https://recommend-o.vercel.app/@abcdefghijklmnopqrstuvwxyz0123" class="w-60" />
 </div>
 
 {@render section("Billboard and Card")}
