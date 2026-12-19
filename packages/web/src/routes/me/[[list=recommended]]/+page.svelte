@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import { online } from "svelte/reactivity/window";
@@ -24,6 +25,20 @@
   // worker serves the list as last loaded, and nothing on it can be changed.
   const offline = $derived(online.current === false);
   const heading = $derived(data.consumed ? "My recommendations" : "My to-consume list");
+
+  let findForm = $state<HTMLFormElement>();
+
+  // The home screen shortcut opens `?find`, which focuses the search. Sharing to the app (via
+  // `/me/share`) opens `?find=<what was shared>`, which also searches for it.
+  onMount(() => {
+    const find = page.url.searchParams.get("find");
+    const query = findForm?.elements.namedItem("query");
+    if (find === null || !(query instanceof HTMLInputElement)) return;
+    query.focus();
+    if (!find) return;
+    query.value = find;
+    findForm?.requestSubmit();
+  });
 </script>
 
 <svelte:head>
@@ -55,7 +70,14 @@
       reconnect.
     </Notice>
   {:else}
-    <form method="POST" action="?/find" use:enhance class="flex flex-wrap items-end gap-3">
+    <!-- Submitting lands on the list without `?find`, so reopening the app doesn't search again. -->
+    <form
+      bind:this={findForm}
+      method="POST"
+      action="?/find"
+      use:enhance
+      class="flex flex-wrap items-end gap-3"
+    >
       <Field label="Link or title" class="min-w-60 flex-1">
         <Input name="query" value={form?.input ?? ""} placeholder="Paste a link or type a title" />
       </Field>

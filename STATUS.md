@@ -6,13 +6,13 @@
 
 <!-- One line per active session: - <what> — branch `<branch>` — started YYYY-MM-DD -->
 
-- Android home screen shortcut to the add form, and share target into it — branch `main` — started 2026-12-19
+_Nothing in progress._
 
 ## Next
 
 - Run migrations `0002_preferences`, `0003_push_subscription`, `0004_content_kind` and `0005_rating` on dev, then prod, before deploying
 - Set VAPID keys in Pulumi config and `.env`, then `pulumi up` (architecture.md, one-time setup step 6)
-- Check install, offline and a test notification on iPhone and Android against production
+- Check install, offline and a test notification on iPhone and Android against production, and on Android the Add content shortcut and sharing to recommendo (reinstall to pick up the manifest)
 - Notification triggers: what recommendo notifies about
 - Decide where to link `/discover` from
 
@@ -20,8 +20,8 @@
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- Long-pressing the installed app's icon offers Add content, which focuses the add form's search; sharing to recommendo looks the shared link or text up there — 2026-12-19
 - Marquee bulbs no longer chase or flicker: in dark mode every third bulb stays lit, evenly all the way round; light mode lights them all — 2026-12-19
 - `/discover` (not linked yet): everyone with a handle as a fortune card headed "n recommendations from: @handle", fanning up to 3 God-tier posters — 2026-12-15
 - Footer: where-to-watch attribution (JustWatch, Movie of the Night) moved there from list pages; theme switcher and Settings sit above its rule — 2026-12-14
 - Hidden-content panel says "because you've excluded X, Y and Z" and shows the hidden content's posters at half size, each with its title and year in a tip — 2026-12-14
-- Comedy mask sits before the title with 4px right padding, 25% smaller, aligned like the rating hearts — 2026-12-14
