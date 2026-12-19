@@ -205,7 +205,6 @@
       "Bash(pnpm lint)",
       "Bash(pnpm format)",
       "Bash(pnpm format *)",
-      "Bash(pnpm --filter * test *)",
       "Bash(entire search *)"
     ]
   }

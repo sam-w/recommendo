@@ -3,12 +3,16 @@ export type Bulb = { x: number; y: number };
 /**
  * Bulb centres around the edge of a `width` × `height` rectangle, clockwise from the top-left
  * corner. Every corner gets a bulb and each edge is split evenly, as close to `spacing` apart as
- * whole gaps allow.
+ * whole gaps allow. The count is a multiple of `period`, so a pattern repeating every `period`
+ * bulbs goes evenly all the way round: the longer side takes a gap or two more or less, where it
+ * shows least.
  */
-export function bulbPositions(width: number, height: number, spacing: number): Bulb[] {
+export function bulbPositions(width: number, height: number, spacing: number, period = 1): Bulb[] {
   if (width <= 0 || height <= 0 || spacing <= 0) return [];
-  const across = Math.max(1, Math.round(width / spacing));
-  const down = Math.max(1, Math.round(height / spacing));
+  let across = Math.max(1, Math.round(width / spacing));
+  let down = Math.max(1, Math.round(height / spacing));
+  if (across >= down) across = fitGaps(width / spacing, down, period);
+  else down = fitGaps(height / spacing, across, period);
   const stepX = width / across;
   const stepY = height / down;
 
@@ -18,6 +22,20 @@ export function bulbPositions(width: number, height: number, spacing: number): B
   for (let i = across; i > 0; i--) bulbs.push({ x: i * stepX, y: height });
   for (let j = down; j > 0; j--) bulbs.push({ x: 0, y: j * stepY });
   return bulbs;
+}
+
+/**
+ * The whole number of gaps nearest `ideal` along one side that, with `other` gaps along the
+ * next, makes the ring's bulb count a multiple of `period`.
+ */
+function fitGaps(ideal: number, other: number, period: number): number {
+  let best = 0;
+  for (let gaps = 1; gaps <= Math.ceil(ideal) + period; gaps++) {
+    const fits = (2 * (gaps + other)) % period === 0;
+    // Ties go to the higher count, as Math.round's do.
+    if (fits && (!best || Math.abs(gaps - ideal) <= Math.abs(best - ideal))) best = gaps;
+  }
+  return best;
 }
 
 /**
@@ -42,14 +60,6 @@ export function outward(bulb: Bulb, width: number, height: number): Bulb {
 
 // Positions come from float division, so allow for rounding on the far edges.
 const edge = (value: number, size: number) => (value < 0.5 ? -1 : value > size - 0.5 ? 1 : 0);
-
-/**
- * A random wait before the next of a run of events that each come at random, `meanMs` apart on
- * average. `random` returns from 0 up to 1.
- */
-export function randomWait(meanMs: number, random: () => number = Math.random): number {
-  return -Math.log(1 - random()) * meanMs;
-}
 
 /**
  * An SVG path outlining a rectangle with corners rounded to `radius`, clockwise from the top-left.

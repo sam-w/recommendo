@@ -142,18 +142,16 @@
     }
   }
 
-  /* Marquee bulbs (Bulbs), following the card theme: lit steadily at full brightness, or dimmer
-     with alternate bulbs chasing. `--bulb-dim` scales their glow and the light they throw; the
-     chase keyframes are in Bulbs.svelte. */
+  /* Marquee bulbs (Bulbs), following the card theme: all lit at full brightness, or every third
+     one lit dimmer. `--bulb-dim` scales their glow and the light they throw; `--bulb-rest` shows
+     or hides the light of the two between. */
   .bulbs {
     --bulb-dim: 1;
-    --bulb-chase-hot: none;
-    --bulb-chase-ember: none;
+    --bulb-rest: visible;
 
     @variant card-dark {
       --bulb-dim: 0.7;
-      --bulb-chase-hot: bulbs-chase-hot;
-      --bulb-chase-ember: bulbs-chase-ember;
+      --bulb-rest: hidden;
     }
   }
 

@@ -6,7 +6,7 @@
 
 <!-- One line per active session: - <what> — branch `<branch>` — started YYYY-MM-DD -->
 
-_Nothing in progress._
+- Android home screen shortcut to the add form, and share target into it — branch `main` — started 2026-12-19
 
 ## Next
 
@@ -20,8 +20,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- Marquee bulbs no longer chase or flicker: in dark mode every third bulb stays lit, evenly all the way round; light mode lights them all — 2026-12-19
 - `/discover` (not linked yet): everyone with a handle as a fortune card headed "n recommendations from: @handle", fanning up to 3 God-tier posters — 2026-12-15
 - Footer: where-to-watch attribution (JustWatch, Movie of the Night) moved there from list pages; theme switcher and Settings sit above its rule — 2026-12-14
 - Hidden-content panel says "because you've excluded X, Y and Z" and shows the hidden content's posters at half size, each with its title and year in a tip — 2026-12-14
 - Comedy mask sits before the title with 4px right padding, 25% smaller, aligned like the rating hearts — 2026-12-14
-- Ratings show anatomical hearts (`RatingHearts`), each slightly larger than the last, instead of stars — 2026-12-10

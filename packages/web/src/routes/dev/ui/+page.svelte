@@ -254,14 +254,7 @@
   <Card class="text-center">The whole board is a link.</Card>
 </Billboard>
 
-{@render section("Bulbs: chasing, and still")}
-<div class="flex flex-wrap gap-10">
-  {#each [true, false] as animated (animated)}
-    <div
-      class="relative grid h-28 w-56 place-items-center rounded-[18px] bg-wood-800 text-brass-200"
-    >
-      <Bulbs inset={14} radius={18} cornerPull={2} {animated} />
-      {animated ? "animated" : "animated={false}"}
-    </div>
-  {/each}
+{@render section("Bulbs")}
+<div class="relative h-28 w-56 rounded-[18px] bg-wood-800">
+  <Bulbs inset={14} radius={18} cornerPull={2} />
 </div>
