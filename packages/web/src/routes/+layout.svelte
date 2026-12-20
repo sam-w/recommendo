@@ -86,17 +86,26 @@
 </div>
 
 <style>
-  /* Parallax: as the page slides over Recommend-o, he drifts down at half the scroll speed and
-     fades out, gone once the page has scrolled three quarters of the screen's height. */
+  /* Parallax: as the page slides over Recommend-o, he drifts down at half the scroll speed,
+     reaching his lowest once the page has scrolled three quarters of the screen's height. He
+     vanishes down to his eyes by about when they go under the page's first sign or off the top. */
   @supports (animation-timeline: scroll()) {
     .recede {
       animation:
         drift linear both,
-        fade linear both;
+        vanish linear both;
       animation-timeline: scroll(root block), scroll(root block);
       animation-range:
         0 75vh,
-        150px 75vh;
+        0 25rem;
+    }
+
+    @media (width >= 40rem) {
+      .recede {
+        animation-range:
+          0 75vh,
+          0 39rem;
+      }
     }
   }
 
@@ -114,9 +123,9 @@
     }
   }
 
-  @keyframes fade {
+  @keyframes vanish {
     to {
-      opacity: 0;
+      --vanish: 1;
     }
   }
 </style>

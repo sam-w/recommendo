@@ -48,3 +48,4 @@
 - 2026-12-20: Switching between Recommended and To consume on `/me` keeps the page's scroll position, and the link to the other list points with a manicule (☞) instead of an arrow.
 - 2026-12-20: Links point with manicules instead of arrows: ☞ forward, ☜ back (on `/@handle`'s link back to Recommended). Switching between a public list's Recommended and To consume keeps the scroll position too.
 - 2026-12-20: A link's underline stops at its words and leaves the manicule clear.
+- 2026-12-20: As the page scrolls, Recommend-o vanishes in a soft vignette that closes in on his eyes, so they are the last of him to disappear, instead of fading out evenly.
