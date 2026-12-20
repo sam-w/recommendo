@@ -17,6 +17,10 @@ import {
 import { actions, load } from "./+page.server";
 
 vi.mock("#lib/server/db/index.ts", () => ({ data: {} }));
+vi.mock("$app/env", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  version: "a1b2c3d@2026-12-19T04:51:16.000Z",
+}));
 vi.mock("$app/env/private", () => ({
   VAPID_PUBLIC_KEY: "vapid-public-key",
   VAPID_PRIVATE_KEY: "vapid-private-key",
@@ -65,6 +69,7 @@ describe("load", () => {
         { id: "binge", name: "Binge" },
         { id: "tmdb-2285", name: "tmdb-2285" },
       ],
+      deployedVersion: "a1b2c3d@2026-12-19T04:51:16.000Z",
     });
   });
 
@@ -75,6 +80,7 @@ describe("load", () => {
       signedIn: false,
       pushPublicKey: null,
       hiddenServices: [{ id: "stan", name: "Stan" }],
+      deployedVersion: "a1b2c3d@2026-12-19T04:51:16.000Z",
     });
   });
 });

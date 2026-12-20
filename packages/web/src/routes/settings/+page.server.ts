@@ -1,3 +1,4 @@
+import { version } from "$app/env";
 import { fail, redirect } from "@sveltejs/kit";
 import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
@@ -29,6 +30,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
       // Providers missing from services.ts have no name stored, so they show by id.
       name: AU_SERVICES.find((service) => service.id === id)?.name ?? id,
     })),
+    /** From the server, so it's the live deploy even in a window still running an older build. */
+    deployedVersion: version,
   };
 };
 

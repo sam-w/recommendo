@@ -12,7 +12,7 @@ _Nothing in progress._
 
 - Run migrations `0002_preferences`, `0003_push_subscription`, `0004_content_kind` and `0005_rating` on dev by hand; prod gets them on the next push to `main`
 - Set VAPID keys in Pulumi config and `.env`, then `pulumi up` (architecture.md, one-time setup step 6)
-- Check install, offline, a test notification and the update banner on iPhone and Android against production, and on Android the Add content and Share shortcuts and sharing to recommendo (reinstall to pick up the manifest)
+- Check install, offline, a test notification and the update banner on iPhone and Android against production, and on Android the Add content and Share shortcuts and sharing to recommendo (`about://webapks` → Update, or reinstall, to pick up the manifest)
 - Notification triggers: what recommendo notifies about
 - Decide where to link `/discover` from
 
@@ -20,8 +20,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
+- Settings shows the Deployed build and the installed Service worker's build, plus "new build installing/waiting" when one hasn't taken over yet; workers from before this change show "no answer" — 2026-12-20
 - A banner across the top says "A new version of recommendo is ready." when a newer deploy exists; Update moves the service worker over too, then reloads. Settings shows the running version, e.g. `4dab447 · 19 Dec, 3:58 pm` — 2026-12-19
 - Pushing `main` migrates prod in Vercel's production build; `pnpm deploy:wait` waits for the newest deployment to finish — 2026-12-19
 - A Share ☞ button on `/me`, and a Share my recommendations shortcut on the app icon, show a fortune card with a QR code for `/@handle`: brass ring eyes, Recommend-o's face in the middle — 2026-12-19
 - Long-pressing the installed app's icon offers Add content, which focuses the add form's search; sharing to recommendo looks the shared link or text up there — 2026-12-19
-- Marquee bulbs no longer chase or flicker: in dark mode every third bulb stays lit, evenly all the way round; light mode lights them all — 2026-12-19

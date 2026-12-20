@@ -4,6 +4,7 @@ import { assets, immutable } from "$app/manifest";
 import { self } from "$app/service-worker";
 import { SKIP_WAITING } from "../lib/app-update.ts";
 import { parsePushPayload, sitePath } from "../lib/push-payload.ts";
+import { answerWorkerVersion } from "../lib/worker-version.ts";
 import {
   cacheKey,
   dataType,
@@ -53,9 +54,10 @@ self.addEventListener("activate", (event) => {
 });
 
 // A new worker waits until every window of the app has closed; the update banner asks it to take
-// over sooner.
+// over sooner. Settings asks which build this worker is.
 self.addEventListener("message", (event) => {
   if (event.data === SKIP_WAITING) event.waitUntil(self.skipWaiting());
+  answerWorkerVersion(event, version);
 });
 
 self.addEventListener("fetch", (event) => {

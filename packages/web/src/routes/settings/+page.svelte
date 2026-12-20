@@ -1,15 +1,22 @@
 <script lang="ts">
-  import { version } from "$app/env";
+  import { onMount } from "svelte";
   import { enhance } from "$app/forms";
-  import { describeVersion } from "#lib/app-version.ts";
+  import { describeVersion, describeWorkerStatus } from "#lib/app-version.ts";
   import { GOD_TIER_LIMIT } from "#lib/rating.ts";
   import { Button, Notice, Panel } from "#lib/ui/index.ts";
+  import { workerStatus, type WorkerStatus } from "#lib/worker-version.ts";
   import Notifications from "./Notifications.svelte";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
   let fileInput: HTMLInputElement | undefined = $state();
+
+  // Read once, when the page opens.
+  let worker: WorkerStatus | undefined = $state();
+  onMount(() => {
+    void workerStatus(navigator.serviceWorker).then((status) => (worker = status));
+  });
 
   const item = (index: number, title: string | null) =>
     title ? `"${title}" (item ${index + 1})` : `Item ${index + 1}`;
@@ -108,7 +115,12 @@
   <Notifications publicKey={data.pushPublicKey} />
 {/if}
 
-<!-- Which build this device is running, to compare with the latest deploy. -->
-<p class="mt-10 text-center font-mono text-xs text-parchment-200/70">
-  Version {describeVersion(version)}
-</p>
+<!-- The service worker's build is what this device has installed, and opens offline. -->
+<dl
+  class="mx-auto mt-10 grid w-fit grid-cols-[auto_auto] gap-x-3 gap-y-1 font-mono text-xs text-parchment-200/70"
+>
+  <dt class="text-right">Deployed</dt>
+  <dd>{describeVersion(data.deployedVersion)}</dd>
+  <dt class="text-right">Service worker</dt>
+  <dd>{worker ? describeWorkerStatus(worker) : "…"}</dd>
+</dl>
