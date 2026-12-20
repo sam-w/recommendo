@@ -76,7 +76,7 @@ pnpm --filter web db:migrate
    pulumi config set vapidSubject mailto:<address>
    ```
 
-   Generate the VAPID pair with `pnpm --filter web exec web-push generate-vapid-keys`. Put the same three values in `packages/web/.env` to try notifications locally.
+   Generate the VAPID pair with `pnpm --filter web exec web-push generate-vapid-keys`. Put the same three values in `packages/web/.env` to try push locally. The service worker's own notifications, about newly streaming content, work without them.
 
 7. **Create everything:** run `pulumi up`, then run the migrations against dev (see Migrations).
 8. **Deploy:** push `main` (see Deploying). If `recommend-o.vercel.app` was taken, Vercel assigns another domain; change `PRODUCTION_ORIGIN` in `index.ts` and the Google client to match.

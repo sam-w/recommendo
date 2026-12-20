@@ -1,5 +1,6 @@
 import { version } from "$app/env";
 import { fail, redirect } from "@sveltejs/kit";
+import { TEST_NOTIFICATION } from "#lib/push-payload.ts";
 import { requireUser } from "#lib/server/auth/guard.ts";
 import { data } from "#lib/server/db/index.ts";
 import { formText } from "#lib/server/forms.ts";
@@ -23,7 +24,10 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   const ids = await viewerHiddenServices(data, { locals, cookies });
   return {
     signedIn: Boolean(locals.user),
-    /** Null when notifications aren't set up on this server, or nobody is signed in. */
+    /**
+     * Null when this server doesn't send push (no VAPID keys), or nobody is signed in. The service
+     * worker's own notifications work without it.
+     */
     pushPublicKey: (locals.user && push?.publicKey) ?? null,
     hiddenServices: ids.map((id) => ({
       id,
@@ -94,11 +98,7 @@ export const actions = {
   testPush: async ({ locals }) => {
     const user = requireUser(locals);
     if (!push) return fail(503, { push: "not_configured" as const });
-    const result = await sendToUser(data, push.send, user.id, {
-      title: "Recommend-o",
-      body: "Notifications work on this device. You'll get one when something on your To consume list starts streaming.",
-      url: "/me",
-    });
+    const result = await sendToUser(data, push.send, user.id, TEST_NOTIFICATION);
     return { push: "tested" as const, ...result };
   },
 } satisfies Actions;

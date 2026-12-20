@@ -111,7 +111,7 @@
   </Panel>
 {/if}
 
-{#if data.pushPublicKey}
+{#if data.signedIn}
   <Notifications publicKey={data.pushPublicKey} />
 {/if}
 

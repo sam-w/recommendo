@@ -1,6 +1,6 @@
 <!--
   @component
-  Turns push notifications on or off for this device. What the browser allows is only known once
+  Turns notifications on or off for this device. What the browser allows is only known once
   the page is running, so nothing shows until then.
 -->
 <script lang="ts">
@@ -15,7 +15,8 @@
   } from "#lib/push.ts";
   import { Button, Notice, Panel } from "#lib/ui/index.ts";
 
-  let { publicKey }: { publicKey: string } = $props();
+  /** Null when this server doesn't send push; notifications then come from the service worker. */
+  let { publicKey }: { publicKey: string | null } = $props();
 
   let status: PushState | undefined = $state();
   /** Whether this device checks for newly streaming content in the background; known once on. */
@@ -24,7 +25,7 @@
   let tested: number | undefined = $state();
 
   onMount(() => {
-    void pushState().then(settle);
+    void pushState(publicKey).then(settle);
   });
 
   async function settle(current: PushState) {
@@ -45,7 +46,7 @@
   async function test() {
     busy = true;
     try {
-      tested = await sendTest();
+      tested = await sendTest(publicKey);
     } finally {
       busy = false;
     }

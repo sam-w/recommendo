@@ -12,7 +12,14 @@ import {
   isAvailabilityReport,
   parseAvailabilityCheck,
 } from "../lib/availability-watch.ts";
-import { parsePushPayload, sitePath } from "../lib/push-payload.ts";
+import {
+  deleteValue,
+  getValue,
+  notificationsOn,
+  setNotificationsOn,
+  setValue,
+} from "../lib/device-store.ts";
+import { NOTIFICATION_ICON, parsePushPayload, sitePath } from "../lib/push-payload.ts";
 import { answerWorkerVersion } from "../lib/worker-version.ts";
 import {
   cacheKey,
@@ -23,7 +30,6 @@ import {
   rootPath,
   type OwnList,
 } from "./rules.ts";
-import { deleteValue, getValue, setValue } from "./store.ts";
 
 const ASSETS = `assets-${version}`;
 // Personal: cleared on sign-out.
@@ -35,7 +41,6 @@ const MAX_IMAGES = 300;
 const OTHER_LIST_REFRESH_MS = 10 * 60 * 1000;
 // Fetches wait for activation, so a slow network mustn't hold it up for long.
 const ACTIVATE_FETCH_TIMEOUT_MS = 5000;
-const NOTIFICATION_ICON = "/icons/icon-192.png";
 // Visiting an own list checks availability at most this often. Background checks are spaced out
 // by the browser.
 const VISIT_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -219,12 +224,13 @@ async function clearPersonalCaches(): Promise<void> {
   await Promise.all([caches.delete(PAGES), caches.delete(IMAGES)]);
 }
 
-/** On sign-out: nothing of theirs stays readable, and this device stops getting their pushes. */
+/** On sign-out: nothing of theirs stays readable, and this device stops notifying them. */
 async function forgetUser(): Promise<void> {
-  const subscription = await self.registration.pushManager.getSubscription();
+  const subscription = await self.registration.pushManager?.getSubscription();
   await Promise.all([
     clearPersonalCaches(),
     subscription?.unsubscribe(),
+    setNotificationsOn(false).catch(() => undefined),
     deleteValue(AVAILABILITY_CHECK_KEY).catch(() => undefined),
   ]);
 }
@@ -261,7 +267,7 @@ function checkAvailability(minIntervalMs = 0): Promise<void> {
 
 async function runAvailabilityCheck(minIntervalMs: number): Promise<void> {
   try {
-    if (!(await self.registration.pushManager.getSubscription())) return;
+    if (!(await notificationsOn())) return;
     const last = parseAvailabilityCheck(await getValue(AVAILABILITY_CHECK_KEY));
     const now = Date.now();
     if (last && now - last.checkedAt < minIntervalMs) return;

@@ -1,5 +1,5 @@
-// What the service worker remembers between runs, in IndexedDB: the worker can be stopped at any
-// time, and caches are for responses.
+// What this device remembers in IndexedDB for the service worker, which can be stopped at any time
+// (caches are for responses). Shared with the page, which turns notifications on and off.
 
 const DB_NAME = "recommendo-worker";
 const STORE = "values";
@@ -42,4 +42,15 @@ export async function setValue(key: string, value: unknown): Promise<void> {
 
 export async function deleteValue(key: string): Promise<void> {
   await run("readwrite", (store) => store.delete(key));
+}
+
+const NOTIFICATIONS_KEY = "notifications-on";
+
+/** Whether the user turned notifications on for this device, in Settings. */
+export async function notificationsOn(): Promise<boolean> {
+  return (await getValue(NOTIFICATIONS_KEY)) === true;
+}
+
+export function setNotificationsOn(on: boolean): Promise<void> {
+  return on ? setValue(NOTIFICATIONS_KEY, true) : deleteValue(NOTIFICATIONS_KEY);
 }

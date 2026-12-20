@@ -20,7 +20,7 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
-- With notifications on, a device is notified when something on To consume that streamed nowhere in Australia, or only on hidden services, starts streaming on a service the user hasn't hidden. The service worker checks: in the background on Chromium installed apps, otherwise when a list opens — 2026-12-20
+- With notifications on, a device is notified when something on To consume that streamed nowhere in Australia, or only on hidden services, starts streaming on a service the user hasn't hidden. The service worker checks: in the background on Chromium installed apps, otherwise when a list opens. Settings' Notifications panel shows for every signed-in user and works without VAPID keys; push is only used when they're set — 2026-12-20
 - The installed app's icon offers only the Share my recommendations shortcut; Add content is gone — 2026-12-20
 - Scrolling down, Recommend-o vanishes in a soft vignette that closes in on his eyes, which stay showing until they go under the page's first sign or off the top (25rem of scroll on phones, 39rem from `sm`) — 2026-12-20
 - Switching between Recommended and To consume, on `/me` and `/@handle`, keeps the page where it was scrolled to; links point with manicules ☞ (☜ back to Recommended) instead of arrows, on `/me`, `/@handle`, the home page and `/discover`; a link's underline stops before the hand — 2026-12-20
