@@ -1,6 +1,7 @@
 // Browser side of push notifications: what this device can do, and turning them on and off.
 // The server side is `src/lib/server/push/`; the service worker shows the notifications.
 import { deserialize } from "$app/forms";
+import { AVAILABILITY_SYNC, BACKGROUND_CHECK_INTERVAL_MS } from "./availability-watch";
 
 export type PushState =
   /** The browser has no web push. */
@@ -47,15 +48,34 @@ export async function turnOn(publicKey: string): Promise<PushState> {
 }
 
 export async function turnOff(): Promise<PushState> {
-  const subscription = await deviceSubscription();
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
   if (subscription) {
     await post("unsubscribe", { endpoint: subscription.endpoint });
     await subscription.unsubscribe();
   }
+  await registration.periodicSync?.unregister(AVAILABILITY_SYNC).catch(() => undefined);
   return "off";
 }
 
-/** Sends the placeholder notification to each of the user's devices. Returns how many got it. */
+/**
+ * Asks the browser to wake the service worker now and then to check for To consume content that
+ * has started streaming. Call it while notifications are on. Returns whether the browser will:
+ * only Chromium can, and only for an installed app. Otherwise the worker checks when a list opens.
+ */
+export async function checkInBackground(): Promise<boolean> {
+  const { periodicSync } = await navigator.serviceWorker.ready;
+  if (!periodicSync) return false;
+  try {
+    // Rejected without the permission, which Chromium grants installed apps.
+    await periodicSync.register(AVAILABILITY_SYNC, { minInterval: BACKGROUND_CHECK_INTERVAL_MS });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Sends a test notification to each of the user's devices. Returns how many got it. */
 export async function sendTest(): Promise<number> {
   const result = await postResult("testPush", {});
   return result.type === "success" && typeof result.data?.sent === "number" ? result.data.sent : 0;

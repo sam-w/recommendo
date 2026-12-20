@@ -50,3 +50,6 @@
 - 2026-12-20: A link's underline stops at its words and leaves the manicule clear.
 - 2026-12-20: As the page scrolls, Recommend-o vanishes in a soft vignette that closes in on his eyes, so they are the last of him to disappear, instead of fading out evenly.
 - 2026-12-20: The installed app's icon no longer offers an Add content shortcut. Sharing to recommendo still opens the add form's search.
+- 2026-12-20: Notifications tell the user when content on their To consume list that streams on no Australian service, or only on services they've hidden, starts streaming on one they haven't hidden. Not for Recommended. The service worker checks, with no server job, because the user doesn't want to stand up a server for it.
+- 2026-12-20: Background checks on iPhone (a Vercel cron job sending web push) are not wanted now, maybe ever, so iPhone checks only when the app is opened.
+- 2026-12-20: "Turn on notifications" covers newly streaming content, with no setting of its own, until there's another kind of notification.

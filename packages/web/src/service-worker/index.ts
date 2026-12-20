@@ -1,8 +1,17 @@
-// Keeps the app and the user's own lists readable offline, and shows push notifications.
+// Keeps the app and the user's own lists readable offline, shows push notifications, and notifies
+// about To consume content that has started streaming.
 import { version } from "$app/env";
 import { assets, immutable } from "$app/manifest";
 import { self } from "$app/service-worker";
 import { SKIP_WAITING } from "../lib/app-update.ts";
+import {
+  AVAILABILITY_PATH,
+  AVAILABILITY_SYNC,
+  availabilityNotifications,
+  compareAvailability,
+  isAvailabilityReport,
+  parseAvailabilityCheck,
+} from "../lib/availability-watch.ts";
 import { parsePushPayload, sitePath } from "../lib/push-payload.ts";
 import { answerWorkerVersion } from "../lib/worker-version.ts";
 import {
@@ -14,6 +23,7 @@ import {
   rootPath,
   type OwnList,
 } from "./rules.ts";
+import { deleteValue, getValue, setValue } from "./store.ts";
 
 const ASSETS = `assets-${version}`;
 // Personal: cleared on sign-out.
@@ -25,6 +35,12 @@ const MAX_IMAGES = 300;
 const OTHER_LIST_REFRESH_MS = 10 * 60 * 1000;
 // Fetches wait for activation, so a slow network mustn't hold it up for long.
 const ACTIVATE_FETCH_TIMEOUT_MS = 5000;
+const NOTIFICATION_ICON = "/icons/icon-192.png";
+// Visiting an own list checks availability at most this often. Background checks are spaced out
+// by the browser.
+const VISIT_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+// Personal, like PAGES: deleted on sign-out.
+const AVAILABILITY_CHECK_KEY = "availability-check";
 
 const precached = new Set([...immutable, ...assets].map(({ path }) => rootPath(path)));
 const otherListRefreshedAt = new Map<OwnList, number>();
@@ -113,9 +129,12 @@ async function ownList(
   if (signedOut(response)) {
     event.waitUntil(clearPersonalCaches());
   } else if (store) {
+    // Checked after refreshing the other list, which leaves To consume's availability cached.
     event.waitUntil(
       keep(list, kind, response.clone()).then((kept) =>
-        kept ? refreshOtherList(list) : undefined,
+        kept
+          ? refreshOtherList(list).then(() => checkAvailability(VISIT_CHECK_INTERVAL_MS))
+          : undefined,
       ),
     );
   }
@@ -203,7 +222,11 @@ async function clearPersonalCaches(): Promise<void> {
 /** On sign-out: nothing of theirs stays readable, and this device stops getting their pushes. */
 async function forgetUser(): Promise<void> {
   const subscription = await self.registration.pushManager.getSubscription();
-  await Promise.all([clearPersonalCaches(), subscription?.unsubscribe()]);
+  await Promise.all([
+    clearPersonalCaches(),
+    subscription?.unsubscribe(),
+    deleteValue(AVAILABILITY_CHECK_KEY).catch(() => undefined),
+  ]);
 }
 
 self.addEventListener("push", (event) => {
@@ -212,11 +235,58 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icons/icon-192.png",
+      icon: NOTIFICATION_ICON,
       data: { url: payload.url },
     }),
   );
 });
+
+// Registered by the page when notifications are turned on (`lib/push.ts`).
+self.addEventListener("periodicsync", (event) => {
+  if (event.tag === AVAILABILITY_SYNC) event.waitUntil(checkAvailability());
+});
+
+let availabilityCheck: Promise<void> | undefined;
+
+/**
+ * Notifies about To consume content that has started streaming on a service the user hasn't
+ * hidden, unless the last check was under `minIntervalMs` ago. Only while notifications are on.
+ */
+function checkAvailability(minIntervalMs = 0): Promise<void> {
+  availabilityCheck ??= runAvailabilityCheck(minIntervalMs).finally(() => {
+    availabilityCheck = undefined;
+  });
+  return availabilityCheck;
+}
+
+async function runAvailabilityCheck(minIntervalMs: number): Promise<void> {
+  try {
+    if (!(await self.registration.pushManager.getSubscription())) return;
+    const last = parseAvailabilityCheck(await getValue(AVAILABILITY_CHECK_KEY));
+    const now = Date.now();
+    if (last && now - last.checkedAt < minIntervalMs) return;
+
+    const response = await fetch(AVAILABILITY_PATH);
+    if (!response.ok || signedOut(response)) return;
+    const report: unknown = await response.json();
+    if (!isAvailabilityReport(report)) return;
+
+    const { services, nowStreaming } = compareAvailability(last?.services ?? null, report);
+    await setValue(AVAILABILITY_CHECK_KEY, { services, checkedAt: now });
+    await Promise.all(
+      availabilityNotifications(nowStreaming).map((notification) =>
+        self.registration.showNotification(notification.title, {
+          body: notification.body,
+          icon: NOTIFICATION_ICON,
+          tag: notification.tag,
+          data: { url: notification.url },
+        }),
+      ),
+    );
+  } catch {
+    // Offline or failing: the next check compares against the last services stored.
+  }
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

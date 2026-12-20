@@ -14,6 +14,16 @@ declare global {
       qr?: boolean;
     }
   }
+
+  /** Periodic Background Sync, missing from TypeScript's DOM types. Only Chromium has it. */
+  interface PeriodicSyncManager {
+    register(tag: string, options?: { minInterval?: number }): Promise<void>;
+    unregister(tag: string): Promise<void>;
+  }
+
+  interface ServiceWorkerRegistration {
+    readonly periodicSync?: PeriodicSyncManager;
+  }
 }
 
 export {};

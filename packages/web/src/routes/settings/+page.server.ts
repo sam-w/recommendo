@@ -90,13 +90,13 @@ export const actions = {
     return { push: "unsubscribed" as const };
   },
 
-  /** The placeholder until recommendo has something to notify about. */
+  /** Shows that notifications reach each of the user's devices. */
   testPush: async ({ locals }) => {
     const user = requireUser(locals);
     if (!push) return fail(503, { push: "not_configured" as const });
     const result = await sendToUser(data, push.send, user.id, {
       title: "Recommend-o",
-      body: "Notifications work on this device. What they'll tell you about is coming soon.",
+      body: "Notifications work on this device. You'll get one when something on your To consume list starts streaming.",
       url: "/me",
     });
     return { push: "tested" as const, ...result };

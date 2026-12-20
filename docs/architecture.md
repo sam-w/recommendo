@@ -90,6 +90,7 @@ Later: one Playwright smoke test using Better Auth `testUtils` session cookies.
 - The Turso Pulumi provider (`@celest-dev/pulumi-turso`) is a small project with one maintainer, and the bridged Terraform providers are deprecated. Fallback: create databases with `turso db create` and put the credentials in Pulumi config secrets.
 - Supabase is acquiring Turso (announced 2026-10-02). Keeping the data layer plain SQLite via Drizzle keeps a move cheap.
 - Google sign-in inside an app installed on iPhone may not come back to the app signed in, because iOS keeps a Home Screen app's cookies apart from Safari's. Untested; previews can't sign in, so it needs checking on production.
+- Notifications about newly streaming content are checked in the background only through Periodic Background Sync, which only Chromium has, for installed apps, at intervals Chrome picks from how much the app is used. Elsewhere, including iPhone, the service worker checks only when an own list opens.
 - Opaque image responses count heavily against storage quota in Chrome (about 7 MB each), hence the service worker's 300-image limit.
 - `packages/web` and `packages/infra` pin TypeScript 6, because svelte-check and Pulumi need the classic TS API; the root is on TS 7. Unpin when both support TS 7.
 - pnpm 12 on Vercel is untested. It goes through Corepack, which Vercel still marks experimental (`ENABLE_EXPERIMENTAL_COREPACK=1`). Fallback: set the project's `installCommand` to run pnpm 12 through `npx`.
