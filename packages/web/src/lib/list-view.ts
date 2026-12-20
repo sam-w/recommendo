@@ -40,6 +40,11 @@ export function listName(consumed: boolean): string {
   return consumed ? "Recommended" : "To consume";
 }
 
+/** The list's name where there's little room, e.g. beside its sign on a phone. */
+export function shortListName(consumed: boolean): string {
+  return consumed ? "Recs" : "Want";
+}
+
 /** What a list says when it has none of the chosen kind. */
 export function emptyText(consumed: boolean): string {
   return consumed ? "No recommendations yet." : "Nothing to consume yet.";

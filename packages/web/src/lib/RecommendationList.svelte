@@ -31,6 +31,7 @@
     owner,
     actions,
     title,
+    titleAside,
     nav,
   }: {
     /** TV and movies; the list shows the kind chosen in the URL. */
@@ -46,6 +47,8 @@
     actions?: Snippet<[Recommendation]>;
     /** The sign across the top of the billboard. */
     title?: Snippet;
+    /** Set level with the top of the sign, at the right, e.g. a link to another list. */
+    titleAside?: Snippet;
     /** Links shown at the top of the board, e.g. to another list. */
     nav?: Snippet;
   } = $props();
@@ -156,7 +159,7 @@
   </div>
 {/snippet}
 
-<Billboard {title}>
+<Billboard {title} {titleAside}>
   {#if nav}<p class="mb-4 text-right text-sm text-brass-200">{@render nav()}</p>{/if}
   {#if ofKind.length === 0}
     <p class="py-8 text-center font-display text-lg text-brass-200">{emptyText(recommended)}</p>

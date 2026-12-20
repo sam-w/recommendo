@@ -223,6 +223,7 @@
 {@render section("Billboard and Card")}
 <Billboard>
   {#snippet title()}<Marquee level={3} lit>Now showing</Marquee>{/snippet}
+  {#snippet titleAside()}<a href="#coming-soon">Coming soon →</a>{/snippet}
   <div class="grid gap-5 sm:grid-cols-2">
     <Card>
       <div class="flex gap-4">

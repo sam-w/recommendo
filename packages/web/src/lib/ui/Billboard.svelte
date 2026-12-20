@@ -1,8 +1,9 @@
 <!--
   @component
   The wooden billboard the list hangs on: planked boards in a dark frame ringed with mirror-backed lightbulbs.
-  `title` is mounted as a sign across the top edge. `cover` is laid over the whole board: pass a
-  full-size link or button to make all of it clickable.
+  `title` is mounted as a sign across the top edge. `titleAside` is set at the right end of the
+  sign's row, its top level with the sign's, e.g. a link to another list. `cover` is laid over the
+  whole board: pass a full-size link or button to make all of it clickable.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -10,10 +11,17 @@
 
   let {
     title,
+    titleAside,
     cover,
     children,
     class: className,
-  }: { title?: Snippet; cover?: Snippet; children: Snippet; class?: string } = $props();
+  }: {
+    title?: Snippet;
+    titleAside?: Snippet;
+    cover?: Snippet;
+    children: Snippet;
+    class?: string;
+  } = $props();
 
   // Corner radius in px, shared with the bulbs so their channel curves parallel to the frame.
   const RADIUS = 18;
@@ -28,10 +36,14 @@
   <Bulbs inset={INSET} radius={RADIUS} cornerPull={2} />
   {#if title}
     <!-- The row's top sits on the bulb track (14px in, against 24px or 32px of padding), and the
-         title moves up half its height, so its middle is on the track whatever its size. The half
-         it leaves behind is the gap before the boards. -->
-    <div class="relative z-10 -mt-2.5 flex justify-center sm:-mt-4.5">
-      <div class="-translate-y-1/2">{@render title()}</div>
+         row moves up half the title's height, so the title's middle is on the track whatever its
+         size. The half it leaves behind is the gap before the boards. -->
+    <div class="relative z-10 -mt-2.5 flex -translate-y-1/2 justify-center sm:-mt-4.5">
+      <div>{@render title()}</div>
+      {#if titleAside}
+        <!-- Out through the padding to the frame's edge. -->
+        <div class="absolute top-0 -right-6 sm:-right-8">{@render titleAside()}</div>
+      {/if}
     </div>
   {/if}
   <div class="boards relative rounded-sm p-3 sm:p-6">

@@ -3,7 +3,7 @@
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import { online } from "svelte/reactivity/window";
-  import { listHref, listName, myListPath, parseView } from "#lib/list-view.ts";
+  import { listHref, listName, myListPath, parseView, shortListName } from "#lib/list-view.ts";
   import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
@@ -120,10 +120,9 @@
   {/if}
 </Panel>
 
-<div class="mt-10">
-  <p class="mb-2 text-right">
-    <a href={otherList}>{listName(!data.consumed)} →</a>
-  </p>
+<!-- From sm up the list's sign stands 6px taller above the billboard, so 6px more margin keeps the
+     gap above the sign the same. -->
+<div class="mt-13 sm:mt-14.5">
   <RecommendationList
     items={data.items}
     availability={data.availability}
@@ -135,6 +134,18 @@
         {listName(data.consumed)}
         {#snippet footer()}<KindSwitch />{/snippet}
       </Marquee>
+    {/snippet}
+    {#snippet titleAside()}
+      <!-- Trimmed to the capitals, so their tops sit a fixed 4px below the sign's. -->
+      <a
+        href={otherList}
+        class="mt-1 block leading-none whitespace-nowrap [text-box:trim-both_cap_alphabetic]"
+      >
+        <!-- Beside the sign on a phone, only a short name fits. -->
+        <span class="sm:hidden">{shortListName(!data.consumed)}</span><span class="max-sm:hidden"
+          >{listName(!data.consumed)}</span
+        > →
+      </a>
     {/snippet}
     {#snippet actions(item)}
       {#if !offline}
