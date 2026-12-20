@@ -37,7 +37,7 @@
 - 2026-12-15: `/discover` lists everyone with a handle as fortune cards from Recommend-o, not linked from anywhere yet. Each card fans up to 3 of the user's God-tier posters (their top pick if they have none) and shows handles only, not Google names.
 - 2026-12-19: Marquee bulbs no longer chase or flicker, as the chase cost too much on phones. In dark mode a random third stay lit, dimmed: one in each run of three along an edge, picked again on each page load. The rest show cold clear glass. Light mode keeps every bulb lit. (random third superseded 2026-12-19)
 - 2026-12-19: In dark mode the lit bulbs are evenly spaced instead of random: one on, two off, all the way round.
-- 2026-12-19: Long-pressing the installed app's icon offers an Add content shortcut that opens To consume with the add form's search focused, and recommendo is a share target: what's shared to it is looked up in that form. Chosen because an installed web app can't show the wanted pop-up search box on its icon.
+- 2026-12-19: Long-pressing the installed app's icon offers an Add content shortcut that opens To consume with the add form's search focused, and recommendo is a share target: what's shared to it is looked up in that form. Chosen because an installed web app can't show the wanted pop-up search box on its icon. (Add content shortcut superseded 2026-12-20)
 - 2026-12-19: Sharing your list in person: a QR code button on `/me`, and a Share my recommendations shortcut on the installed app's icon, show a QR code linking to `/@handle`.
 - 2026-12-19: The share QR code is shown on a fortune card like `/discover`'s, with its three corner markers as brass rings and Recommend-o's face in a brass medallion in the middle. (medallion superseded 2026-12-19)
 - 2026-12-19: The share QR code's corner markers use the Segmented sign's aged brass; Recommend-o's face in the middle is larger and has no border; the margin round the code is cut down.
@@ -49,3 +49,4 @@
 - 2026-12-20: Links point with manicules instead of arrows: ☞ forward, ☜ back (on `/@handle`'s link back to Recommended). Switching between a public list's Recommended and To consume keeps the scroll position too.
 - 2026-12-20: A link's underline stops at its words and leaves the manicule clear.
 - 2026-12-20: As the page scrolls, Recommend-o vanishes in a soft vignette that closes in on his eyes, so they are the last of him to disappear, instead of fading out evenly.
+- 2026-12-20: The installed app's icon no longer offers an Add content shortcut. Sharing to recommendo still opens the add form's search.

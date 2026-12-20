@@ -30,8 +30,8 @@
 
   let findForm = $state<HTMLFormElement>();
 
-  // The home screen shortcut opens `?find`, which focuses the search. Sharing to the app (via
-  // `/me/share`) opens `?find=<what was shared>`, which also searches for it.
+  // Sharing to the app (via `/me/share`) opens `?find=<what was shared>`, which focuses the
+  // search and searches for it. An empty `?find=` only focuses it.
   onMount(() => {
     const find = page.url.searchParams.get("find");
     const query = findForm?.elements.namedItem("query");
