@@ -7,6 +7,7 @@
   import KindSwitch from "#lib/KindSwitch.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Button, Field, Input, Marquee, Notice, Panel } from "#lib/ui/index.ts";
+  import Manicule from "#lib/ui/Manicule.svelte";
   import PenIcon from "#lib/ui/PenIcon.svelte";
   import AddContent from "../AddContent.svelte";
   import EditRecommendation from "../EditRecommendation.svelte";
@@ -136,15 +137,17 @@
       </Marquee>
     {/snippet}
     {#snippet titleAside()}
-      <!-- Trimmed to the capitals, so their tops sit a fixed 4px below the sign's. -->
+      <!-- Trimmed to the capitals, so their tops sit a fixed 4px below the sign's. Switching lists
+           keeps the scroll position, so the sign stays where it was. -->
       <a
         href={otherList}
+        data-sveltekit-reset={false}
         class="mt-1 block leading-none whitespace-nowrap [text-box:trim-both_cap_alphabetic]"
       >
         <!-- Beside the sign on a phone, only a short name fits. -->
         <span class="sm:hidden">{shortListName(!data.consumed)}</span><span class="max-sm:hidden"
           >{listName(!data.consumed)}</span
-        > →
+        ><Manicule class="text-lg" />
       </a>
     {/snippet}
     {#snippet actions(item)}

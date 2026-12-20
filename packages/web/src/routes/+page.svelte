@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Billboard, Card } from "#lib/ui/index.ts";
+  import Manicule from "#lib/ui/Manicule.svelte";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -35,7 +36,7 @@
         your own page.
       </p>
       <p class="mt-5 text-sm font-semibold tracking-widest text-(--accent) uppercase">
-        {data.signedIn ? "Enter" : "Sign in with Google"} →
+        {data.signedIn ? "Enter" : "Sign in with Google"}<Manicule class="text-base" />
       </p>
     </Card>
   </Billboard>

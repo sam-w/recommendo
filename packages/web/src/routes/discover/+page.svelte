@@ -2,6 +2,7 @@
   import { publicListPath } from "#lib/list-view.ts";
   import { RATING_NAMES } from "#lib/rating.ts";
   import { Billboard, FortuneCard, Marquee, Poster, RatingHearts, Tip } from "#lib/ui/index.ts";
+  import Manicule from "#lib/ui/Manicule.svelte";
   import { fortuneFor } from "./fortune.ts";
   import type { PageProps } from "./$types";
 
@@ -88,7 +89,7 @@
             <p
               class="pt-4 text-center text-xs font-semibold tracking-widest text-(--accent) uppercase"
             >
-              Read their cards →
+              Read their cards<Manicule class="text-sm" />
             </p>
           </FortuneCard>
         </li>

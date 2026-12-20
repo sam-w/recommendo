@@ -20,8 +20,8 @@ _Nothing in progress._
 
 <!-- Last 5 only. Delete the oldest when adding a new one. -->
 
-- On `/me`, the link to the other list sits 4px below the top of the list's sign, at the billboard's right edge; phones say "Recs →" and "Want →"; the gap between the add panel and the list's sign is 22px at every width — 2026-12-20
+- Switching between Recommended and To consume, on `/me` and `/@handle`, keeps the page where it was scrolled to; links point with manicules ☞ (☜ back to Recommended) instead of arrows, on `/me`, `/@handle`, the home page and `/discover`; a link's underline stops before the hand — 2026-12-20
+- On `/me`, the link to the other list sits 4px below the top of the list's sign, at the billboard's right edge; phones say "Recs ☞" and "Want ☞"; the gap between the add panel and the list's sign is 22px at every width — 2026-12-20
 - Settings shows the Deployed build and the installed Service worker's build, plus "new build installing/waiting" when one hasn't taken over yet; workers from before this change show "no answer" — 2026-12-20
 - A banner across the top says "A new version of recommendo is ready." when a newer deploy exists; Update moves the service worker over too, then reloads. Settings shows the running version, e.g. `4dab447 · 19 Dec, 3:58 pm` — 2026-12-19
 - Pushing `main` migrates prod in Vercel's production build; `pnpm deploy:wait` waits for the newest deployment to finish — 2026-12-19
-- A Share ☞ button on `/me`, and a Share my recommendations shortcut on the app icon, show a fortune card with a QR code for `/@handle`: brass ring eyes, Recommend-o's face in the middle — 2026-12-19

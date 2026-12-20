@@ -45,3 +45,6 @@
 - 2026-12-19: When a newer deploy exists, a banner across the top of every page says "A new version of recommendo is ready." with an Update button, and Settings shows the running version (commit and build time), because it wasn't clear whether the app installed on the phone was up to date. (running version superseded 2026-12-20)
 - 2026-12-20: Settings shows two builds: the deployed one, and the one the installed service worker is running, since the version shown should be what's installed on the device.
 - 2026-12-20: The service worker line also says when a new build is installing or waiting to take over. An older worker that doesn't answer stays "no answer" rather than having its build read from its cache name.
+- 2026-12-20: Switching between Recommended and To consume on `/me` keeps the page's scroll position, and the link to the other list points with a manicule (☞) instead of an arrow.
+- 2026-12-20: Links point with manicules instead of arrows: ☞ forward, ☜ back (on `/@handle`'s link back to Recommended). Switching between a public list's Recommended and To consume keeps the scroll position too.
+- 2026-12-20: A link's underline stops at its words and leaves the manicule clear.

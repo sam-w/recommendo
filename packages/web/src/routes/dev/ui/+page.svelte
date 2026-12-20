@@ -26,6 +26,7 @@
   import ComedyIcon from "#lib/ui/ComedyIcon.svelte";
   import GroupIcon from "#lib/ui/GroupIcon.svelte";
   import HeartIcon from "#lib/ui/HeartIcon.svelte";
+  import Manicule from "#lib/ui/Manicule.svelte";
   import PenIcon from "#lib/ui/PenIcon.svelte";
   import { RATING_NAMES, RATINGS } from "#lib/rating.ts";
   import FilmIcon from "#lib/ui/FilmIcon.svelte";
@@ -223,7 +224,8 @@
 {@render section("Billboard and Card")}
 <Billboard>
   {#snippet title()}<Marquee level={3} lit>Now showing</Marquee>{/snippet}
-  {#snippet titleAside()}<a href="#coming-soon">Coming soon →</a>{/snippet}
+  {#snippet titleAside()}<a href="#coming-soon">Coming soon<Manicule class="text-lg" /></a
+    >{/snippet}
   <div class="grid gap-5 sm:grid-cols-2">
     <Card>
       <div class="flex gap-4">

@@ -2,6 +2,7 @@
   import { page } from "$app/state";
   import { listHref, listName, publicListPath } from "#lib/list-view.ts";
   import KindSwitch from "#lib/KindSwitch.svelte";
+  import Manicule from "#lib/ui/Manicule.svelte";
   import RecommendationList from "#lib/RecommendationList.svelte";
   import { Marquee } from "#lib/ui/index.ts";
   import type { PageProps } from "./$types";
@@ -42,10 +43,15 @@
     </div>
   {/snippet}
   {#snippet nav()}
+    <!-- Switching lists keeps the scroll position, so the link stays where it was. -->
     {#if data.consumed}
-      <a href={otherList}>See what @{handle} wants to consume →</a>
+      <a href={otherList} data-sveltekit-reset={false}
+        >See what @{handle} wants to consume<Manicule class="text-base" /></a
+      >
     {:else}
-      <a href={otherList}>← @{handle}'s recommendations</a>
+      <a href={otherList} data-sveltekit-reset={false}
+        ><Manicule back class="text-base" />@{handle}'s recommendations</a
+      >
     {/if}
   {/snippet}
 </RecommendationList>
